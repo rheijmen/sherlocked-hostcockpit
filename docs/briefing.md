@@ -1,0 +1,99 @@
+# Host cockpit: briefing (working snapshot)
+
+Snapshot of the Claude Doc "Host cockpit: briefing for the Beurs start page" (rev 112, 4 Dec 2026). The doc is the source of truth and carries the comments; this file is what Claude Code reads. If they disagree, the doc wins.
+
+Doc: https://claude.ai/artifact/MZBKyoM2aaf4AFW1idQEvH
+
+## Goal
+
+A read-only page that opens first on each Beurs room computer and shows that room's bookings, notes, phone numbers and shift information in one place. Victor approved a December rollout if it already works somewhat. Based on recorded conversations with Victor and Marcello and earlier Sherlocked OS decisions.
+
+## What it shows
+
+MVP = elements 1-8. Everything else waits until the MVP runs on the room computers.
+
+| # | Element | What it shows | Source | Phase |
+|---|---------|---------------|--------|-------|
+| 1 | Today's bookings per room | Up to 4 games (6 on turbo days): time, name, phone, players, language. Whole row links to the Quinbook order. Phone is plain text (room computers cannot place calls). | Quinbook orders and slots, read-only | MVP |
+| 2 | Notes, visible | The internal note in a bold colour on each booking, no click needed. Payment only when it deviates (unpaid, or a small amount to pay on site). | Quinbook internal note | MVP |
+| 3 | Current and next game | Game in progress and the next one shown larger, the rest compact. | Quinbook | MVP |
+| 4 | Next games | Following games with language and number of players so the host can reset the room (for example the Architect in Dutch). Blocks move up when a game starts; the next day's first games follow below today's last. | Quinbook | MVP |
+| 5 | Who is hosting | Host per room now and who is next; on Saturdays who does the turbo reset. Room captain per room as static text edited in OS. | L1nda API (calendar feed only as fallback) | MVP |
+| 6 | On-call | Who to call to escalate and when, as a small block. Static at first, from Gunnar's poster. | Static text, edited in OS | MVP |
+| 7 | Open shift requests | Date, requester and shift. | L1nda API (active; endpoints unconfirmed) | MVP if the API allows, else phase 2 |
+| 8 | Greeting | Good morning / afternoon / evening / night with the host's name. | Roster | MVP |
+| 9 | Events agenda | Upcoming fun events only; add-event button. | OS | Phase 2 |
+| 10 | Latest reviews | Scrolling list, newest first, names highlighted. Google plus the second review platform. | Google Reviews API | Phase 2 |
+| 11 | Fun budget | One shared jar for all rooms and hosts: EUR 2 per review, shown as a charging battery, this year against last year. No leaderboard. | Same as reviews | Phase 2 |
+| 12 | Room changes | No separate feed. Changes reach hosts through the team captains' Telegram message; a long-running fault stays visible in the notices bar until fixed. | Telegram via notices bar | Merged into 13 |
+| 13 | Notices bar | Yellow bar at the top for what matters now: a fault that stays until fixed, a captain's message, a push from management. Per room or all rooms. | Telegram bot to Make to OS | Phase 2 |
+| 14 | Missed calls | A call to the host desk nobody answered, with caller name and voicemail transcript when one was left. Matched by phone number to a booking where possible; shown in every room because the room is often unknown. One number can match several rooms, so show name and booking times, not one room. | Voys call notifications (see spike test 4) | Phase 2; pull into MVP if the spike proves it |
+
+## Decisions
+
+| # | Decision | Recommendation | Who |
+|---|----------|----------------|-----|
+| 1 | Access to the page | IP whitelist of the two fixed Beurs IPs, with an admin login from elsewhere. Editing stays with a very small group (Marcello, Rik, possibly one more person). Check first that the IPs are Sherlocked's alone. | Rik, Victor |
+| 2 | Roster source | L1nda API, now active (EUR 25 per month). Calendar feed is unverified; nobody has confirmed L1nda offers one. Settled after the spike. | Rik |
+| 3 | What a booking row contains | Name, phone, number of players, language, Notes, Quinbook order link (make the whole row clickable). | Marcello |
+| 4 | Always open first | Browser start page that opens on login. Needs someone who manages the room computers. | Rik, Marcello |
+| 5 | Fun layer in December | Wait until the MVP runs. Shared jar yes, host leaderboard no. Phase 2 blocks can show as "coming here" placeholders. | Victor, Marcello |
+| 6 | Review jar budget | EUR 2 per review; separate base budget for events Sherlocked already pays. Gunnar wants the base budget kept apart. | Victor, Gunnar |
+| 7 | Event rules | Fun events only. Birthdays only with consent. Who approves added events is open. | Victor |
+| 8 | Rollout | Shadow week on the real computers next to today's way, then Victor's go. | Victor |
+
+Still open: language of the page (Dutch, English or both); whether the greeting carries the room captain's name (raise with the captains first; personal messages stay in Telegram).
+
+## Access and privacy
+
+The page shows customer names, phone numbers and booking counts, so it must never sit on an open URL. Other companies must not see how many bookings Sherlocked has.
+
+- IP whitelist: the Beurs has two fixed IPs, admins can still log in from anywhere. Risk: Beurs van Berlage is a multi-tenant building, other tenants may share the addresses. Confirm before relying on it.
+- Shared password: one leak exposes everything; use only as a second layer.
+- Login per host: hosts have no Sherlocked email; a PIN or badge fits better than a magic link. Belongs to the separate host identity work.
+- Minimal data: first name and phone for today's bookings only, no revenue, no counts across days.
+- Nothing stored: bookings are read live, no copy. Exception: notices bar and missed calls, held briefly (about 48 hours); voicemail transcripts hold personal data, so never longer.
+- Screen placement: check that phone numbers are not readable from the customer side of the host desk.
+- Connection monitor: tie the fixed IP to a hostname and ping it every minute so a dropped connection raises an alert instead of a blank page. Office routers often ignore pings, so another probe may be needed.
+- Handover: if the whitelist fails while Marcello and Rik are both away, nobody will know why the page is blocked. Add a short README and in-page help on how access works and who to call.
+
+## Dependencies and risks
+
+- Quinbook 27 switch (January): a cockpit built on the 26 API can break; order numbers may change. Ask Quinbook now for the 27 docs and a sandbox.
+- Quinbook updated during the recording: a "shift timer failed to synchronize" error appeared. Unknown whether that was 27 or a smaller release. The API can change without warning, so rerun the booking query after each update.
+- Today's bookings query: the orders list has no play-date filter. The spike must prove a reliable per-room per-day query (sort by service time, or use slots). Webhooks are not enabled, so poll about every 5 minutes, like the groups board.
+- L1nda API: activated at EUR 25 per month; key "hostdeskcockpit" being created by Marcello. Unknown whether it exposes hosts, shifts and shift requests. Without it, hosting comes from a calendar feed (unconfirmed) and shift requests move to phase 2.
+- OS hosting: OS stopped working once on a free-tier Postgres. Upgrade before it becomes the first page on the floor, and degrade gracefully: last known data with a timestamp and links to Quinbook.
+- Internal note format: the SMS automation and the groups tooling use the same free-text note. The cockpit only reads it, but must show the raw note when it cannot parse it.
+- Scope creep: Victor wants fun and useful, Marcello wants the most needed first. Hold to the MVP.
+- Calendar: December includes Christmas; Victor's go-ahead date is tight if the spike starts late.
+- Voice system: the earlier assumption that the phone system only emails on voicemail is out of date. Voys can POST call notifications (see spike test 4). Needs a Freedom admin to set up.
+- Notices pipeline: a new Telegram bot feeds a Make scenario that decides one room or all; OS shows it in the bar. Captains must agree to post there. Marcello also suggested a separate Telegram chat for pushes to the page.
+
+## Route and plan
+
+1. Spike (1-2 days): prove the per-room per-day booking query on Quinbook 26, test the L1nda API, confirm the Beurs IPs, test Voys call notifications. Gate: Rik settles the roster source and access method.
+2. MVP build (6-10 days): elements 1-8, one URL per room, read-only, refresh about every 5 minutes, last-known data with timestamp. Gate: shadow week on real computers; Marcello plus one host confirm nothing is missing or wrong.
+3. Rollout (2-3 days): set as start page on each room computer, upgrade OS hosting, brief hosts. Gate: Victor's go.
+4. Phase 2 (8-14 days): notices bar and missed-call card first, then events agenda, then review feed with fun jar.
+5. Quinbook 27 adaptation (2-4 days): once the 27 docs and sandbox are in hand, before the January switch goes live.
+
+Estimate: December path (spike, MVP, rollout) 9-15 working days; with phase 2 and Quinbook 27, 19-33. About +/-50% until the spike has answered the L1nda and Quinbook questions. Outside the estimate: OS hosting plan cost, L1nda API at EUR 25 per month, any extra L1nda seat for the API admin.
+
+## Parked, out of scope for December
+
+- Host leaderboard and house competition (dropped after Marcello's objection; shared jar replaces it).
+- Birthdays and general meetings (fun events only; birthdays with consent).
+- Voice intercom between rooms (Telegram covers chat; revisit after December).
+- Telegram inside the page and a WhatsApp button (version 2).
+- Automated first message to guests: separate project. Hosts now copy the number from Quinbook, save a contact, paste a standard text in WhatsApp, and fall back to SMS. Rik wants it automated from Quinbook with replies landing on the host desk phone. Obstacle: cost (recording quotes about 13 cents per business WhatsApp message, about 4 cents for an authentication-type one, unchecked) and sending from the host desk number as sender is not allowed. A prefilled WhatsApp link per booking is a cheap middle step.
+- SumUp amount prefilled from the booking: later, with the after-sales work.
+- Host login for hours and sales attribution, including a badge: separate host identity project.
+- Big TV screen: later, once the page proves useful.
+- Video doorbell and walk-in booking: separate track.
+
+## Changes since this snapshot
+
+- Voys call notifications (POST on created, ringing, in progress, transfer, ended; reasons completed, busy, no answer, failed, cancelled, abandoned) can replace the voicemail-email route for missed calls. Only a Freedom admin can enable them (Beheer, Integratie, Gespreksnotificaties, custom URL). Delivery and retry guarantees are unknown. Voicemail transcript may need Voys Intelligence and could cost extra.
+- Marcello is creating the L1nda API key "hostdeskcockpit" and will send it via Telegram. It goes in a password manager and env vars, never in this repo.
+- Not yet reflected in the doc: missed-call row, voice-system dependency and spike step above.

@@ -1,0 +1,34 @@
+# Host cockpit: rules for Claude Code
+
+Owner: Rik Heijmen (not a coder; explain choices plainly, keep steps small, be direct and honest, no emoji). Language: English in code, docs and commits.
+
+## What this is
+
+A read-only start page on each Sherlocked Beurs room computer. Read `README.md` and `docs/briefing.md` first. `docs/spike-plan.md` is the current work.
+
+## Hard constraints
+
+- Read-only toward every source system (Quinbook, L1nda, Voys). Never write, cancel, edit or send anything in them.
+- Store nothing about customers beyond about 48 hours, and only for the notices bar and missed calls. Bookings are read live; keep no copy.
+- Show minimal customer data: first name and phone for today's bookings only. No revenue, no counts across days.
+- Access: IP whitelist of the two fixed Beurs IPs plus an admin login from elsewhere. Do not ship an open URL.
+- Polling about every 5 minutes. Quinbook webhooks are not enabled on our account.
+- Target Quinbook 26 now; keep the Quinbook client in one module so the January move to 27 touches one place.
+- If the data feed fails, show the last known data with a timestamp and links to Quinbook. Never a blank page.
+- If a booking note cannot be parsed, show the raw note.
+- Keep this project separate from Sherlocked OS: own Vercel project, no dependency on OS auth or its database.
+
+## Secrets and data
+
+- No keys, tokens or real customer data in git, in test fixtures, or in docs. Use `.env.example` for names only.
+- Spike code is throwaway. Do not polish it; record findings in `docs/spike-findings.md`.
+
+## Working style
+
+- Small steps, one pass/fail test at a time, report what was proven and what was not.
+- Flag a better or simpler route when you see one, even if not asked.
+- Do not add features beyond the MVP list in `docs/briefing.md` (elements 1-8) without asking.
+
+## Commits
+
+Short imperative subject. Add the attribution lines Claude Code adds by default.

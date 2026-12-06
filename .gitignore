@@ -1,0 +1,18 @@
+node_modules/
+.next/
+.vercel/
+dist/
+build/
+coverage/
+
+# secrets and local config
+.env
+.env.*
+!.env.example
+
+# spike output may contain customer data
+spike-output/
+*.local.json
+
+.DS_Store
+*.log
