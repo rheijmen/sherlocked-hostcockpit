@@ -43,6 +43,8 @@ Use the **orders route as the main source** (one call per refresh, includes phon
 | Can we reach the API? | GET/POST to `api3.quinbook.com` | First blocked by the cloud environment's network policy (only `quinbook.com` was allowed, not the `api3` subdomain). `api3.quinbook.com` is now added to the environment. | proxy 403, then reachable |
 | Can we auth? | `POST /v1/auth/token`, client_credentials, form body; also JSON body and HTTP basic | Rejected on all three. The same call worked at 21:18 UTC the same day. Values in the environment have no stray characters. | HTTP 400 `"Invalid Credentials / Inactive user"` |
 
+| Retry | Same call at 23:01 UTC, form body, values checked for length and whitespace (64 and 60 characters, no stray spaces) | Still rejected | HTTP 400 `"Invalid Credentials / Inactive user"` |
+
 Likely cause: the service account was deactivated or its secret rotated after test 1, or the environment holds a different secret than the one used for test 1. Needs Rik or the Quinbook admin to check the service account. No other call was made.
 
 ## Test 3: L1nda API with key "hostdeskcockpit"
