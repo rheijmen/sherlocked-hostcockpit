@@ -66,7 +66,7 @@ List call: 1 call (about 5 s). Detail calls: one per order to get the note and l
 - Slots carry `startUtc`/`endUtc` next to local time, which helps with the time zone point from test 1.
 
 ### Recommendation
-Main source stays the orders route. Per refresh: one list call, then a detail call per order for the note and language (or take language from the slot route if we use it anyway). Payment: `unpaid` flag plus the amount from the detail. Link per row: the order screen (`/seller/bookings/order/{iOrder}`); the calendar link with `?slot=` is a nice extra for the room view. Not checked: whether the links open for a host's Quinbook login (they need a backoffice account).
+Main source stays the orders route. Per refresh: one list call, then a detail call per order for the note and language (or take language from the slot route if we use it anyway). Payment: `unpaid` flag plus the amount from the detail. Link per row: the order screen (`/seller/bookings/order/{iOrder}`); the calendar link with `?slot=` is a nice extra for the room view. Confirmed by Rik on 2026-12-08: the links open with the Quinbook login on the room computers.
 
 ## Test 3: L1nda API with key "hostdeskcockpit"
 
