@@ -45,6 +45,14 @@ Pass if a Telegram message from a test bot shows up in a test endpoint tagged "o
 - Check retention: message is dropped after about 48 hours.
 - Confirm with the team captains that they agree to post there (not a technical test, but a gate).
 
+### 7. Google reviews: positive highlights
+Pass if we can fetch new Google reviews for the Sherlocked location(s), with star rating, first name of the reviewer, text and date, on a schedule.
+- Route: Google Business Profile API, `accounts.locations.reviews.list` (legacy v4). Access is not public: request it per Google Cloud project. A developer report from August 2026 says reviews need a separate allowlist on top of basic access; not confirmed by Google. Start the request early, it can take 10 business days or more.
+- Needs: a Google Cloud project, and a Google account that manages the Sherlocked Business Profile.
+- Highlights rule (to agree with Rik): for example 5 stars only, or 4 and 5 stars with text. Show first name only.
+- Fallback if access is refused: Places API (returns only a few reviews per place, no full history) or a review widget service. Note what each costs.
+- Out of scope: Tripadvisor, the review jar (on hold).
+
 ## Decision after the spike
 
 - Roster source: L1nda API, or calendar feed, or manual (decision 2).

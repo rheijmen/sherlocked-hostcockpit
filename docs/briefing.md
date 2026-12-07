@@ -10,7 +10,7 @@ A read-only page that opens first on each Beurs room computer and shows that roo
 
 ## What it shows
 
-MVP = elements 1-8. Everything else waits until the MVP runs on the room computers.
+MVP = elements 1-8. Pulled forward by Rik on 2026-12-08: 13 (notices bar), 14 (missed calls) and 10 as Google highlights only. Everything else waits until the MVP runs on the room computers.
 
 | # | Element | What it shows | Source | Phase |
 |---|---------|---------------|--------|-------|
@@ -23,11 +23,11 @@ MVP = elements 1-8. Everything else waits until the MVP runs on the room compute
 | 7 | Open shift requests | Date, requester and shift. | L1nda API (active; endpoints unconfirmed) | MVP if the API allows, else phase 2 |
 | 8 | Greeting | Good morning / afternoon / evening / night with the host's name. | Roster | MVP |
 | 9 | Events agenda | Upcoming fun events only; add-event button. | OS | Phase 2 |
-| 10 | Latest reviews | Scrolling list, newest first, names highlighted. Google plus Tripadvisor. | Google Reviews API | Phase 2 |
-| 11 | Fun budget | One shared jar for all rooms and hosts: EUR 2 per review, shown as a charging battery, this year against last year. No leaderboard. | Same as reviews | Phase 2 |
+| 10 | Latest reviews | First step: highlights only, the positive Google reviews, newest first, names highlighted. Tripadvisor and the full list later. | Google Business Profile API (access to be confirmed, spike test 7) | Pulled forward (highlights) |
+| 11 | Fun budget | One shared jar for all rooms and hosts: EUR 2 per review, shown as a charging battery, this year against last year. No leaderboard. Rik: the jar needs more thought first. | Same as reviews | Phase 2, on hold |
 | 12 | Room changes | No separate feed. Changes reach hosts through the team captains' Telegram message; a long-running fault stays visible in the notices bar until fixed. | Telegram via notices bar | Merged into 13 |
-| 13 | Notices bar | Yellow bar at the top for what matters now: a fault that stays until fixed, a captain's message, a push from management. Per room or all rooms. | Telegram bot to Make to OS | Phase 2 |
-| 14 | Missed calls | A call to the host desk nobody answered, with caller name and voicemail transcript when one was left. Matched by phone number to a booking where possible; shown in every room because the room is often unknown. One number can match several rooms, so show name and booking times, not one room. | Voys call notifications (see spike test 4) | Phase 2; pull into MVP if the spike proves it |
+| 13 | Notices bar | Yellow bar at the top for what matters now: a fault that stays until fixed, a captain's message, a push from management. Per room or all rooms. | Telegram bot to Make to the cockpit (not OS: the cockpit stays separate) | Pulled forward |
+| 14 | Missed calls | A call to the host desk nobody answered, with caller name and voicemail transcript when one was left. Matched by phone number to a booking where possible; shown in every room because the room is often unknown. One number can match several rooms, so show name and booking times, not one room. | Voys call notifications (see spike test 4) | Pulled forward, if spike test 4 proves it |
 
 ## Decisions
 
@@ -41,6 +41,7 @@ MVP = elements 1-8. Everything else waits until the MVP runs on the room compute
 | 6 | Review jar budget | EUR 2 per review; separate base budget for events Sherlocked already pays. Gunnar wants the base budget kept apart. | Victor, Gunnar |
 | 7 | Event rules | Fun events only. Birthdays only with consent. Who approves added events is open. | Victor |
 | 8 | Rollout | Shadow week on the real computers next to today's way, then Victor's go. | Victor |
+| 9 | Scope after the spike (2026-12-08) | Build the notices bar (13) and missed calls (14) with the MVP, plus positive Google reviews as highlights (10). The review jar (11) stays on hold. Changes decision 5 for the review part; tell Victor and Marcello. | Rik |
 
 Still open: language of the page (Dutch, English or both); whether the greeting carries the room captain's name (raise with the captains first; personal messages stay in Telegram).
 
