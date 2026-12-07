@@ -33,3 +33,33 @@ Read-only calls only. Run 2026-12-07 against the live Quinbook 26 API (api3.quin
 
 ### Recommendation
 Use the **orders route as the main source** (one call per refresh, includes phone, whole order, links to the order). Use the **slot route only if** we also want empty slots or block slots. Keep both inside the single Quinbook client module. Next: test 2 (row contents, note, payment state).
+
+## Test 2: Quinbook row contents
+
+**Result: NOT RUN (blocked).** Second session, 2026-12-07 about 22:45 UTC.
+
+| Question | What was tried | Result | Evidence |
+|---|---|---|---|
+| Can we reach the API? | GET/POST to `api3.quinbook.com` | First blocked by the cloud environment's network policy (only `quinbook.com` was allowed, not the `api3` subdomain). `api3.quinbook.com` is now added to the environment. | proxy 403, then reachable |
+| Can we auth? | `POST /v1/auth/token`, client_credentials, form body; also JSON body and HTTP basic | Rejected on all three. The same call worked at 21:18 UTC the same day. Values in the environment have no stray characters. | HTTP 400 `"Invalid Credentials / Inactive user"` |
+
+Likely cause: the service account was deactivated or its secret rotated after test 1, or the environment holds a different secret than the one used for test 1. Needs Rik or the Quinbook admin to check the service account. No other call was made.
+
+## Test 3: L1nda API with key "hostdeskcockpit"
+
+**Result: PARTIAL.** The key works and teams map to rooms, but the endpoint for shifts (who works when) was not found. Run 2026-12-07, GET only, key injected by the environment's proxy (never seen or stored).
+
+| Question | What was tried | Result | Evidence |
+|---|---|---|---|
+| Does the key authenticate? | GET on `sherlocked.l1nda.nl` | Yes, on some endpoints. Docs and schema paths (`/openapi.json`, `/swagger/`, `/docs/`, `/redoc/`) and `/api` refuse API-key auth. | 401 `"API key authentication not allowed for this endpoint"` |
+| Which endpoints answer? | Probed about 60 likely paths under `/api/` | `employees/`, `teams/`, `functions/`, `affiliates/`, `shift_types/` return 200. Paths without a trailing slash, and every shift, schedule, roster, event or request path tried, return 404. | 200 / 404 |
+| Do teams map to rooms? | `GET /api/teams/` | Yes: Alchemist, Vault, Architect, Sherlock's Brain Fog, plus Reset Shifts. Good basis for "who hosts which room". | 5 teams |
+| Who hosts which room when? | Shift and roster paths, with and without date params | **Not found.** `shift_types/` lists only the types ("Geen diensttype", "Vakantie"), not planned shifts. | 404 on all |
+| Open shift requests? | `shift_requests`, `open_shifts`, `requests` and variants | Not found. | 404 |
+| Is the key read-only? | Not tested (no write calls, by rule) | Unknown. | |
+
+### Privacy flag
+`/api/employees/` returns the full staff record for 79 people: home address, private phone and email, place of birth, gender and contract details. The cockpit needs only a first name per shift. Ask L1nda whether the key can be limited to roster data; if not, the cockpit server must drop everything but first name and team before anything is cached or shown. No employee data was written to disk beyond a temporary file that was deleted straight away.
+
+### Next step
+Ask Marcello or L1nda support for the API documentation, or the exact path for planned shifts by date (and shift requests). The docs path exists on the instance but needs a logged-in session, so someone with an L1nda admin login can open `https://sherlocked.l1nda.nl/docs/` or `/swagger/` in a browser and share the shifts endpoint.
