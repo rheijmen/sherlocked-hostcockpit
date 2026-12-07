@@ -25,7 +25,7 @@ Read-only calls only. Run 2026-12-07 against the live Quinbook 26 API (api3.quin
 5. **Language and internal note live in different places.** Language is in the slot `attributes` JSON (slot route); the note shows up as `internalInfo` on slot and customer. The orders list does not show the note. Test 2 must settle which call gives the note (probably `GET /v2/order/{id}`).
 
 ### Not proven yet
-- Cancelled orders: only status 9 (completed) appeared in 8 days. Not known whether cancelled orders are excluded by default or there were none. Check with an explicit `status` filter before relying on it.
+- ~~Cancelled orders~~ Settled in test 2: the default query leaves out status 8 (refunded/cancelled); see below.
 - An order whose items are on different days or times: `serviceAt` is one value per order. Not seen in this data.
 - Day boundary and time zone: slot times are local Amsterdam time without offset; the date I passed was Amsterdam local. Check a booking after 22:00.
 - More than 100 orders in one day: `limit` max is 100, so paginate with `offset` (Saturday was 25).
@@ -33,3 +33,42 @@ Read-only calls only. Run 2026-12-07 against the live Quinbook 26 API (api3.quin
 
 ### Recommendation
 Use the **orders route as the main source** (one call per refresh, includes phone, whole order, links to the order). Use the **slot route only if** we also want empty slots or block slots. Keep both inside the single Quinbook client module. Next: test 2 (row contents, note, payment state).
+
+## Test 2: Quinbook 26, row contents
+
+**Result: PARTIAL PASS.** Name, phone, players, language, note and payment state can all be read. The order link cannot be derived from the API and needs one example from Marcello.
+
+Run 2026-12-07, read-only: 24 order details (7 and 8 Dec) plus 30 days of order lists (288 orders).
+
+| Field | Where it comes from | Result |
+|---|---|---|
+| Name | Order list or detail, `customer.firstName` | Yes |
+| Phone | `customer.phone1` | Yes, present on all 24 detail orders and in the list |
+| Players | Order item `quantity` (the room item only) | Yes, matches seats in the slot route |
+| Language of the game | Order item `attributes` JSON, key `language` | Yes. Do **not** use `customer.language`: it differs (for example nl customer, en game) |
+| Internal note | `GET /v2/order/{id}` field `internalInfo` (order level) | Yes, but **not in the list**, so one detail call per order is needed |
+| Payment state | Detail `total`, `totalPayed`, `unpaid`, `payments[]` | Yes, see below |
+| Order link | Not in the API | **Not proven.** Need the URL pattern of an order in the Quinbook backend |
+
+### Internal note: what it looks like in real data
+- Only 3 of 24 orders had a note. **All three were written by the booking portal, not by hand**, for example "Players added by the customer (...), EUR 10 paid extra", "Booking rescheduled by the customer (...)" and a per-room line like "The Alchemist: Please use <number>. The Vault: Please use <number>." ending in a timestamp and "via booking.sherlocked.nl".
+- No handwritten host note appeared in this sample, so the format of hand-typed notes (and whether the SMS automation adds structure) is **not seen yet**. Show the raw note, as the rules say.
+- A note belongs to the **order**, not to a room. For a two-room order it can contain a line per room, so show the whole note in each room or split on the room name (only if the format is reliable).
+- Notes contain HTML entities (for example `&#183;`), so decode before display.
+
+### Payment state
+- **Use the detail, not the list.** The list always shows `totalPayed` = 0 (278 of 288 orders look "deviating" if you trust it). The detail has the right value (0 of 24 mismatch).
+- The one real deviation in 30 days: status 4, `unpaid` = true, total 249, totalPayed 229, so 20 left to pay. The remainder is `total - totalPayed`, and the list's `unpaid` flag and `status` 4 flag it in one list call.
+- `payments[]` is noisy (failed attempts such as `requires_payment_method` next to the `succeeded` one); do not sum it. Extra payments show up as `transfer` or `sumup` entries and are included in `totalPayed`.
+- An order with `serviceAt` = null in the detail still appears in the date-filtered list. Take the time from the item `slotStart` in the detail.
+
+### Closes the open point from test 1: cancelled orders
+The default list query returns status 9 plus unpaid orders only. Status 8 (refunded/cancelled, 26 orders in 30 days, `cancelled` = true) is **not** in it, so cancelled bookings do not show up. Still check once after a cancel-and-credit case, because a credit voucher might use a different status.
+
+### Cost
+One list call per refresh (about 5 s) plus one detail call per order (about 0.2 s each, so about 3 s for a 15-order day when run in parallel, within 10 req/s). Fine for polling every 5 minutes.
+
+### Open after test 2
+- Order link pattern (ask Marcello for an example URL).
+- A handwritten note sample (ask the hosts for two or three real ones).
+- Whether a note on an order that has items on several days is shown per day.
