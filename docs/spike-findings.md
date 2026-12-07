@@ -33,3 +33,35 @@ Read-only calls only. Run 2026-12-07 against the live Quinbook 26 API (api3.quin
 
 ### Recommendation
 Use the **orders route as the main source** (one call per refresh, includes phone, whole order, links to the order). Use the **slot route only if** we also want empty slots or block slots. Keep both inside the single Quinbook client module. Next: test 2 (row contents, note, payment state).
+
+## Test 3: L1nda API (key "hostdeskcockpit")
+
+Date: 2026-12-07. Status: **PARTIAL. Connection and auth proven; roster endpoint not found yet.**
+
+Base URL: `https://sherlocked.l1nda.nl/api/` (Django-style; the root `/api/` itself is 404, and an unauthenticated call redirects to a login page).
+Auth header: `Authorization: ApiKey <token>` (not Bearer). Source: L1nda's own partial API notes.
+
+| Question | What was tried | Result | Evidence |
+|---|---|---|---|
+| Can we reach and auth? | GET with `ApiKey` header | Yes. With a Bearer header the same call returned 401 "Token is invalid". | 200 vs 401 |
+| Which teams/rooms exist? | `GET /api/layers/` | 10 roster layers. Room-like layers: Alchemist (pk 12), Architect (47), Vault (48), Parlay (50), Sherlock's Brain Fog (52), Reset Shifts (51). Others: Agenda, Beschikbaar, Onbeschikbaar, Holidays. | 200, 10 items |
+| Same via teams? | `GET /api/teams/` | Also lists Alchemist, Vault, Architect, Reset Shifts (different ids than layers). | 200 |
+| Shift types | `GET /api/shift_types/` | Only 2 active types: "Geen diensttype" (PROD) and "Vakantie" (HOLIDAY). Wrapped as `{details,status,data}`. | 200 |
+| Locations | `GET /api/affiliates/` | 1 affiliate: Sherlocked (id 1). | 200 |
+| Employees | `GET /api/employees/` | 79 records. Fields include date and place of birth, home address, email, two phone numbers, gender, badge number, contract ids. | 200, 79 items |
+| Who hosts which room when? | Guessed about 30 plausible GET paths (shifts, schedule, roster, planning, clock_times, events, agenda, calendar, open_shifts, shift_swaps and similar) | **None exist (all 404).** The real path is not known; guessing is not a method. | 404 each |
+| Shift requests / open shifts | Same guessing | Not found. | 404 each |
+| Is the key read-only? | `OPTIONS /api/layers/` | That endpoint allows only GET, HEAD, OPTIONS. **Not proven for the key.** L1nda's notes describe POST and PUT for employees and contracts, so the key may be able to write. No write call was tried (read-only rule). | Allow header |
+
+### Things to know
+1. **Privacy.** The employees endpoint returns far more personal data than the cockpit needs (birth data, home address, contact details). The cockpit must read only what it shows (name, team) and must never store or log the rest. Ask L1nda whether the key can be limited to fewer fields or to non-personal endpoints.
+2. **Layers are the rooms.** If a roster endpoint takes a layer id (L1nda's notes say the layer id is needed for other calls such as clock times), the room mapping is already there.
+3. Raw responses were kept out of git (scratchpad only).
+
+### Not proven yet
+- Which endpoint returns planned shifts per day and layer. Need the rest of L1nda's API documentation (the notes we have cover only shift_types, employees, layers, affiliates).
+- Open shift requests.
+- Whether the key is read-only.
+
+### Next
+Ask L1nda support (or Marcello) for the full endpoint list, specifically: planned shifts per day and layer, open shift requests or swaps, and whether the key can be restricted to GET only.
