@@ -36,7 +36,7 @@ Use the **orders route as the main source** (one call per refresh, includes phon
 
 ## Test 3: L1nda API (key "hostdeskcockpit")
 
-Date: 2026-12-07. Status: **PARTIAL. Connection and auth proven; roster endpoint not found yet.**
+Date: 2026-12-07. Status: **PASS for the roster (who hosts which room when). Shift requests: no endpoint exists. Read-only key: NOT guaranteed.**
 
 Base URL: `https://sherlocked.l1nda.nl/api/` (Django-style; the root `/api/` itself is 404, and an unauthenticated call redirects to a login page).
 Auth header: `Authorization: ApiKey <token>` (not Bearer). Source: L1nda's own partial API notes.
@@ -65,3 +65,30 @@ Auth header: `Authorization: ApiKey <token>` (not Bearer). Source: L1nda's own p
 
 ### Next
 Ask L1nda support (or Marcello) for the full endpoint list, specifically: planned shifts per day and layer, open shift requests or swaps, and whether the key can be restricted to GET only.
+
+### Update: schema received (2026-12-07)
+
+Marcello's admin login gave us the OpenAPI schema (`/public_api/schema/`; it refuses API-key auth, so only a logged-in admin can fetch it). The file is not committed. The schema lists 28 paths. My earlier guesses all failed because the roster lives under **metrics**, not under a shifts path.
+
+| Question | What was tried | Result | Evidence |
+|---|---|---|---|
+| Who hosts which room when? | `GET /api/metrics/layers/{layer_id}/employees/?from=D&to=D&include_shifts=true` per room layer | **PASS.** Returns per employee the shifts with `datetime_from`, `datetime_to`, `layer.name`, `shift_type`, `confirmed`, `remarks`, plus the employee's first and last name. `from` and `to` are required, max range 31 days. Local time, no offset. | 200, about 1.2 s per call |
+| Full refresh cost | 6 room layers, today and tomorrow | About 3.9 s in total, sequential. Fine for a 5-minute poll. | timed |
+| Does it match rooms? | 7 and 8 Dec | Alchemist 4 shifts, Architect 3, Vault 4, Parlay, Brain Fog and Reset Shifts 0 (nothing planned in those layers on those days). Shifts overlap within a room (for example 13:15 to 16:00 then 15:45 to 22:00 in The Vault), so "host now" needs a rule for handover overlap. | counts |
+| Open shift requests | Searched all 28 paths | **None.** No shift-request or open-shift endpoint exists in the public API. Phase 2 stays as planned unless L1nda adds one. | schema |
+| Is the key read-only? | Read the schema | **No guarantee.** The schema has POST/PUT/DELETE on employees, contracts, clockings and revenues, and the notes say these exist. The key was only ever used with GET here. Ask L1nda whether the key can be restricted to GET. | schema |
+
+### Things to know (update)
+1. **The metrics response carries cost data** (planned and realized cost per shift and per employee, contract name). The cockpit must discard everything except first name, room and times. Never log or store the raw response.
+2. **Surname and contract data arrive too.** Show first name only.
+3. **`platform` filter** defaults to l1nda, youngones and temper together. Fine for now; set `platform=l1nda` if Temper shifts should not appear (to be confirmed with Marcello).
+4. **Many shifts are not hosting.** Reset Shifts, Agenda and the availability layers are separate layers; only the room layers should drive the "who is hosting" element.
+5. **Saturday turbo reset** comes from the Reset Shifts layer (pk 51); it was empty on the days tested.
+
+### Decision input for Rik (decision 2, roster source)
+L1nda API works for the roster. The calendar-feed fallback is not needed. Shift requests move to phase 2 because no endpoint exists.
+
+### Still not proven
+- Whether the key can be made read-only.
+- A day with Reset Shifts, Parlay or Brain Fog shifts (all empty on the two days tested).
+- Behaviour around midnight (a shift ending at 00:00 shows as the next day's date).
