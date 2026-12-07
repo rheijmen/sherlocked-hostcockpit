@@ -36,14 +36,38 @@ Use the **orders route as the main source** (one call per refresh, includes phon
 
 ## Test 2: Quinbook row contents
 
-**Result: NOT RUN (blocked).** Second session, 2026-12-07 about 22:45 UTC.
+**Result: PASS, with one gap (the order link).** Run 2026-12-07 about 23:10 UTC, GET only. An earlier attempt the same evening failed on auth (HTTP 400 "Invalid Credentials / Inactive user"); on this run the same credentials authenticated fine (HTTP 200), so that was temporary. Sample: the 25 orders for 7 and 8 Dec in detail, plus 200 orders (Nov and Dec) from the list call for payment state. Raw responses stayed in `spike-output/` (gitignored) and were deleted afterwards.
 
-| Question | What was tried | Result | Evidence |
+| Field | Where it is | Result | Evidence |
 |---|---|---|---|
-| Can we reach the API? | GET/POST to `api3.quinbook.com` | First blocked by the cloud environment's network policy (only `quinbook.com` was allowed, not the `api3` subdomain). `api3.quinbook.com` is now added to the environment. | proxy 403, then reachable |
-| Can we auth? | `POST /v1/auth/token`, client_credentials, form body; also JSON body and HTTP basic | Rejected on all three. The same call worked at 21:18 UTC the same day. Values in the environment have no stray characters. | HTTP 400 `"Invalid Credentials / Inactive user"` |
+| First name | list and detail: `customer.firstName` | Present on 25 of 25 | |
+| Phone | list and detail: `customer.phone1` | Present on 25 of 25 | |
+| Players | `orderItems[].quantity` (list) / `items[].quantity` (detail), per room item | Works; per item, so a two-room order gives each room its own count | |
+| Game language | detail: `items[].attributes` (a JSON string) key `language`; also in the slot route | Present on every room item. `customer.language` is a different thing (the customer's site language, 23 en / 2 nl) | 28 of 28 items |
+| Internal note | detail: `internalInfo`; the same text is on the slot as `internalInfo` | Not in the list call. 3 of 25 orders had one | `GET /v2/order/{id}`, about 0.5 s each |
+| Payment state | list: `unpaid` flag; detail: `total` minus `totalPayed` | Works, see below | |
+| Order link | not in the API | **Gap.** The API returns `iOrder` and `orderNumber` but no backoffice URL. The swagger has no link field for orders. | |
 
-Likely cause: the service account was deactivated or its secret rotated after test 1, or the environment holds a different secret than the one used for test 1. Needs Rik or the Quinbook admin to check the service account. No other call was made.
+### What the internal note looks like
+All 3 notes in the sample are lines written by the booking site, not by staff: "players added by the customer", "booking rescheduled by the customer", and a per-room message. Each ends with a timestamp and "via booking.sherlocked.nl". On the order the text is HTML-encoded (for example `&#183;` instead of a middle dot); on the slot it is already decoded. So the cockpit must decode HTML entities before showing, and should show the note as plain text, not parse it. Showing the raw note always works as the fallback. Not seen yet: a note typed by staff; ask Marcello whether hosts write notes there and what they look like.
+
+### Payment deviation
+- **Do not use `totalPayed` from the list call.** It is 0 on all 200 orders, paid or not. The detail call gives the real amount (24 of 25 differed from the list).
+- The `unpaid` flag in the list is reliable and cheap. In 200 orders exactly one had `unpaid: true` (status 4). Its detail showed total 458.00, paid 448.00: EUR 10 still open, which is exactly the "small amount to pay on site" case (most likely players added after booking).
+- The `payments[]` array is noisy: abandoned attempts (`requires_payment_method`, `created`) sit next to the successful ones. Do not derive the state from it.
+- Rule for the cockpit: if `unpaid` is true, fetch the detail and show "to pay: total minus totalPayed". Only the amount, no revenue.
+
+### Cost of a refresh
+List call: 1 call (about 5 s). Detail calls: one per order to get the note and language, about 0.5 s each, so about 13 calls for a normal day and 25 for a Saturday. Spread out or run in parallel (rate limit 10 req/s) that is well inside a 5-minute poll. Option: fetch detail only for new or changed orders (`modifiedAt`), but keep no copy longer than needed.
+
+### Not proven yet
+- **Order link.** We need the URL pattern of the Quinbook backoffice order screen. Someone with a backoffice login opens one order and copies the address bar; then the cockpit builds it from `iOrder` or `orderNumber`.
+- Staff-written notes (none in the sample).
+- Cancelled orders: still only status 9 and one status 4 seen; `cancelled` is false on all 225. Same open point as test 1.
+- Slots carry `startUtc`/`endUtc` next to local time, which helps with the time zone point from test 1.
+
+### Recommendation
+Main source stays the orders route. Per refresh: one list call, then a detail call per order for the note and language (or take language from the slot route if we use it anyway). Payment: `unpaid` flag plus the amount from the detail. Next: get the backoffice URL pattern from Marcello or Rik.
 
 ## Test 3: L1nda API with key "hostdeskcockpit"
 
