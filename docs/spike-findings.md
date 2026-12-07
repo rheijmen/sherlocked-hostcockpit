@@ -25,7 +25,7 @@ Read-only calls only. Run 2026-12-07 against the live Quinbook 26 API (api3.quin
 5. **Language and internal note live in different places.** Language is in the slot `attributes` JSON (slot route); the note shows up as `internalInfo` on slot and customer. The orders list does not show the note. Test 2 must settle which call gives the note (probably `GET /v2/order/{id}`).
 
 ### Not proven yet
-- Cancelled orders: only status 9 (completed) appeared in 8 days. Not known whether cancelled orders are excluded by default or there were none. Check with an explicit `status` filter before relying on it.
+- ~~Cancelled orders~~ Settled in test 2: excluded by default.
 - An order whose items are on different days or times: `serviceAt` is one value per order. Not seen in this data.
 - Day boundary and time zone: slot times are local Amsterdam time without offset; the date I passed was Amsterdam local. Check a booking after 22:00.
 - More than 100 orders in one day: `limit` max is 100, so paginate with `offset` (Saturday was 25).
@@ -62,7 +62,7 @@ List call: 1 call (about 5 s). Detail calls: one per order to get the note and l
 
 ### Not proven yet
 - Staff-written notes (none in the sample).
-- Cancelled orders: still only status 9 and one status 4 seen; `cancelled` is false on all 225. Same open point as test 1.
+- ~~Cancelled orders~~ Settled 2026-12-08: the swagger says the list leaves out cancelled orders unless you ask for them (status 8 REFUNDED, 99 CANCELD). Checked on 1 Nov to 31 Dec by play date: no filter gives 893 orders = 888 status 9 + 5 status 4 (unpaid). Status 8 gives 56 more orders, all `cancelled: true`, none of them in the default list. Status 99: none. So the default call is the right one; a cancelled booking drops off the screen at the next refresh.
 - Slots carry `startUtc`/`endUtc` next to local time, which helps with the time zone point from test 1.
 
 ### Recommendation
