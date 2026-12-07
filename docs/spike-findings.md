@@ -36,7 +36,7 @@ Use the **orders route as the main source** (one call per refresh, includes phon
 
 ## Test 2: Quinbook row contents
 
-**Result: PASS, with one gap (the order link).** Run 2026-12-07 about 23:10 UTC, GET only. An earlier attempt the same evening failed on auth (HTTP 400 "Invalid Credentials / Inactive user"); on this run the same credentials authenticated fine (HTTP 200), so that was temporary. Sample: the 25 orders for 7 and 8 Dec in detail, plus 200 orders (Nov and Dec) from the list call for payment state. Raw responses stayed in `spike-output/` (gitignored) and were deleted afterwards.
+**Result: PASS.** (The order link gap was closed the same night, see below.) Run 2026-12-07 about 23:10 UTC, GET only. An earlier attempt the same evening failed on auth (HTTP 400 "Invalid Credentials / Inactive user"); on this run the same credentials authenticated fine (HTTP 200), so that was temporary. Sample: the 25 orders for 7 and 8 Dec in detail, plus 200 orders (Nov and Dec) from the list call for payment state. Raw responses stayed in `spike-output/` (gitignored) and were deleted afterwards.
 
 | Field | Where it is | Result | Evidence |
 |---|---|---|---|
@@ -46,7 +46,7 @@ Use the **orders route as the main source** (one call per refresh, includes phon
 | Game language | detail: `items[].attributes` (a JSON string) key `language`; also in the slot route | Present on every room item. `customer.language` is a different thing (the customer's site language, 23 en / 2 nl) | 28 of 28 items |
 | Internal note | detail: `internalInfo`; the same text is on the slot as `internalInfo` | Not in the list call. 3 of 25 orders had one | `GET /v2/order/{id}`, about 0.5 s each |
 | Payment state | list: `unpaid` flag; detail: `total` minus `totalPayed` | Works, see below | |
-| Order link | not in the API | **Gap.** The API returns `iOrder` and `orderNumber` but no backoffice URL. The swagger has no link field for orders. | |
+| Order link | built from `iOrder` | Works. Backoffice URL `https://quinbook.com/seller/bookings/order/{iOrder}` (pattern from Rik; the number in his example is the `iOrder`, not the `orderNumber`, which has the form `99999999.99999999`). A link straight to the booking in the day calendar is also possible: `https://quinbook.com/seller/bookings/{DD-MM-YYYY}?slot={iEventSlot}`. `iEventSlot` is in the order detail (`items[].iEventSlot`) and the slot route. | `GET /v2/order/{id}` 200; slot number in Rik's example matched a booking slot's `iEventSlot` |
 
 ### What the internal note looks like
 All 3 notes in the sample are lines written by the booking site, not by staff: "players added by the customer", "booking rescheduled by the customer", and a per-room message. Each ends with a timestamp and "via booking.sherlocked.nl". On the order the text is HTML-encoded (for example `&#183;` instead of a middle dot); on the slot it is already decoded. So the cockpit must decode HTML entities before showing, and should show the note as plain text, not parse it. Showing the raw note always works as the fallback. Not seen yet: a note typed by staff; ask Marcello whether hosts write notes there and what they look like.
@@ -61,13 +61,12 @@ All 3 notes in the sample are lines written by the booking site, not by staff: "
 List call: 1 call (about 5 s). Detail calls: one per order to get the note and language, about 0.5 s each, so about 13 calls for a normal day and 25 for a Saturday. Spread out or run in parallel (rate limit 10 req/s) that is well inside a 5-minute poll. Option: fetch detail only for new or changed orders (`modifiedAt`), but keep no copy longer than needed.
 
 ### Not proven yet
-- **Order link.** We need the URL pattern of the Quinbook backoffice order screen. Someone with a backoffice login opens one order and copies the address bar; then the cockpit builds it from `iOrder` or `orderNumber`.
 - Staff-written notes (none in the sample).
 - Cancelled orders: still only status 9 and one status 4 seen; `cancelled` is false on all 225. Same open point as test 1.
 - Slots carry `startUtc`/`endUtc` next to local time, which helps with the time zone point from test 1.
 
 ### Recommendation
-Main source stays the orders route. Per refresh: one list call, then a detail call per order for the note and language (or take language from the slot route if we use it anyway). Payment: `unpaid` flag plus the amount from the detail. Next: get the backoffice URL pattern from Marcello or Rik.
+Main source stays the orders route. Per refresh: one list call, then a detail call per order for the note and language (or take language from the slot route if we use it anyway). Payment: `unpaid` flag plus the amount from the detail. Link per row: the order screen (`/seller/bookings/order/{iOrder}`); the calendar link with `?slot=` is a nice extra for the room view. Not checked: whether the links open for a host's Quinbook login (they need a backoffice account).
 
 ## Test 3: L1nda API with key "hostdeskcockpit"
 
