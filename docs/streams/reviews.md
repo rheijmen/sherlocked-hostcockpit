@@ -53,6 +53,8 @@ Do these in order. Nothing is submitted on your behalf. No keys in chat.
 - On the project dashboard, copy the **Project number** (digits, not the project ID). You need it in step 3.
 - Billing: the docs we read do not mention a charge for the Business Profile API; if the console asks for billing, stop and tell us.
 
+- Expected: you will **not** find a "Reviews" or "Business Profile" API to switch on yet. The Business Profile APIs live under "APIs & Services" > "Library" (search "My Business"), not under "Google Maps Platform", which only lists Maps APIs such as Places. The v4 API that holds reviews ("Google My Business API") is reported to stay hidden until Google approves the request in step 3. Do not enable Places API or add billing for this.
+
 **3. Apply for API access (10 min)**
 - Search "GBP API contact form" or go via developers.google.com/my-business/content/prereqs, link "GBP API contact form".
 - Choose **"Application for Basic API Access"** (not "quota increase").
