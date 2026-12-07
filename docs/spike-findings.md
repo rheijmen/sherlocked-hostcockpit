@@ -47,19 +47,24 @@ Likely cause: the service account was deactivated or its secret rotated after te
 
 ## Test 3: L1nda API with key "hostdeskcockpit"
 
-**Result: PARTIAL.** The key works and teams map to rooms, but the endpoint for shifts (who works when) was not found. Run 2026-12-07, GET only, key injected by the environment's proxy (never seen or stored).
+**Result: PASS for "who hosts which room when". Open shift requests: not available.** Run 2026-12-07, GET only, key injected by the environment's proxy (never seen or stored). Spec: `docs/vendor/l1nda-public-api.yaml` (L1NDA Public API 1.0.0, supplied by Rik).
 
 | Question | What was tried | Result | Evidence |
 |---|---|---|---|
-| Does the key authenticate? | GET on `sherlocked.l1nda.nl` | Yes, on some endpoints. Docs and schema paths (`/openapi.json`, `/swagger/`, `/docs/`, `/redoc/`) and `/api` refuse API-key auth. | 401 `"API key authentication not allowed for this endpoint"` |
-| Which endpoints answer? | Probed about 60 likely paths under `/api/` | `employees/`, `teams/`, `functions/`, `affiliates/`, `shift_types/` return 200. Paths without a trailing slash, and every shift, schedule, roster, event or request path tried, return 404. | 200 / 404 |
-| Do teams map to rooms? | `GET /api/teams/` | Yes: Alchemist, Vault, Architect, Sherlock's Brain Fog, plus Reset Shifts. Good basis for "who hosts which room". | 5 teams |
-| Who hosts which room when? | Shift and roster paths, with and without date params | **Not found.** `shift_types/` lists only the types ("Geen diensttype", "Vakantie"), not planned shifts. | 404 on all |
-| Open shift requests? | `shift_requests`, `open_shifts`, `requests` and variants | Not found. | 404 |
-| Is the key read-only? | Not tested (no write calls, by rule) | Unknown. | |
+| Does the key authenticate? | GET on `sherlocked.l1nda.nl`, header `Authorization: ApiKey <key>` | Yes. Docs and schema paths (`/docs/`, `/swagger/`, `/openapi.json`) refuse API-key auth; not needed now that we have the spec. | 200 on API paths, 401 on docs |
+| How do rooms map? | `GET /api/layers/` and `/api/teams/` | Rooms are **layers**: Alchemist, Architect, Vault, Parlay, Reset Shifts, Sherlock's Brain Fog (plus Agenda, Beschikbaar, Onbeschikbaar, Holidays, which are not rooms). Teams exist too but are groups of people, not rooms. | 10 layers, 5 teams |
+| Who hosts which room when? | `GET /api/metrics/layers/{layer_id}/employees/?from=D&to=D&include_shifts=true` per room layer | **Works.** Each shift has `date`, `datetime_from`, `datetime_to` (local time, no offset), `layer`, `remarks`, `confirmed`, plus the employee's first, middle and last name. 7 days: 45 shifts, all unique, none from another layer. About 0.5 to 2 s per call; 6 calls per refresh. Max range 31 days. | 200 x6 |
+| Team route instead? | `GET /api/metrics/teams/{team_id}/employees/?include_shifts=true` | **Do not use for rooms.** It returns all shifts of the team's members, including other layers (e.g. Reset Shifts), and 3 of 51 shifts appeared under two teams. | 51 rows, 45 unique |
+| Open shift requests? | Read the spec | **Not in the public API.** No endpoint for shift requests, swaps or open shifts. Moves to phase 2 or stays out. | spec has 27 GET paths, none for requests |
+| Is the key read-only? | Read the spec (no write calls made, by rule) | **Probably not.** The spec has write endpoints: `POST /api/clockings/`, `POST/PUT /api/employees/`, `PUT/DELETE /api/contract/{id}/`, `POST /api/revenues/` and more. Whether this key is allowed to use them is unknown. Ask L1nda for a read-only key or a scope limited to metrics and layers. | 9 write operations in spec |
+
+### Things the plan did not expect
+1. Shift times can run past midnight (`datetime_to` next day 00:00). The cockpit must group by `date`, not by the end time.
+2. All 45 shifts this week have `confirmed: false` and type "Productief / Geen diensttype". Ask Marcello whether "confirmed" means anything in their workflow; do not filter on it.
+3. The shift rows also carry cost fields (`realized_cost`, `planned_cost`). The cockpit must drop them (no revenue or cost on screen).
 
 ### Privacy flag
-`/api/employees/` returns the full staff record for 79 people: home address, private phone and email, place of birth, gender and contract details. The cockpit needs only a first name per shift. Ask L1nda whether the key can be limited to roster data; if not, the cockpit server must drop everything but first name and team before anything is cached or shown. No employee data was written to disk beyond a temporary file that was deleted straight away.
+`/api/employees/` returns the full staff record for 79 people: home address, private phone and email, place of birth, gender and contract details. The cockpit does not need that endpoint at all: the layer-metrics call already gives the first name per shift. The server must keep only first name, room, start and end, and drop the rest before caching or showing. Combined with the write endpoints above, this key is far more powerful than the cockpit needs; ask L1nda to narrow it.
 
-### Next step
-Ask Marcello or L1nda support for the API documentation, or the exact path for planned shifts by date (and shift requests). The docs path exists on the instance but needs a logged-in session, so someone with an L1nda admin login can open `https://sherlocked.l1nda.nl/docs/` or `/swagger/` in a browser and share the shifts endpoint.
+### Recommendation
+Roster source (decision 2): **L1nda API**, via the layer-metrics call, one call per room per refresh (or once every 15 to 30 minutes; rosters change less often than bookings). No calendar feed needed. Shift requests are not available by API.
