@@ -27,7 +27,7 @@ A read-only start page on each Sherlocked Beurs room computer. Read `README.md` 
 
 - Small steps, one pass/fail test at a time, report what was proven and what was not.
 - Flag a better or simpler route when you see one, even if not asked.
-- Do not add features beyond the MVP list in `docs/briefing.md` (elements 1-8, plus 13, 14 and 10 as Google highlights, pulled forward on 2026-12-08) without asking.
+- Do not add features beyond the MVP list in `docs/briefing.md` (elements 1-8, plus 13 and 14, pulled forward on 2026-12-08; 10 is parked) without asking.
 
 ## Commits
 
