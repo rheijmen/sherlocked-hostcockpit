@@ -1,14 +1,18 @@
 # Stream: Notices bar (spike test 6)
 
-Branch: `stream/notices`. Status: desk work and local spike done (2026-12-07). End-to-end test waits on Rik (test bot) and is blocked from this container (Telegram hosts denied by the network).
+Branch: `stream/notices`. Status: local spike with rules and filter done (2026-12-08). Test bot exists (`hostdeskbot`, created by Rik). End-to-end test waits on a deployed cockpit URL; Telegram is blocked from this container.
+
+## Decisions (Rik, 2026-12-08)
+- Route: Telegram straight to the cockpit. No Make.
+- Strict rules and a filter to stop mistakes (below).
 
 ## Goal
 Pass if a Telegram message from a test bot shows up in a test endpoint tagged "one room" or "all rooms" within about a minute, and is dropped after about 48 hours.
 
 ## Verdict so far
-- **Proven here (locally, synthetic data):** parsing a Telegram update into a notice, tagging one room / all rooms, 48-hour drop, faults that stay until cleared, edits, the secret-header check on the endpoint. 5 of 5 tests pass (`node --test spikes/notices/notices.test.mjs`).
+- **Proven here (locally, synthetic data):** parsing a Telegram update into a notice, tagging one room / all rooms, 48-hour drop, faults that stay until cleared, edits, the secret-header check on the endpoint. 10 of 10 tests pass, including the rules and filter (`node --test spikes/notices/notices.test.mjs`).
 - **Not proven:** real Telegram delivery, the one-minute latency, Make in the middle. These need the test bot and a public HTTPS URL, and `api.telegram.org` is blocked from this container.
-- **Recommendation:** drop Make from this pipeline. The bot can post straight to one small cockpit endpoint. Make adds a hop, a second account and per-message cost, and does nothing the endpoint does not already have to do. Details below.
+- **Decided:** no Make. The bot posts straight to one small cockpit endpoint (comparison kept below for the record).
 
 ## Findings
 | Question | What was tried | Result | Evidence | Conclusion |
@@ -23,6 +27,36 @@ Pass if a Telegram message from a test bot shows up in a test endpoint tagged "o
 | Make: can it forward to the cockpit? | Make docs, `http` app | Yes: HTTP app "Make a request" (version 4), with API-key auth stored in a keychain. Custom webhooks accept JSON up to 5 MB and answer "Accepted" right away. | Make docs, HTTP and Webhooks apps. | Make route = Watch Updates -> filter/parse -> HTTP POST to cockpit with our own secret header. |
 | Retention without a customer database | Spike store (`createStore`) | Each notice has an expiry: normal notices 48 h after posting, faults until `/opgelost` (with a 14-day safety cap, to agree). Expired items are removed on every read. | `notices.test.mjs` test 3. | In production: a small key-value store with per-key expiry (for example Upstash Redis via the Vercel marketplace, `SET ... EX 172800`). Expiry is enforced by the store, not by a cleanup job. Not chosen yet: orchestrator / Rik. |
 | Latency within a minute | Local endpoint test | Local round trip under 1 s. | Test 5. | Plausible (webhook, no polling), but **not proven end to end**. The page itself polls every ~5 min, so on screen a notice can take up to 5 min unless the notices block refreshes faster (suggest 60 s for that block only). |
+
+
+## Rules and filter (in the spike, 10/10 tests pass)
+Order of checks on every incoming update. Silent = ignored without a reply; otherwise the bot replies in the group with the reason, so the captain sees the mistake at once.
+
+| # | Rule | On fail |
+|---|---|---|
+| 1 | Only the one test/captains group (`TELEGRAM_ALLOWED_CHAT_ID`). Private messages to the bot are ignored. | Silent |
+| 2 | Sender must be on the list: captains (`TELEGRAM_CAPTAIN_IDS`) or management (`TELEGRAM_ADMIN_IDS`). No bots. | Silent |
+| 3 | Plain chat (no `/`) is ignored. A mistyped command (`/valt`) gets "Niet begrepen ... stuur /help". | Silent / help |
+| 4 | `/alle` and `/opgelost alle` are management only. Captains post per room. | Reply |
+| 5 | Forwarded messages are refused: type the notice yourself. | Reply |
+| 6 | Length 3 to 200 characters. | Reply |
+| 7 | Privacy filter: no phone numbers (9+ digits), no e-mail addresses. Keeps customer data off the screen. Times like 18:30 pass. | Reply |
+| 8 | No links (nobody clicks unknown links on room computers). | Reply |
+| 9 | No duplicate of the same text for the same room within 10 minutes. | Reply |
+| 10 | Max 5 notices per room at once; remove one with `/weg` first. | Reply |
+| 11 | Every accepted command gets a confirmation: "Op het scherm: The Vault, 48 uur." | - |
+| 12 | The endpoint always answers 200 to Telegram, also on a refusal, so Telegram does not resend refused messages. | - |
+
+Choices to confirm with Rik: management-only `/alle` (rule 4), the limits (200 chars, 5 per room), and whether a refused sender should get a reply instead of silence. Edits pass the same filter. Not yet built: `/help` and `/lijst` (what is on screen now); both are small.
+
+New env names for `.env.example` (orchestrator, not my file): `TELEGRAM_ALLOWED_CHAT_ID`, `TELEGRAM_CAPTAIN_IDS`, `TELEGRAM_ADMIN_IDS` (comma-separated Telegram user ids). The bot replies through `sendMessage`, so the cockpit needs `TELEGRAM_BOT_TOKEN` at runtime as well.
+
+## Where the bot token goes
+- **Now:** in the password manager only.
+- **Then:** in Vercel, project settings, Environment Variables, name `TELEGRAM_BOT_TOKEN`, marked Sensitive. Rik pastes it there himself, so it never passes through chat or git. Checked 2026-12-08: the Sherlocked Vercel team has no host cockpit project yet, so this waits until the orchestrator creates it.
+- **setWebhook** is then run from the cockpit itself (a one-off admin-only route that reads the token from env), so the token is never typed into a browser address bar.
+- Why not the Claude credential form: that form injects a key as an HTTP header for a host. Telegram puts the token in the URL path (`/bot<token>/method`), so the form cannot carry it, and `api.telegram.org` is blocked from this container anyway.
+- If the token is ever exposed: BotFather, `/revoke`, then update Vercel.
 
 ## Proposed convention for captains
 Commands in the captains' group (privacy mode stays on, so the bot sees only these):
@@ -55,27 +89,13 @@ Commands in the captains' group (privacy mode stays on, so the bot sees only the
 **Conclusion:** Make only relays here. Since the cockpit must own the endpoint, the rules and the 48 h store anyway, Make adds a hop and a dependency for no gain. Recommend direct. Make stays useful if Rik later wants the same Telegram messages to also go somewhere else (Sheets log, OS); that can be added without changing the cockpit. For the spike, either route proves the same thing; direct is fewer steps.
 
 ## Needs from Rik
-Do not paste the bot token in chat, git or Telegram groups. It goes in a password manager and in Vercel env as `TELEGRAM_BOT_TOKEN`.
+Done: test bot `hostdeskbot` created, token held by Rik.
 
-**Step 1. Create the test bot (5 minutes, Telegram app)**
-1. In Telegram, search `@BotFather` (blue tick) and open it.
-2. Send `/newbot`. Name: `Sherlocked Notices Test`. Username: something ending in `bot`, for example `sherlocked_notices_test_bot`.
-3. BotFather replies with a token (looks like `123456:ABC...`). Copy it straight into your password manager. Nothing else.
-4. Leave privacy mode as it is (on). Do not run `/setprivacy`.
-5. Create a new Telegram group, for example "Notices test", with only yourself (and Marcello if you like). Not a real team chat. Add the bot to the group.
-
-**Step 2, recommended route (no Make)**
-6. Tell the orchestrator the test bot exists. A developer session then needs: the token in the cockpit's Vercel env (`TELEGRAM_BOT_TOKEN`), a random `NOTICES_WEBHOOK_SECRET`, and a deployed test URL. It runs `setWebhook` once. You do nothing in Make.
-7. Then send `/alle test 1` and `/vault test 2` in the test group and check the test page. That is the pass/fail moment.
-
-**Step 2, alternative route (Make, if you prefer to keep Make in the picture)**
-6. In Make: Create a new scenario. Add **Telegram Bot > Watch Updates** (it has an "instant" label). Click **Create a webhook**, then **Create a connection**, paste the token in the **Token** field, Save.
-7. Click **Run once** and send `/alle test 1` in the test group. The module shows a bubble with the message; this also shows the group's chat id (a negative number, keep it).
-8. Add **HTTP > Make a request** after it: method POST, URL = the cockpit test URL `/api/telegram`, body type JSON, body = the whole update. Add a header `X-Telegram-Bot-Api-Secret-Token` with the value of `NOTICES_WEBHOOK_SECRET` (store that value in a Make keychain, not in plain text). The developer gives you the URL and the secret.
-9. Switch the scenario on and set it to run immediately.
-Note: once Make owns the bot's webhook, the direct route cannot run at the same time. Switching later means a developer re-runs `setWebhook`.
-
-**Gate (not technical):** ask the team captains whether they agree to post faults and notices with these commands in a (new or existing) group with the bot. Real group only after that.
+1. Keep the token in the password manager. Do not paste it anywhere else yet.
+2. Make a private Telegram group "Notices test" with yourself (and Marcello if you like). Add the bot. Leave privacy mode on (do not use `/setprivacy`).
+3. Confirm the open rule choices: management-only `/alle`, 200 characters, 5 notices per room, silence for strangers.
+4. When the orchestrator has created the cockpit's Vercel project: paste the token into Vercel, Settings, Environment Variables, `TELEGRAM_BOT_TOKEN`, Sensitive. A developer session does the rest (secret, setWebhook, chat id, user ids).
+5. Gate: ask the team captains whether they agree to post this way before a real group is used.
 
 ## Not proven yet
 - Real delivery from Telegram and the one-minute latency (needs the bot and a deployed HTTPS URL; also blocked here, see below).
@@ -90,4 +110,4 @@ Note: once Make owns the bot's webhook, the direct route cannot run at the same 
 Not worked around. A live test runs from the deployed cockpit or Rik's machine, not from here.
 
 ## Spike code
-`spikes/notices/notices.mjs` (parser, expiring store, endpoint) and `notices.test.mjs` (5 tests, synthetic updates, fake secret). Throwaway; no dependencies. Run: `node --test spikes/notices/notices.test.mjs`.
+`spikes/notices/notices.mjs` (parser, rules and filter, expiring store, endpoint) and `notices.test.mjs` (10 tests, synthetic updates, fake secret, fake ids). Throwaway; no dependencies. Run: `node --test spikes/notices/notices.test.mjs`.
