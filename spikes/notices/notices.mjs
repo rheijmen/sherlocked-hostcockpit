@@ -58,13 +58,14 @@ export function parseUpdate(update) {
 // Roles: captain = notices and faults for their OWN room(s) only; cs (customer service) = any room plus /alle;
 // admin (management) = everything, including /opgelost alle.
 export const HELP_TEXT = [
-  'Hostdesk meldingen: wat je hier typt met een commando komt op het scherm in de kamer.',
+  'Hostdesk meldingen: typ gewoon wat de host moet weten; de bot maakt er een korte regel van voor het scherm. Commando\'s werken ook:',
   '/vault tekst  (of /alchemist /architect /brainfog /timecrimes /parlay): melding voor die kamer, 48 uur (captains: alleen je eigen kamer)',
   '/alle tekst: melding voor alle kamers (klantenservice en management)',
   '/storing kamer tekst: storing, blijft staan tot /opgelost kamer (max 14 dagen)',
   '/weg als antwoord op je melding: haalt hem weg',
   'Regels: kort (max 200 tekens), alleen voornamen, geen telefoonnummers, e-mail of links, niet doorsturen.',
   'Privé of persoonlijk? Gebruik je eigen Telegram. Deze groep is alleen voor meldingen.',
+  'Berichten hier worden door een AI-dienst gelezen om de schermregel te maken. Zet er geen klantgegevens in.',
 ].join('\n');
 export const LIMITS = { minLen: 3, maxLen: 200, maxPerRoom: 5, dedupeMs: 10 * 60 * 1000, reminderMs: 60 * 60 * 1000 };
 export const REDIRECT_TEXT = 'Dit is de hostdesk-bot. Gebruik je eigen Telegram voor privé- of persoonlijke berichten. ' +
@@ -73,21 +74,38 @@ const PHONE = /(?:\+|00)?\d[\d\s\-().]{7,}\d/;   // 9+ digits incl. separators
 const EMAIL = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
 const LINK = /(https?:\/\/|www\.|t\.me\/)/i;
 
-export function checkRules(update, result, config, store, now = Date.now()) {
-  const msg = update.message || update.edited_message;
-  if (!msg) return { ok: false, silent: true, reason: 'no message' };
-  if (msg.from?.is_bot) return { ok: false, silent: true, reason: 'from a bot' };
+// Problems with a text that the fixed rules never allow on screen (null = fine).
+export function textProblem(text) {
+  if (PHONE.test(text) || EMAIL.test(text)) return 'Geen telefoonnummers of e-mailadressen op het scherm (privacy). Melding niet geplaatst.';
+  if (LINK.test(text)) return 'Geen links op het scherm. Melding niet geplaatst.';
+  return null;
+}
+
+// Who is sending, and may they talk to the bot at all? Returns { stop: verdict } or { who }.
+export function gate(msg, config, store, now = Date.now()) {
+  if (!msg) return { stop: { ok: false, silent: true, reason: 'no message' } };
+  if (msg.from?.is_bot) return { stop: { ok: false, silent: true, reason: 'from a bot' } };
   const uid = msg.from?.id;
   // A private chat with the bot: never stored, always redirected (at most once per sender per hour).
   if (msg.chat?.type === 'private') {
-    return store.reminderDue(uid, now) ? { ok: false, reason: REDIRECT_TEXT } : { ok: false, silent: true, reason: 'reminded recently' };
+    return { stop: store.reminderDue(uid, now) ? { ok: false, reason: REDIRECT_TEXT } : { ok: false, silent: true, reason: 'reminded recently' } };
   }
-  if (msg.chat?.id !== config.allowedChatId) return { ok: false, silent: true, reason: 'wrong chat' };
+  if (msg.chat?.id !== config.allowedChatId) return { stop: { ok: false, silent: true, reason: 'wrong chat' } };
   const isAdmin = config.adminIds.includes(uid);
   const isCs = (config.csIds || []).includes(uid);
   const ownRooms = (config.captainRooms || {})[uid];
   const isCaptain = Array.isArray(ownRooms) && ownRooms.length > 0;
-  if (!isAdmin && !isCs && !isCaptain) return { ok: false, silent: true, reason: 'sender not on list' };
+  if (!isAdmin && !isCs && !isCaptain) return { stop: { ok: false, silent: true, reason: 'sender not on list' } };
+  const role = isAdmin ? 'management' : isCs ? 'customer_service' : 'captain';
+  const allowedRooms = role === 'captain' ? [...ownRooms] : [...Object.keys(ROOMS), 'all'];
+  return { who: { uid, isAdmin, isCs, isCaptain, ownRooms: ownRooms || [], role, allowedRooms } };
+}
+
+export function checkRules(update, result, config, store, now = Date.now()) {
+  const msg = update.message || update.edited_message;
+  const g = gate(msg, config, store, now);
+  if (g.stop) return g.stop;
+  const { uid, isAdmin, isCs, isCaptain, ownRooms } = g.who;
   if (/^\/(help|start)(@\w+)?\s*$/i.test(msg.text || '')) return { ok: false, help: true, reason: HELP_TEXT };
   if (result.action === 'ignore') {
     // a mistyped command gets help every time; plain chat gets the redirect at most once per sender per hour
@@ -106,8 +124,8 @@ export function checkRules(update, result, config, store, now = Date.now()) {
   if (n) {
     if (n.text.length < LIMITS.minLen) return { ok: false, reason: 'Melding is te kort.' };
     if (n.text.length > LIMITS.maxLen) return { ok: false, reason: `Melding is te lang (max ${LIMITS.maxLen} tekens). Kort hem in.` };
-    if (PHONE.test(n.text) || EMAIL.test(n.text)) return { ok: false, reason: 'Geen telefoonnummers of e-mailadressen op het scherm (privacy). Melding niet geplaatst.' };
-    if (LINK.test(n.text)) return { ok: false, reason: 'Geen links op het scherm. Melding niet geplaatst.' };
+    const problem = textProblem(n.text);
+    if (problem) return { ok: false, reason: problem };
     if (!n.edited) {
       const current = store.forRoom(n.target === 'all' ? null : n.target).filter((x) => x.target === n.target);
       if (current.some((x) => x.text.toLowerCase() === n.text.toLowerCase() && now - x.postedAt < LIMITS.dedupeMs))
@@ -138,7 +156,7 @@ export function createStore(now = () => Date.now()) {
   return {
     apply(result) {
       if (result.action === 'upsert') items.set(result.notice.id, result.notice);
-      if (result.action === 'remove') items.delete(result.id);
+      if (result.action === 'remove') for (const k of [...items.keys()]) if (k === result.id || k.startsWith(result.id + ':')) items.delete(k);
       if (result.action === 'clearFaults')
         for (const [k, n] of items) if (n.kind === 'fault' && (result.target === 'all' || n.target === result.target)) items.delete(k);
     },
@@ -149,7 +167,7 @@ export function createStore(now = () => Date.now()) {
         .sort((a, b) => (a.kind === b.kind ? b.postedAt - a.postedAt : a.kind === 'fault' ? -1 : 1));
     },
     size() { sweep(); return items.size; },
-    get(id) { sweep(); return items.get(id); },
+    get(id) { sweep(); return items.get(id) || [...items.entries()].find(([k]) => k.startsWith(id + ':'))?.[1]; },
     // True (and recorded) if this sender has not had the redirect reply in the last hour.
     reminderDue(uid, at = now()) {
       for (const [k, t] of reminded) if (at - t >= LIMITS.reminderMs) reminded.delete(k);
@@ -161,15 +179,23 @@ export function createStore(now = () => Date.now()) {
 
 // Minimal endpoint in the shape the cockpit would have: POST /api/telegram (from Telegram or Make),
 // GET /api/notices?room=vault (for the page). Secret checked on the header Telegram sends.
-export function createServer({ secret, config, store = createStore(), reply = () => {} }) {
+// With `processUpdate` (from ai-step.mjs) and `ai` passed in, plain words go through the AI step (13a).
+export function createServer({ secret, config, store = createStore(), reply = () => {}, processUpdate = null, ai = null }) {
   return http.createServer((req, res) => {
     const url = new URL(req.url, 'http://local');
     if (req.method === 'POST' && url.pathname === '/api/telegram') {
       if (!secret || req.headers['x-telegram-bot-api-secret-token'] !== secret) { res.writeHead(401).end(); return; }
       let body = '';
       req.on('data', (c) => { body += c; if (body.length > 1e6) req.destroy(); });
-      req.on('end', () => {
+      req.on('end', async () => {
         let update; try { update = JSON.parse(body); } catch { res.writeHead(400).end(); return; }
+        if (processUpdate && ai) {
+          const out = await processUpdate(update, { config, store, ai });
+          const m = update.message || update.edited_message;
+          for (const t of out.replies) reply(m, t);
+          res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ accepted: out.accepted }));
+          return;
+        }
         const result = parseUpdate(update);
         const verdict = checkRules(update, result, config, store);
         const msg = update.message || update.edited_message;
