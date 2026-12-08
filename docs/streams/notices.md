@@ -81,13 +81,15 @@ Order per message (the AI can never widen what the fixed rules allow):
 
 Room commands still work. They keep their room and kind; the AI only rewrites the line, and the original text is the fallback.
 
-Privacy: team messages (not customer data) go to Anthropic through Make. Added to `/help` and should go in the pinned house rules: "Berichten hier worden door een AI-dienst gelezen om de schermregel te maken. Zet er geen klantgegevens in." The fixed rules strip phone numbers and e-mail before the AI is called. Model advice: Claude Haiku 4.5 (fast, cheap); not Fable 5, which Make's docs say Anthropic may keep for 30 days.
+Privacy: team messages (not customer data) go to Anthropic through Make. Added to `/help` and should go in the pinned house rules: "Berichten hier worden door een AI-dienst gelezen om de schermregel te maken. Zet er geen klantgegevens in." The fixed rules strip phone numbers and e-mail before the AI is called. Model: Claude Haiku 5.5, effort Low (fast, cheap); not Fable 5, which Make's docs say Anthropic may keep for 30 days.
 
 Checked via the Make connector (2026-12-08): the Custom webhook, Anthropic Claude "Create a Prompt" (with System Prompt, Temperature and Output Format: JSON schema) and Webhook response modules exist in organisation Sherlocked International (eu2, Core plan, 20,000 operations a month). A notice costs 3 operations plus Anthropic tokens.
 
 New env names: `NOTICES_AI_WEBHOOK_URL`, `NOTICES_AI_WEBHOOK_KEY`.
 
-Not proven: the real Make scenario and Claude answers, real latency (8-second limit), the exact Make mapping for the response body (`content[1].text`), and how well the prompt sorts real team messages. Test with the examples in `make-ai-scenario.md` once Rik has built it.
+**Make scenario built (2026-12-08, by Claude at Rik's request):** id 10308994, active, existing Anthropic connection, Haiku 5.5. Details in `make-ai-scenario.md`. A temporary copy that starts with the Claude step (`TEMP - Notices AI prompt test`, id 10309004, now switched off) ran the five fake test messages: all five runs succeeded (Claude answered in about 2.6 s). Their answers are only visible in Make's run history (the Core plan does not expose run data to the API). A real HTTP test from this container is blocked: the proxy refuses hook.eu2.make.com.
+
+Not proven: what Claude actually answered (Rik to check in the run history of scenario 10309004), real latency (8-second limit), the exact Make mapping for the response body (`content[1].text`), and how well the prompt sorts real team messages. Test with the examples in `make-ai-scenario.md` once Rik has built it.
 
 Not built, on purpose: managing notices, permissions or the IP whitelist from Sherlocked OS. The orchestrator is working that out with Rik.
 
@@ -160,12 +162,13 @@ Commands in the captains' group (privacy mode stays on, so the bot sees only the
 **Conclusion:** Make only relays here. Since the cockpit must own the endpoint, the rules and the 48 h store anyway, Make adds a hop and a dependency for no gain. Recommend direct. Make stays useful if Rik later wants the same Telegram messages to also go somewhere else (Sheets log, OS); that can be added without changing the cockpit. For the spike, either route proves the same thing; direct is fewer steps.
 
 ## Needs from Rik
-Done: bot, token in Vercel, route, group model, roles, house rules, setup B, rule choices, AI step approval.
+Done: bot, token in Vercel, route, group model, roles, house rules, setup B, rule choices, AI step approval, Make scenario (built by Claude).
 
-1. Build the Make scenario from `spikes/notices/make-ai-scenario.md`, then put `NOTICES_AI_WEBHOOK_URL` and `NOTICES_AI_WEBHOOK_KEY` in Vercel (Sensitive).
-2. Create the test group "Hostdesk meldingen (test)", add `hostdeskbot` (privacy is already off), pin the house rules.
-3. Captains and customer service agree to the rules (gate before the real group).
-4. With the orchestrator: how Sherlocked OS will hold the lists of who may post and their rooms.
+1. Secure the webhook: in Make, open scenario 10308994, first module, Webhook, Edit, API key authentication, add a key (create a keychain with a long random value). Put the same value in Vercel as `NOTICES_AI_WEBHOOK_KEY` and the webhook URL as `NOTICES_AI_WEBHOOK_URL` (both Sensitive). Until then the webhook works without a key; its URL is not public.
+2. Look at the five test answers: Make, scenario `TEMP - Notices AI prompt test` (10309004), History, open each run, click the bubble on the Claude module. Then delete that scenario.
+3. Create the test group "Hostdesk meldingen (test)", add `hostdeskbot` (privacy is already off), pin the house rules.
+4. Captains and customer service agree to the rules (gate before the real group).
+5. With the orchestrator: how Sherlocked OS will hold the lists of who may post and their rooms.
 
 ## Not proven yet
 - Real delivery from Telegram and the one-minute latency (needs the bot and a deployed HTTPS URL; also blocked here, see below).
