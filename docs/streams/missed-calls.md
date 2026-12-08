@@ -65,6 +65,12 @@ Privacy: voicemails hold customer voices and numbers. Turn on the Make scenario 
 
 Unknowns (need one real voicemail email): where the transcript sits in the email (body text or HTML), whether the caller number is in the subject or body, and whether empty voicemails are sent at all.
 
+## Live test setup (2026-12-08)
+- **Docs check:** `help.voys.nl` is now reachable. `/onze-apis` read verbatim and confirms: POST with a JSON body; six moments per call (created (inbound only), ringing, in progress, warm transfer, cold transfer, ended); reasons on ended: completed, busy, no answer, failed, cancelled, abandoned. Its example says "Een ended-notificatie met reden no-answer", so the payload most likely uses `no-answer`. With Voys Intelligence on, two extra events follow (`call_transcription`, `summary`). `/gespreksnotificaties` returns a bot check (HTTP 403, a Vercel security checkpoint), so that page is still unread.
+- **Receiver:** throwaway Vercel **preview** deployment in project `sherlocked-hostcockpit` (production left untouched), function `api/voys/<secret>.js`. It accepts POST only and logs one masked line per event (`VOYS {...}`, digits replaced by 9, names replaced by their length), plus the header names, to Vercel runtime logs. The URL is a secret and not stored in git. GET returns 405, which proves the deployment is live. A POST from this sandbox was not possible (vercel.app is blocked by the session proxy); the first Voys event proves the POST path.
+- **Log retention:** Vercel runtime logs. On a Hobby plan they last about 1 hour, so read them right after the test calls. Either way, it is well under 48 h.
+- **Cleanup after the test:** delete the preview deployment and switch off the Voys notification.
+
 ## Spike code (`spikes/missed-calls/`, throwaway)
 - `phone.js`: `normalise()` to E.164, last-9 fallback, `buildIndex()` (one row per room item, voucher items skipped), `match()`.
 - `missed.js`: `classify()` per payload; `createTracker()` holds events per `call_id` in memory, applies the rule and prunes after 48 h.
