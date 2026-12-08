@@ -1,7 +1,7 @@
 // Run: node --test spikes/notices/   (synthetic updates only, no real chats or people)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseUpdate, createStore, createServer, checkRules, NOTICE_TTL_MS, LIMITS } from './notices.mjs';
+import { parseUpdate, createStore, createServer, checkRules, NOTICE_TTL_MS, LIMITS, HELP_TEXT } from './notices.mjs';
 
 const CHAT = -1001234567890;
 let nextId = 1;
@@ -67,8 +67,8 @@ test('endpoint rejects a wrong secret and accepts the right one', async () => {
 });
 
 // ---- rules and filter ----
-const CAPTAIN = 2, ADMIN = 1, STRANGER = 3;
-const cfg = { allowedChatId: CHAT, captainIds: [CAPTAIN], adminIds: [ADMIN] };
+const CAPTAIN = 2, ADMIN = 1, STRANGER = 3, CS = 4;
+const cfg = { allowedChatId: CHAT, captainIds: [CAPTAIN], csIds: [CS], adminIds: [ADMIN] };
 const as = (uid, text, extra = {}) => { const u = upd(text, extra, Math.floor(Date.now() / 1000)); u.message.from.id = uid; return u; };
 const check = (u, store = createStore()) => checkRules(u, parseUpdate(u), cfg, store);
 
@@ -87,7 +87,19 @@ test('plain chat is silent, a typo gets help', () => {
   assert.equal(typo.silent, false); assert.match(typo.reason, /help/);
 });
 
-test('/alle and clearing all faults are management only', () => {
+test('/help gives the house rules, strangers get nothing', () => {
+  const h = check(as(CAPTAIN, '/help'));
+  assert.equal(h.help, true); assert.equal(h.reason, HELP_TEXT);
+  assert.equal(check(as(STRANGER, '/help')).silent, true);
+});
+
+test('customer service may use /alle but not clear all faults', () => {
+  assert.equal(check(as(CS, '/alle Telefoon ligt eruit, bel via mobiel')).ok, true);
+  assert.equal(check(as(CS, '/vault Groep van 18:30 komt 20 min later')).ok, true);
+  assert.equal(check(as(CS, '/opgelost alle')).ok, false);
+});
+
+test('captains cannot use /alle; clearing all faults is management only', () => {
   assert.equal(check(as(CAPTAIN, '/alle Iedereen opletten')).ok, false);
   assert.equal(check(as(ADMIN, '/alle Iedereen opletten')).ok, true);
   assert.equal(check(as(CAPTAIN, '/opgelost alle')).ok, false);
