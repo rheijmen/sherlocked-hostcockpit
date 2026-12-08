@@ -1,6 +1,6 @@
 # Stream: Google review highlights (spike test 7)
 
-Branch: `stream/reviews`. Status: **desk research done, live test blocked on Google API access (needs Rik).** Updated 2026-12-07.
+Branch: `stream/reviews`. Status: **PARKED by Rik on 2026-12-08.** Desk research is done; no access request has been submitted to Google. Element 10 is not in the current build. To resume: start at "Needs from Rik" step 1 and allow 2-4 weeks for Google approval.
 
 ## Goal
 Pass if we can fetch new Google reviews for the Sherlocked location(s) with rating, reviewer first name, text and date on a schedule, and know the access route and its lead time.
