@@ -3,6 +3,7 @@
 Branch: `stream/notices`. Status: local spike with rules and filter done (2026-12-08). Test bot exists (`hostdeskbot`, created by Rik). End-to-end test waits on a deployed cockpit URL; Telegram is blocked from this container.
 
 ## Decisions (Rik, 2026-12-08)
+- Captains post only for their own room(s); enforced. `/team` for captains with several rooms: later. The bot does not pin; Rik pins the house rules himself. Group members on no list: silent.
 - Route: Telegram straight to the cockpit. No Make.
 - Strict rules and a filter to stop mistakes (below).
 - `/alle` is management only; limits 200 characters and 5 notices per room; senders not on the list get no reply (silent). Confirmed by Rik 2026-12-08. Rik answered "Y" to the either/or question on strangers; read as the first option (no reply), which is also what the spike does.
@@ -14,7 +15,7 @@ Branch: `stream/notices`. Status: local spike with rules and filter done (2026-1
 Pass if a Telegram message from a test bot shows up in a test endpoint tagged "one room" or "all rooms" within about a minute, and is dropped after about 48 hours.
 
 ## Verdict so far
-- **Proven here (locally, synthetic data):** parsing a Telegram update into a notice, tagging one room / all rooms, 48-hour drop, faults that stay until cleared, edits, the secret-header check on the endpoint. 13 of 13 tests pass, including the rules, roles, filter and redirect replies (`node --test spikes/notices/notices.test.mjs`).
+- **Proven here (locally, synthetic data):** parsing a Telegram update into a notice, tagging one room / all rooms, 48-hour drop, faults that stay until cleared, edits, the secret-header check on the endpoint. 14 of 14 tests pass, including the rules, roles (captains own rooms only), filter and redirect replies (`node --test spikes/notices/notices.test.mjs`).
 - **Not proven:** real Telegram delivery, the one-minute latency, Make in the middle. These need the test bot and a public HTTPS URL, and `api.telegram.org` is blocked from this container.
 - **Decided:** no Make. The bot posts straight to one small cockpit endpoint (comparison kept below for the record).
 
@@ -33,15 +34,15 @@ Pass if a Telegram message from a test bot shows up in a test endpoint tagged "o
 | Latency within a minute | Local endpoint test | Local round trip under 1 s. | Test 5. | Plausible (webhook, no polling), but **not proven end to end**. The page itself polls every ~5 min, so on screen a notice can take up to 5 min unless the notices block refreshes faster (suggest 60 s for that block only). |
 
 
-## Rules and filter (in the spike, 13/13 tests pass)
+## Rules and filter (in the spike, 14/14 tests pass)
 Order of checks on every incoming update. Silent = ignored without a reply; otherwise the bot replies in the group with the reason, so the captain sees the mistake at once.
 
 | # | Rule | On fail |
 |---|---|---|
 | 1 | Only the "Hostdesk meldingen" group (`TELEGRAM_ALLOWED_CHAT_ID`) can put anything on screen. A private message to the bot is never stored and gets the redirect reply (anyone, at most once per hour). Other groups: silent. | Redirect / silent |
-| 2 | Sender must be on a list: captains (`TELEGRAM_CAPTAIN_IDS`), customer service (`TELEGRAM_CS_IDS`) or management (`TELEGRAM_ADMIN_IDS`). No bots. `/help` gives the house rules to anyone on a list. | Silent |
+| 2 | Sender must be on a list: captains with their rooms (`TELEGRAM_CAPTAIN_ROOMS`), customer service (`TELEGRAM_CS_IDS`) or management (`TELEGRAM_ADMIN_IDS`). No bots. `/help` gives the house rules to anyone on a list. | Silent |
 | 3 | Plain chat (no `/`) from a listed sender gets the redirect reply, at most once per sender per hour; nothing is stored. A mistyped command (`/valt`) always gets "Niet begrepen ... stuur /help". | Redirect / help |
-| 4 | Roles: captains post per room and report faults; customer service as captains plus `/alle`; management everything, including `/opgelost alle`. | Reply |
+| 4 | Roles: captains post, clear faults and `/weg` only in their own room(s); customer service any room plus `/alle`; management everything, including `/opgelost alle`. | Reply |
 | 5 | Forwarded messages are refused: type the notice yourself. | Reply |
 | 6 | Length 3 to 200 characters. | Reply |
 | 7 | Privacy filter: no phone numbers (9+ digits), no e-mail addresses. Keeps customer data off the screen. Times like 18:30 pass. | Reply |
@@ -53,7 +54,7 @@ Order of checks on every incoming update. Silent = ignored without a reply; othe
 
 All rule choices confirmed by Rik (see Decisions). Edits pass the same filter. `/help` is built; `/lijst` (what is on screen now) is not yet, it is small.
 
-New env names for `.env.example` (orchestrator, not my file): `TELEGRAM_ALLOWED_CHAT_ID`, `TELEGRAM_CAPTAIN_IDS`, `TELEGRAM_CS_IDS`, `TELEGRAM_ADMIN_IDS` (comma-separated Telegram user ids). The bot replies through `sendMessage`, so the cockpit needs `TELEGRAM_BOT_TOKEN` at runtime as well.
+New env names for `.env.example` (orchestrator, not my file): `TELEGRAM_ALLOWED_CHAT_ID`, `TELEGRAM_CAPTAIN_ROOMS` (format `111:vault,alchemist;222:architect`), `TELEGRAM_CS_IDS`, `TELEGRAM_ADMIN_IDS` (comma-separated Telegram user ids). `TELEGRAM_CAPTAIN_ROOMS` replaces the earlier `TELEGRAM_CAPTAIN_IDS`. The bot replies through `sendMessage`, so the cockpit needs `TELEGRAM_BOT_TOKEN` at runtime as well.
 
 ## Where the bot token goes
 - **Now:** in the password manager only.
@@ -69,11 +70,11 @@ Purpose of the group: the one place to put something on the host screens. The sc
 Who posts what:
 | Role | Posts | Typical message |
 |---|---|---|
-| Room captain | Room notices, faults in their rooms | "/vault Lamp 3 flikkert, niet aankomen" / "/storing vault Deur 2 klemt" |
+| Room captain | Notices and faults for their own room(s) only | "/vault Lamp 3 flikkert, niet aankomen" / "/storing vault Deur 2 klemt" |
 | Customer service | Room notices, `/alle` | "/vault Groep van 18:30 komt 20 min later" / "/alle Telefoon ligt eruit, bel via mobiel" |
 | Management | Everything, clears all faults | "/alle Vanavond om 22:00 korte teamborrel" |
 
-House rules (the bot pins these and sends them on `/help`):
+House rules (Rik pins these himself; the bot sends them on `/help`):
 1. Only what a host needs to know **today** goes on screen. Everything else stays in normal chat.
 2. One notice per message, short (max 200 characters), in plain language.
 3. Guests: first name and booking time only. Never a phone number, e-mail or last name.
@@ -83,11 +84,21 @@ House rules (the bot pins these and sends them on `/help`):
 7. Private or personal? Use your own Telegram. This group is for notices only; the bot reminds you (at most once an hour).
 
 How the bot acts as host (to set up in Telegram):
-- Make `hostdeskbot` an admin of the group (rights: pin messages, delete messages; nothing else). It pins the house rules.
-- Confirmations and refusals go to the sender only where possible: Telegram's ephemeral messages (Bot API, July 2026) let an admin bot send a message only one member sees. Read in the docs, not yet tested. Fallback: a short normal reply.
-- An admin bot may receive all group messages, not only commands (not re-verified). That is now needed for the redirect reply on plain chat. The endpoint stores nothing that is not a valid command, so the data rule still holds. The only extra state is "sender X was reminded at time T", kept for one hour (production: a key with a 1-hour expiry).
+- Rik pins the house rules himself. The bot does not pin anything (Rik, 2026-12-08).
 - Private chat: the bot can only answer someone who has started it (pressed Start); that is fine.
-- Group members not on any list still get no reply in the group (earlier decision). In a private chat everyone gets the redirect. To confirm with Rik.
+- Group members on no list get no reply in the group, no redirect (Rik, 2026-12-08). In a private chat everyone who started the bot gets the redirect.
+
+Does the bot still need admin rights? With pinning gone, admin would only buy two things: seeing plain group chat (for the redirect) and private confirmations (ephemeral messages). Both have a route without admin rights. From the docs; not tested live:
+| Setup | What the bot sees | Redirect on plain group chat | Confirmations | Powers |
+|---|---|---|---|---|
+| A. Privacy mode on, no admin | Commands and replies to the bot only | No (private-chat redirect still works) | Short normal reply in the group | None |
+| B. Privacy mode off (BotFather `/setprivacy`, Disable), no admin | All group messages | Yes | Short normal reply in the group | None |
+| C. Admin | All group messages | Yes | Can be private to the sender (ephemeral) | Whatever rights it is given |
+
+- In every setup the cockpit stores nothing that is not a valid command. The only extra state is "sender X was reminded at time T", kept for one hour.
+- Private confirmations without admin are possible too, but only for "ephemeral commands": the captain's command is then invisible to the group, so the group no longer sees what goes on screen. Not recommended; the open group is a useful check.
+- Recommendation: **B**. It gives the redirect Rik wants with the least power, and the bot can't pin, delete or change anything. Choose A if you prefer the bot to see as little chat as possible and can live without the redirect in the group. Rik decides.
+- Not verified: that privacy mode off shows all group messages (the privacy-mode FAQ was blocked here). Check in the live test.
 - Not built and not proposed: the bot deleting people's messages or moderating chat. It only interprets commands.
 
 ## Proposed convention for captains
@@ -123,8 +134,8 @@ Commands in the captains' group (privacy mode stays on, so the bot sees only the
 ## Needs from Rik
 Done: test bot `hostdeskbot`; rule choices; route; group model; customer service role.
 
-1. Approve or change the house rules above (they become the pinned message and `/help`).
-2. For the test: create a private group (name it "Hostdesk meldingen (test)"), add `hostdeskbot` and make it admin with only "pin messages" and "delete messages". Leave privacy mode on.
+1. Approve or change the house rules above (you pin them; the bot sends them on `/help`).
+2. Choose setup A, B or C (see "Does the bot still need admin rights?"; recommendation B). Then create a private group "Hostdesk meldingen (test)" and add `hostdeskbot`. For B: in BotFather send `/setprivacy`, pick the bot, choose Disable, and add the bot to the group after that change. No admin rights needed for A or B.
 3. Paste the token in Vercel: project `sherlocked-hostcockpit`, Settings, Environment Variables, `TELEGRAM_BOT_TOKEN`, Sensitive.
 4. Later, for real use: who is on each list (captains, customer service, management). Telegram user ids are collected during the live test; no names go in git.
 5. Gate: captains and customer service agree to these rules before the real group starts.
@@ -142,4 +153,4 @@ Done: test bot `hostdeskbot`; rule choices; route; group model; customer service
 Not worked around. A live test runs from the deployed cockpit or Rik's machine, not from here.
 
 ## Spike code
-`spikes/notices/notices.mjs` (parser, rules and filter, expiring store, endpoint) and `notices.test.mjs` (13 tests, synthetic updates, fake secret, fake ids). Throwaway; no dependencies. Run: `node --test spikes/notices/notices.test.mjs`.
+`spikes/notices/notices.mjs` (parser, rules and filter, expiring store, endpoint) and `notices.test.mjs` (14 tests, synthetic updates, fake secret, fake ids). Throwaway; no dependencies. Run: `node --test spikes/notices/notices.test.mjs`.
