@@ -5,6 +5,7 @@ Branch: `stream/notices`. Status: local spike with rules and filter done (2026-1
 ## Decisions (Rik, 2026-12-08)
 - Route: Telegram straight to the cockpit. No Make.
 - Strict rules and a filter to stop mistakes (below).
+- `/alle` is management only; limits 200 characters and 5 notices per room; senders not on the list get no reply (silent). Confirmed by Rik 2026-12-08. Rik answered "Y" to the either/or question on strangers; read as the first option (no reply), which is also what the spike does.
 
 ## Goal
 Pass if a Telegram message from a test bot shows up in a test endpoint tagged "one room" or "all rooms" within about a minute, and is dropped after about 48 hours.
@@ -47,7 +48,7 @@ Order of checks on every incoming update. Silent = ignored without a reply; othe
 | 11 | Every accepted command gets a confirmation: "Op het scherm: The Vault, 48 uur." | - |
 | 12 | The endpoint always answers 200 to Telegram, also on a refusal, so Telegram does not resend refused messages. | - |
 
-Choices to confirm with Rik: management-only `/alle` (rule 4), the limits (200 chars, 5 per room), and whether a refused sender should get a reply instead of silence. Edits pass the same filter. Not yet built: `/help` and `/lijst` (what is on screen now); both are small.
+All rule choices confirmed by Rik (see Decisions). Edits pass the same filter. Not yet built: `/help` and `/lijst` (what is on screen now); both are small.
 
 New env names for `.env.example` (orchestrator, not my file): `TELEGRAM_ALLOWED_CHAT_ID`, `TELEGRAM_CAPTAIN_IDS`, `TELEGRAM_ADMIN_IDS` (comma-separated Telegram user ids). The bot replies through `sendMessage`, so the cockpit needs `TELEGRAM_BOT_TOKEN` at runtime as well.
 
@@ -93,7 +94,7 @@ Done: test bot `hostdeskbot` created, token held by Rik.
 
 1. Keep the token in the password manager. Do not paste it anywhere else yet.
 2. Make a private Telegram group "Notices test" with yourself (and Marcello if you like). Add the bot. Leave privacy mode on (do not use `/setprivacy`).
-3. Confirm the open rule choices: management-only `/alle`, 200 characters, 5 notices per room, silence for strangers.
+3. Done: rule choices confirmed.
 4. When the orchestrator has created the cockpit's Vercel project: paste the token into Vercel, Settings, Environment Variables, `TELEGRAM_BOT_TOKEN`, Sensitive. A developer session does the rest (secret, setWebhook, chat id, user ids).
 5. Gate: ask the team captains whether they agree to post this way before a real group is used.
 
