@@ -94,9 +94,9 @@ Roster source (decision 2): **L1nda API**, via the layer-metrics call, one call 
 
 ## Test 5: Access by IP whitelist
 
-**Result: PARTIAL (outside block proven; inside test and Beurs IPs pending).** Run 2026-12-08 about 00:30 UTC.
+**Result: PARTIAL (outside block proven; Beurs networks identified; inside test and fixed-IP check pending).** Run 2026-12-08 about 00:30 UTC, whitelist extended 10:30 UTC.
 
-Setup: own Vercel project `sherlocked-hostcockpit` in the Sherlocked team (separate from OS), Vercel Authentication off so only our check guards the page. Routing Middleware (`spikes/access/middleware.js`) compares the request IP (`ipAddress()` from `@vercel/functions`) with `ALLOWED_IPS` (env var, not in git) and returns 403 otherwise. For now `ALLOWED_IPS` holds only Rik's hotspot IP (test only; mobile IPs can change and may be shared by other customers of the carrier).
+Setup: own Vercel project `sherlocked-hostcockpit` in the Sherlocked team (separate from OS), Vercel Authentication off so only our check guards the page. Routing Middleware (`spikes/access/middleware.js`) compares the request IP (`ipAddress()` from `@vercel/functions`) with `ALLOWED_IPS` (env var, not in git) and returns 403 otherwise. `ALLOWED_IPS` now holds four addresses (values only in Vercel): the two Beurs wifi networks "Sherlocked" and "Hennes Gallery" (Rik confirmed both are Beurs wifi, 2026-12-08), plus Rik's hotspot and his mobile 5G for testing. The two mobile entries are temporary: mobile IPs change and may be shared by other customers of the carrier. Remove them once the admin login exists.
 
 | Question | What was tried | Result | Evidence |
 |---|---|---|---|
@@ -107,7 +107,9 @@ Setup: own Vercel project `sherlocked-hostcockpit` in the Sherlocked team (separ
 | Does a whitelisted visitor get in? | Rik opens the URL on his hotspot | Pending | |
 
 ### Not proven yet
-- Whitelisted access (Rik's hotspot test), then the two Beurs IPs, and the building's confirmation that no other tenant shares them.
+- Whitelisted access: Rik opens the URL on one of the listed networks.
+- Whether the two Beurs wifi IPs are fixed (static at the provider) and Sherlocked's alone. "Hennes Gallery" sounds like a shared or neighbouring network: check that no other tenant uses it. Ask Marcello.
+- Redeploys must start from the live deployment, not from `spikes/access` alone: the missed-calls test receiver lives in the same project.
 - Admin login from elsewhere: not built yet.
 - Webhook routes for Telegram and Voys must be exempt from the whitelist and protected by a secret instead (streams notices and missed-calls).
 - Connection monitor idea (hostname plus uptime ping).
