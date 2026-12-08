@@ -49,6 +49,22 @@ Not built (later, optional): drop a missed call from the card once the same numb
 - **Storage.** This is the one feature that must keep state (up to 48 h). On Vercel that means a small store with a time-to-live (for example Upstash Redis/Vercel KV with TTL 48 h). Keep only missed desk calls: call id, time, number, name and reason. Drop every other call on arrival.
 - **Matching happens at display time** against the live Quinbook orders list the cockpit already fetches, so we store no booking data.
 
+## Voicemail route via Make (Rik, 2026-12-08)
+Rik: voicemails matter most, and about 40% (his guess) are empty. Plan: Voys voicemail email goes to a Make mailhook; Make drops empty ones and sends the rest to the cockpit.
+
+Checked in the Sherlocked Make account (eu2, team "Sherlocked"); these modules exist: **Webhooks > Custom mailhook** (trigger, gives a Make email address), **Make AI Toolkit > Categorize text** and **Simple Text Prompt**, and **Make AI Content Extractor > Transcribe an audio file** (fallback if the Voys email has no transcript).
+
+Proposed scenario:
+1. Custom mailhook receives the voicemail email (text, sender, .wav attachment).
+2. Plain filter first, no AI: drop if the transcript is empty or under ~3 words, or the .wav is tiny. That probably catches most empty ones for free.
+3. Only for what is left: Make AI "Categorize text" into `message` / `empty_or_noise`. Optional: a one-line summary.
+4. HTTP POST to the cockpit (`/api/voicemail/<secret>`): time, caller number, transcript (or summary). Same pattern as the notices stream (Make to cockpit), so one inbound route design for both.
+5. The cockpit shows it on the missed-calls card, matched to today's bookings by number. Kept 48 h max.
+
+Privacy: voicemails hold customer voices and numbers. Turn on the Make scenario setting "Data is confidential" so Make keeps no run data, and do not store the .wav anywhere.
+
+Unknowns (need one real voicemail email): where the transcript sits in the email (body text or HTML), whether the caller number is in the subject or body, and whether empty voicemails are sent at all.
+
 ## Spike code (`spikes/missed-calls/`, throwaway)
 - `phone.js`: `normalise()` to E.164, last-9 fallback, `buildIndex()` (one row per room item, voucher items skipped), `match()`.
 - `missed.js`: `classify()` per payload; `createTracker()` holds events per `call_id` in memory, applies the rule and prunes after 48 h.
