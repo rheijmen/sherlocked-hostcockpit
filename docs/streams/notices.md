@@ -15,7 +15,7 @@ Branch: `stream/notices`. Status: local spike with rules and filter done (2026-1
 Pass if a Telegram message from a test bot shows up in a test endpoint tagged "one room" or "all rooms" within about a minute, and is dropped after about 48 hours.
 
 ## Verdict so far
-- **Proven here (locally, synthetic data):** parsing a Telegram update into a notice, tagging one room / all rooms, 48-hour drop, faults that stay until cleared, edits, the secret-header check on the endpoint. 14 of 14 tests pass, including the rules, roles (captains own rooms only), filter and redirect replies (`node --test spikes/notices/notices.test.mjs`).
+- **Proven here (locally, synthetic data):** parsing a Telegram update into a notice, tagging one room / all rooms, 48-hour drop, faults that stay until cleared, edits, the secret-header check on the endpoint. 25 of 25 tests pass (14 rules and filter, 11 AI step with a mocked Make reply) (`node --test spikes/notices/notices.test.mjs`).
 - **Not proven:** real Telegram delivery, the one-minute latency, Make in the middle. These need the test bot and a public HTTPS URL, and `api.telegram.org` is blocked from this container.
 - **Decided:** no Make. The bot posts straight to one small cockpit endpoint (comparison kept below for the record).
 
@@ -64,6 +64,30 @@ New env names for `.env.example` (orchestrator, not my file): `TELEGRAM_ALLOWED_
 - If the token is ever exposed: BotFather, `/revoke`, then update Vercel.
 
 
+## AI step (briefing 13a, approved by Rik 2026-12-08)
+Hosts and colleagues type plain words; the cockpit asks an AI (Claude, via a Make scenario) whether it is a notice, for which room(s), fault or message, and for one short line. Spike: `spikes/notices/ai-step.mjs`, tests in `ai-step.test.mjs` (11 tests, mocked Make reply). Make side, step by step with prompt and JSON schema: `spikes/notices/make-ai-scenario.md`.
+
+Order per message (the AI can never widen what the fixed rules allow):
+1. Gate: right group, listed sender, private chat gets the redirect. Control commands (`/opgelost`, `/weg`, `/help`) never go to the AI.
+2. Fixed rules on the raw text: not forwarded, 3 to 500 characters typed, no phone numbers, e-mail addresses or links. A captain whose text names another room is refused here, so the AI cannot quietly move it to the captain's own room.
+3. Cockpit POSTs `{text, sender_role, allowed_rooms}` to the Make webhook (header `x-make-apikey`), timeout 8 s. `allowed_rooms` = the captain's own rooms, or every room plus `all` for customer service and management.
+4. Validate the answer: JSON shape; `rooms` non-empty and all within `allowed_rooms` (`all` wins over a list); `kind` is `fault` or `message`; `line` 3 to 200 characters and passes the fixed rules again. Anything else counts as a failed AI call.
+5. Notice: per room the duplicate and max-5 checks, then store; the bot replies with the exact line and "Fout? Antwoord op je bericht met /weg." One message can land in several rooms; `/weg` removes all of them. An edit replaces the earlier version.
+6. Not a notice: nothing stored; redirect at most once per sender per hour.
+7. AI fails, times out, or answers badly: plain words get "Ik kon dit niet automatisch verwerken. Probeer het opnieuw, of gebruik een commando"; a room command (`/vault ...`) is posted with the original text. The notices bar never depends on the AI.
+
+Room commands still work. They keep their room and kind; the AI only rewrites the line, and the original text is the fallback.
+
+Privacy: team messages (not customer data) go to Anthropic through Make. Added to `/help` and should go in the pinned house rules: "Berichten hier worden door een AI-dienst gelezen om de schermregel te maken. Zet er geen klantgegevens in." The fixed rules strip phone numbers and e-mail before the AI is called. Model advice: Claude Haiku 4.5 (fast, cheap); not Fable 5, which Make's docs say Anthropic may keep for 30 days.
+
+Checked via the Make connector (2026-12-08): the Custom webhook, Anthropic Claude "Create a Prompt" (with System Prompt, Temperature and Output Format: JSON schema) and Webhook response modules exist in organisation Sherlocked International (eu2, Core plan, 20,000 operations a month). A notice costs 3 operations plus Anthropic tokens.
+
+New env names: `NOTICES_AI_WEBHOOK_URL`, `NOTICES_AI_WEBHOOK_KEY`.
+
+Not proven: the real Make scenario and Claude answers, real latency (8-second limit), the exact Make mapping for the response body (`content[1].text`), and how well the prompt sorts real team messages. Test with the examples in `make-ai-scenario.md` once Rik has built it.
+
+Not built, on purpose: managing notices, permissions or the IP whitelist from Sherlocked OS. The orchestrator is working that out with Rik.
+
 ## Communication rules for "Hostdesk meldingen" (draft, for Rik to approve)
 Purpose of the group: the one place to put something on the host screens. The screen is one-way: hosts read it, they do not reply through it. Questions to a host still go by phone or the normal team chat.
 
@@ -81,6 +105,7 @@ House rules (Rik pins these himself; the bot sends them on `/help`):
 4. No links, no forwarded messages: type it yourself.
 5. A fault stays until someone types `/opgelost <kamer>`. Fixed it? Clear it.
 6. Wrong notice? Reply to it with `/weg`.
+6a. Messages here are read by an AI service to make the screen line. No customer details.
 7. Private or personal? Use your own Telegram. This group is for notices only; the bot reminds you (at most once an hour).
 
 How the bot acts as host (to set up in Telegram):
@@ -139,6 +164,7 @@ Done: test bot `hostdeskbot`; rule choices; route; group model; customer service
 3. Paste the token in Vercel: project `sherlocked-hostcockpit`, Settings, Environment Variables, `TELEGRAM_BOT_TOKEN`, Sensitive.
 4. Later, for real use: who is on each list (captains, customer service, management). Telegram user ids are collected during the live test; no names go in git.
 5. Gate: captains and customer service agree to these rules before the real group starts.
+6. AI step: build the Make scenario from `spikes/notices/make-ai-scenario.md` (or approve it being built), with your own Anthropic API key in the Make connection. Put the webhook URL and key in Vercel as `NOTICES_AI_WEBHOOK_URL` and `NOTICES_AI_WEBHOOK_KEY` (Sensitive). Approve the prompt wording.
 
 ## Not proven yet
 - Real delivery from Telegram and the one-minute latency (needs the bot and a deployed HTTPS URL; also blocked here, see below).
