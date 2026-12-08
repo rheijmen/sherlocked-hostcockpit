@@ -48,7 +48,7 @@ test('edit replaces, /weg as reply removes', () => {
 
 test('endpoint rejects a wrong secret and accepts the right one', async () => {
   const replies = [];
-  const config = { allowedChatId: CHAT, captainIds: [], adminIds: [1] };
+  const config = { allowedChatId: CHAT, captainRooms: {}, adminIds: [1] };
   const srv = createServer({ secret: 'test-secret-not-real', config, reply: (m, txt) => replies.push(txt) }).listen(0);
   try {
   const base = `http://127.0.0.1:${srv.address().port}`;
@@ -68,7 +68,7 @@ test('endpoint rejects a wrong secret and accepts the right one', async () => {
 
 // ---- rules and filter ----
 const CAPTAIN = 2, ADMIN = 1, STRANGER = 3, CS = 4;
-const cfg = { allowedChatId: CHAT, captainIds: [CAPTAIN], csIds: [CS], adminIds: [ADMIN] };
+const cfg = { allowedChatId: CHAT, captainRooms: { [CAPTAIN]: ['vault', 'architect'] }, csIds: [CS], adminIds: [ADMIN] };
 const as = (uid, text, extra = {}) => { const u = upd(text, extra, Math.floor(Date.now() / 1000)); u.message.from.id = uid; return u; };
 const check = (u, store = createStore()) => checkRules(u, parseUpdate(u), cfg, store);
 
@@ -126,7 +126,7 @@ test('no duplicates, max notices per room', () => {
   assert.match(post('/vault lamp 3 KAPOT').reason, /staat er al/);
   for (let i = 2; i <= LIMITS.maxPerRoom; i++) assert.equal(post(`/vault Melding ${i}`).ok, true);
   assert.match(post('/vault Nog een').reason, /Haal er eerst een weg/);
-  assert.equal(post('/architect Andere kamer kan nog').ok, true);
+  assert.equal(post('/architect Andere eigen kamer kan nog').ok, true);
 });
 
 test('private chat: redirect reply, nothing stored, once per sender per hour', () => {
@@ -139,4 +139,17 @@ test('private chat: redirect reply, nothing stored, once per sender per hour', (
   assert.equal(checkRules(dm(CAPTAIN, 'hoi'), parseUpdate(dm(CAPTAIN, 'hoi')), cfg, s, t0 + 1000).silent, true);
   assert.equal(checkRules(dm(STRANGER, 'hoi'), parseUpdate(dm(STRANGER, 'hoi')), cfg, s, t0).reason, REDIRECT_TEXT);
   assert.equal(checkRules(dm(CAPTAIN, 'hoi'), parseUpdate(dm(CAPTAIN, 'hoi')), cfg, s, t0 + LIMITS.reminderMs).reason, REDIRECT_TEXT);
+});
+
+test('captains only post, clear and remove in their own rooms', () => {
+  const s = createStore();
+  const run = (uid, text, extra) => { const u = as(uid, text, extra); const r = parseUpdate(u); const v = checkRules(u, r, cfg, s); if (v.ok) s.apply(r); return { v, u }; };
+  assert.equal(run(CAPTAIN, '/vault Lamp kapot').v.ok, true);
+  assert.match(run(CAPTAIN, '/alchemist Slot hapert').v.reason, /eigen kamer/);
+  assert.match(run(CAPTAIN, '/storing alchemist Slot hapert').v.reason, /eigen kamer/);
+  assert.match(run(CAPTAIN, '/opgelost alchemist').v.reason, /eigen kamer/);
+  const csPost = run(CS, '/alchemist Groep komt later');                          // CS may post anywhere
+  assert.equal(csPost.v.ok, true);
+  assert.match(run(CAPTAIN, '/weg', { reply_to_message: { message_id: csPost.u.message.message_id } }).v.reason, /eigen kamer/);
+  assert.equal(run(ADMIN, '/storing alchemist Slot hapert').v.ok, true);           // management anywhere
 });
