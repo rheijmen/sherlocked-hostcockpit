@@ -162,13 +162,12 @@ Commands in the captains' group (privacy mode stays on, so the bot sees only the
 **Conclusion:** Make only relays here. Since the cockpit must own the endpoint, the rules and the 48 h store anyway, Make adds a hop and a dependency for no gain. Recommend direct. Make stays useful if Rik later wants the same Telegram messages to also go somewhere else (Sheets log, OS); that can be added without changing the cockpit. For the spike, either route proves the same thing; direct is fewer steps.
 
 ## Needs from Rik
-Done: bot, token in Vercel, route, group model, roles, house rules, setup B, rule choices, AI step approval, Make scenario (built by Claude).
+Done: bot, token in Vercel, route, group model, roles, house rules, setup B, rule choices, AI step approval, Make scenario (built by Claude), webhook secured with an API key and `NOTICES_AI_WEBHOOK_URL` / `NOTICES_AI_WEBHOOK_KEY` in Vercel (checked 2026-12-08: key attached in Make with header `x-make-apikey`, both env vars present as Sensitive, production only).
 
-1. Secure the webhook: in Make, open scenario 10308994, first module, Webhook, Edit, API key authentication, add a key (create a keychain with a long random value). Put the same value in Vercel as `NOTICES_AI_WEBHOOK_KEY` and the webhook URL as `NOTICES_AI_WEBHOOK_URL` (both Sensitive). Until then the webhook works without a key; its URL is not public.
-2. Look at the five test answers: Make, scenario `TEMP - Notices AI prompt test` (10309004), History, open each run, click the bubble on the Claude module. Then delete that scenario.
-3. Create the test group "Hostdesk meldingen (test)", add `hostdeskbot` (privacy is already off), pin the house rules.
-4. Captains and customer service agree to the rules (gate before the real group).
-5. With the orchestrator: how Sherlocked OS will hold the lists of who may post and their rooms.
+1. Look at the five test answers: Make, scenario `TEMP - Notices AI prompt test` (10309004), History, open each run, click the bubble on the Claude module. Then delete that scenario.
+2. Create the test group "Hostdesk meldingen (test)", add `hostdeskbot` (privacy is already off), pin the house rules.
+3. Captains and customer service agree to the rules (gate before the real group).
+4. With the orchestrator: how Sherlocked OS will hold the lists of who may post and their rooms.
 
 ## Not proven yet
 - Real delivery from Telegram and the one-minute latency (needs the bot and a deployed HTTPS URL; also blocked here, see below).
