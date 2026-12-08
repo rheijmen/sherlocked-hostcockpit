@@ -1,6 +1,14 @@
 # Make scenario for the notices AI step (briefing 13a)
 
-For Rik to build (or approve) in the Sherlocked Make team (organisation Sherlocked International, zone eu2). Claude does not create it.
+**Built by Claude on 2026-12-08 at Rik's request** in the Sherlocked Make team (organisation Sherlocked International, zone eu2):
+- Scenario `Hostdesk cockpit - Notices AI (team message to screen line)`, id 10308994, active, runs immediately: https://eu2.make.com/225720/scenarios/10308994
+- Webhook `Hostdesk notices AI (cockpit)`, id 4573682. The URL is not written here on purpose: it lets anyone run the scenario. Copy it from the first module in Make.
+- Anthropic connection: the existing `Sherlocked Claude Anthropic` (chosen by Rik).
+- Model: Claude Haiku 5.5, effort Low, temperature 0.2, max 400 tokens. Haiku 5.6 was not yet in Make's model list on 2026-12-08; switch in the dropdown once it appears.
+- Response body: `{{first(map(2.content; "text"; "type"; "text"))}}` (the first text block of Claude's answer), header `Content-Type: application/json`.
+- Still to do by Rik: add an API key to the webhook (below), then put URL and key in Vercel.
+
+The steps below describe the same setup, for reference or to rebuild it.
 
 Flow: cockpit -> **Webhooks: Custom webhook** -> **Anthropic Claude: Create a Prompt** -> **Webhooks: Webhook response** -> cockpit.
 Telegram is not connected to Make; only the cockpit calls this webhook.
@@ -10,7 +18,7 @@ Checked on 2026-12-08 via the Make connector: the three modules exist; "Create a
 ## Costs and limits
 - Each message is 3 Make operations (webhook, prompt, response). The Core plan has 20,000 operations a month, so even 100 messages a day uses about 9,000.
 - "Create a Prompt" needs your own Anthropic API key (a connection), billed by Anthropic per token. One notice is a few hundred tokens.
-- Model: start with **Claude Haiku 4.5**. It is fast enough for the cockpit's 8-second limit and the cheapest. Try Sonnet 5 only if the lines are not good enough. Avoid Fable 5 here: Make's docs note that Anthropic may store Fable data for 30 days.
+- Model: **Claude Haiku 5.5** (effort Low). Fast enough for the cockpit's 8-second limit and cheap. Try Sonnet 5.5 only if the lines are not good enough. Avoid Fable 5 here: Make's docs note that Anthropic may store Fable data for 30 days.
 
 ## Step by step
 
@@ -22,7 +30,7 @@ Checked on 2026-12-08 via the Make connector: the three modules exist; "Create a
    - Send one test so Make learns the fields: a developer posts `{"text":"test","sender_role":"captain","allowed_rooms":["vault"]}` with the header, or you click "Redetermine data structure" while a test runs.
 3. **Create a Prompt.** Add **Anthropic Claude > Create a Prompt**.
    - Connection: Create a connection, paste your Anthropic API key (from console.anthropic.com, API keys). It stays inside Make.
-   - Model: Claude Haiku 4.5.
+   - Model: Claude Haiku 5.5, Effort Level: Low.
    - Max Tokens: 300.
    - Messages: one message, Role User, Input Type Single string, Content:
      ```
