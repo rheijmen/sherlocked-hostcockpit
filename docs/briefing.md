@@ -26,8 +26,23 @@ MVP = elements 1-8. Pulled forward by Rik on 2026-12-08: 13 (notices bar) and 14
 | 10 | Latest reviews | First step: highlights only, the positive Google reviews, newest first, names highlighted. Tripadvisor and the full list later. | Google Business Profile API (research done in `docs/streams/reviews.md`; access request not submitted) | Parked by Rik 2026-12-08 |
 | 11 | Fun budget | One shared jar for all rooms and hosts: EUR 2 per review, shown as a charging battery, this year against last year. No leaderboard. Rik: the jar needs more thought first. | Same as reviews | Phase 2, on hold |
 | 12 | Room changes | No separate feed. Changes reach hosts through the team captains' Telegram message; a long-running fault stays visible in the notices bar until fixed. | Telegram via notices bar | Merged into 13 |
-| 13 | Notices bar | Yellow bar at the top for what matters now: a fault that stays until fixed, a captain's message, a push from management. Per room or all rooms. | Telegram bot straight to the cockpit (no Make, decided by Rik 2026-12-08; not OS: the cockpit stays separate) | Pulled forward |
+| 13 | Notices bar | Yellow bar at the top for what matters now: a fault that stays until fixed, a captain's message, a push from management. Per room or all rooms. Includes an AI step (13a, below). | Telegram bot straight to the cockpit (no Make, decided by Rik 2026-12-08; not OS: the cockpit stays separate) | Pulled forward |
 | 14 | Missed calls | A call to the host desk nobody answered, with caller name and voicemail transcript when one was left. Matched by phone number to a booking where possible; shown in every room because the room is often unknown. One number can match several rooms, so show name and booking times, not one room. | Voys call notifications (see spike test 4) | Pulled forward, if spike test 4 proves it |
+
+### 13a. AI step in the notices pipeline (proposed 2026-12-08, part of element 13)
+
+Hosts write in plain words in the Telegram group; the bot turns that into a short ticker line.
+
+1. A message arrives in the group "Hostdesk meldingen" from a listed sender (captain, customer service, management).
+2. Fixed rules run first, in the cockpit code: sender role, own rooms only for captains, length, no phone numbers, e-mail addresses or links. The AI cannot override these.
+3. The AI step decides: is this a notice or not; which room(s) or all rooms; is it a fault (stays until cleared) or a message (48 hours). It rewrites the text into one short line in plain Dutch, for example "Vault: einddeur klemt, stevig duwen."
+4. The bot replies in the group with what will appear on screen, and how to undo it (/weg).
+5. Not a notice (chat, personal, off-topic): nothing is posted; the sender gets the redirect at most once per hour.
+6. If the AI step fails or times out: post the original text if it passes the fixed rules and carries a room command, otherwise ask the sender to try again. The notices bar never depends on the AI.
+
+Where the AI runs: Telegram -> cockpit (rules, roles, store) -> Make scenario (Custom webhook -> Anthropic Claude "Create a Prompt" -> Webhook response) -> cockpit. Make holds the prompt so Rik can tune it without code. Telegram stays connected to the cockpit, not to Make.
+
+Privacy: team messages go to the AI provider via Make; no customer data. Say so in the house rules.
 
 ## Decisions
 
