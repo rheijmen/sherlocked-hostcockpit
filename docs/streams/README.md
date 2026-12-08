@@ -6,6 +6,7 @@ Three parallel streams for the features pulled forward on 2026-12-08. One orches
 |---|---|---|---|---|
 | notices | `stream/notices` | 6 | Notices bar (element 13): Telegram bot to Make to the cockpit | `notices.md` |
 | missed-calls | `stream/missed-calls` | 4 | Missed calls (element 14): Voys call notifications | `missed-calls.md` |
+| os-admin | `stream/host-cockpit` in `SherlockedTeam/sherlocked-crm-portal` | - | Host Cockpit admin page in Sherlocked OS (decision 12) | `os-admin.md` (mirrored from the OS repo) |
 | reviews | `stream/reviews` | 7 | Google review highlights (element 10), parked 2026-12-08 | `reviews.md` |
 
 ## Rules for every stream
