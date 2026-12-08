@@ -198,8 +198,9 @@ admin started from:
 OS edits one part at a time (whitelist or posters) but always sends both, taken from the version it loaded,
 so the version check protects against lost updates from a second admin.
 
-Cockpit caching rule: after a successful `PUT`, the cockpit persists the document in its own store (its choice:
-Vercel KV, Edge Config, Blob, Postgres) and the page and Telegram webhook read from that store. Nothing in the
+Cockpit caching rule: after a successful `PUT`, the cockpit persists the document in its own store (Vercel
+Edge Config on the cockpit project, decided 2026-12-08, cockpit decision 13; `ALLOWED_IPS` env var is the whitelist
+fallback) and the page and Telegram webhook read from that store. Nothing in the
 cockpit reads from OS.
 
 ### A.7 Integration status
