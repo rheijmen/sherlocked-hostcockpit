@@ -8,12 +8,13 @@ Branch: `stream/notices`. Status: local spike with rules and filter done (2026-1
 - `/alle` is management only; limits 200 characters and 5 notices per room; senders not on the list get no reply (silent). Confirmed by Rik 2026-12-08. Rik answered "Y" to the either/or question on strangers; read as the first option (no reply), which is also what the spike does.
 - One dedicated group, **"Hostdesk meldingen"**, for everyone who may post. `hostdeskbot` is the host of that group and the interpreter: it explains the rules, turns commands into screen notices and answers mistakes. No private messages to the bot.
 - Customer service also posts relevant messages, so it gets its own role, with `/alle`. This widens the earlier "/alle management only" decision to management plus customer service (Rik, 2026-12-08).
+- Correction (Rik via orchestrator, 2026-12-08): private messages and personal chat are **not** ignored. The bot replies with a short redirect: use your own Telegram for private or personal messages; only send notices relevant to your role and the moment, or general ones for all rooms. At most once per sender per hour, so the group is not spammed.
 
 ## Goal
 Pass if a Telegram message from a test bot shows up in a test endpoint tagged "one room" or "all rooms" within about a minute, and is dropped after about 48 hours.
 
 ## Verdict so far
-- **Proven here (locally, synthetic data):** parsing a Telegram update into a notice, tagging one room / all rooms, 48-hour drop, faults that stay until cleared, edits, the secret-header check on the endpoint. 12 of 12 tests pass, including the rules, roles and filter (`node --test spikes/notices/notices.test.mjs`).
+- **Proven here (locally, synthetic data):** parsing a Telegram update into a notice, tagging one room / all rooms, 48-hour drop, faults that stay until cleared, edits, the secret-header check on the endpoint. 13 of 13 tests pass, including the rules, roles, filter and redirect replies (`node --test spikes/notices/notices.test.mjs`).
 - **Not proven:** real Telegram delivery, the one-minute latency, Make in the middle. These need the test bot and a public HTTPS URL, and `api.telegram.org` is blocked from this container.
 - **Decided:** no Make. The bot posts straight to one small cockpit endpoint (comparison kept below for the record).
 
@@ -32,14 +33,14 @@ Pass if a Telegram message from a test bot shows up in a test endpoint tagged "o
 | Latency within a minute | Local endpoint test | Local round trip under 1 s. | Test 5. | Plausible (webhook, no polling), but **not proven end to end**. The page itself polls every ~5 min, so on screen a notice can take up to 5 min unless the notices block refreshes faster (suggest 60 s for that block only). |
 
 
-## Rules and filter (in the spike, 12/12 tests pass)
+## Rules and filter (in the spike, 13/13 tests pass)
 Order of checks on every incoming update. Silent = ignored without a reply; otherwise the bot replies in the group with the reason, so the captain sees the mistake at once.
 
 | # | Rule | On fail |
 |---|---|---|
-| 1 | Only the "Hostdesk meldingen" group (`TELEGRAM_ALLOWED_CHAT_ID`). Private messages to the bot are ignored. | Silent |
+| 1 | Only the "Hostdesk meldingen" group (`TELEGRAM_ALLOWED_CHAT_ID`) can put anything on screen. A private message to the bot is never stored and gets the redirect reply (anyone, at most once per hour). Other groups: silent. | Redirect / silent |
 | 2 | Sender must be on a list: captains (`TELEGRAM_CAPTAIN_IDS`), customer service (`TELEGRAM_CS_IDS`) or management (`TELEGRAM_ADMIN_IDS`). No bots. `/help` gives the house rules to anyone on a list. | Silent |
-| 3 | Plain chat (no `/`) is ignored. A mistyped command (`/valt`) gets "Niet begrepen ... stuur /help". | Silent / help |
+| 3 | Plain chat (no `/`) from a listed sender gets the redirect reply, at most once per sender per hour; nothing is stored. A mistyped command (`/valt`) always gets "Niet begrepen ... stuur /help". | Redirect / help |
 | 4 | Roles: captains post per room and report faults; customer service as captains plus `/alle`; management everything, including `/opgelost alle`. | Reply |
 | 5 | Forwarded messages are refused: type the notice yourself. | Reply |
 | 6 | Length 3 to 200 characters. | Reply |
@@ -79,12 +80,14 @@ House rules (the bot pins these and sends them on `/help`):
 4. No links, no forwarded messages: type it yourself.
 5. A fault stays until someone types `/opgelost <kamer>`. Fixed it? Clear it.
 6. Wrong notice? Reply to it with `/weg`.
-7. Plain chat in the group is fine; it never reaches the screen.
+7. Private or personal? Use your own Telegram. This group is for notices only; the bot reminds you (at most once an hour).
 
 How the bot acts as host (to set up in Telegram):
 - Make `hostdeskbot` an admin of the group (rights: pin messages, delete messages; nothing else). It pins the house rules.
 - Confirmations and refusals go to the sender only where possible: Telegram's ephemeral messages (Bot API, July 2026) let an admin bot send a message only one member sees. Read in the docs, not yet tested. Fallback: a short normal reply.
-- An admin bot may receive all group messages, not only commands (not re-verified). The endpoint ignores and stores nothing that is not a valid command, so the data rule still holds.
+- An admin bot may receive all group messages, not only commands (not re-verified). That is now needed for the redirect reply on plain chat. The endpoint stores nothing that is not a valid command, so the data rule still holds. The only extra state is "sender X was reminded at time T", kept for one hour (production: a key with a 1-hour expiry).
+- Private chat: the bot can only answer someone who has started it (pressed Start); that is fine.
+- Group members not on any list still get no reply in the group (earlier decision). In a private chat everyone gets the redirect. To confirm with Rik.
 - Not built and not proposed: the bot deleting people's messages or moderating chat. It only interprets commands.
 
 ## Proposed convention for captains
@@ -139,4 +142,4 @@ Done: test bot `hostdeskbot`; rule choices; route; group model; customer service
 Not worked around. A live test runs from the deployed cockpit or Rik's machine, not from here.
 
 ## Spike code
-`spikes/notices/notices.mjs` (parser, rules and filter, expiring store, endpoint) and `notices.test.mjs` (12 tests, synthetic updates, fake secret, fake ids). Throwaway; no dependencies. Run: `node --test spikes/notices/notices.test.mjs`.
+`spikes/notices/notices.mjs` (parser, rules and filter, expiring store, endpoint) and `notices.test.mjs` (13 tests, synthetic updates, fake secret, fake ids). Throwaway; no dependencies. Run: `node --test spikes/notices/notices.test.mjs`.

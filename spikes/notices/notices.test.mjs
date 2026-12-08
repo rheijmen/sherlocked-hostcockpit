@@ -1,7 +1,7 @@
 // Run: node --test spikes/notices/   (synthetic updates only, no real chats or people)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseUpdate, createStore, createServer, checkRules, NOTICE_TTL_MS, LIMITS, HELP_TEXT } from './notices.mjs';
+import { parseUpdate, createStore, createServer, checkRules, NOTICE_TTL_MS, LIMITS, HELP_TEXT, REDIRECT_TEXT } from './notices.mjs';
 
 const CHAT = -1001234567890;
 let nextId = 1;
@@ -81,10 +81,13 @@ test('only the allowed group and listed senders', () => {
   assert.equal(check(as(CAPTAIN, '/vault Lamp kapot')).ok, true);
 });
 
-test('plain chat is silent, a typo gets help', () => {
-  assert.equal(check(as(CAPTAIN, 'wie heeft de sleutel?')).silent, true);
+test('plain chat gets the redirect once per hour, a typo gets help', () => {
+  const s = createStore();
+  assert.equal(check(as(CAPTAIN, 'wie heeft de sleutel?'), s).reason, REDIRECT_TEXT);
+  assert.equal(check(as(CAPTAIN, 'en de lamp?'), s).silent, true);       // no spam within the hour
+  assert.equal(check(as(STRANGER, 'hoi allemaal'), s).silent, true);    // not on a list: silent in the group
   const typo = check(as(CAPTAIN, '/valt Lamp kapot'));
-  assert.equal(typo.silent, false); assert.match(typo.reason, /help/);
+  assert.notEqual(typo.silent, true); assert.match(typo.reason, /help/);
 });
 
 test('/help gives the house rules, strangers get nothing', () => {
@@ -124,4 +127,16 @@ test('no duplicates, max notices per room', () => {
   for (let i = 2; i <= LIMITS.maxPerRoom; i++) assert.equal(post(`/vault Melding ${i}`).ok, true);
   assert.match(post('/vault Nog een').reason, /Haal er eerst een weg/);
   assert.equal(post('/architect Andere kamer kan nog').ok, true);
+});
+
+test('private chat: redirect reply, nothing stored, once per sender per hour', () => {
+  let t0 = Date.now();
+  const s = createStore(() => t0);
+  const dm = (uid, text) => { const u = as(uid, text); u.message.chat = { id: uid, type: 'private' }; return u; };
+  const v1 = checkRules(dm(CAPTAIN, '/vault Lamp kapot'), parseUpdate(dm(CAPTAIN, '/vault Lamp kapot')), cfg, s, t0);
+  assert.equal(v1.ok, false); assert.equal(v1.reason, REDIRECT_TEXT);
+  assert.equal(s.size(), 0);                                                         // a DM never becomes a notice
+  assert.equal(checkRules(dm(CAPTAIN, 'hoi'), parseUpdate(dm(CAPTAIN, 'hoi')), cfg, s, t0 + 1000).silent, true);
+  assert.equal(checkRules(dm(STRANGER, 'hoi'), parseUpdate(dm(STRANGER, 'hoi')), cfg, s, t0).reason, REDIRECT_TEXT);
+  assert.equal(checkRules(dm(CAPTAIN, 'hoi'), parseUpdate(dm(CAPTAIN, 'hoi')), cfg, s, t0 + LIMITS.reminderMs).reason, REDIRECT_TEXT);
 });

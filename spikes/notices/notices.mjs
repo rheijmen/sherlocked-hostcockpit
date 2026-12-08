@@ -64,9 +64,11 @@ export const HELP_TEXT = [
   '/storing kamer tekst: storing, blijft staan tot /opgelost kamer (max 14 dagen)',
   '/weg als antwoord op je melding: haalt hem weg',
   'Regels: kort (max 200 tekens), alleen voornamen, geen telefoonnummers, e-mail of links, niet doorsturen.',
-  'Gewoon kletsen mag, dat komt niet op het scherm.',
+  'Privé of persoonlijk? Gebruik je eigen Telegram. Deze groep is alleen voor meldingen.',
 ].join('\n');
-export const LIMITS = { minLen: 3, maxLen: 200, maxPerRoom: 5, dedupeMs: 10 * 60 * 1000 };
+export const LIMITS = { minLen: 3, maxLen: 200, maxPerRoom: 5, dedupeMs: 10 * 60 * 1000, reminderMs: 60 * 60 * 1000 };
+export const REDIRECT_TEXT = 'Dit is de hostdesk-bot. Gebruik je eigen Telegram voor privé- of persoonlijke berichten. ' +
+  'Stuur hier alleen meldingen die nu relevant zijn voor jouw rol en kamer, of algemene meldingen voor alle kamers. Stuur /help voor de regels.';
 const PHONE = /(?:\+|00)?\d[\d\s\-().]{7,}\d/;   // 9+ digits incl. separators
 const EMAIL = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
 const LINK = /(https?:\/\/|www\.|t\.me\/)/i;
@@ -74,16 +76,21 @@ const LINK = /(https?:\/\/|www\.|t\.me\/)/i;
 export function checkRules(update, result, config, store, now = Date.now()) {
   const msg = update.message || update.edited_message;
   if (!msg) return { ok: false, silent: true, reason: 'no message' };
-  if (msg.chat?.id !== config.allowedChatId) return { ok: false, silent: true, reason: 'wrong chat' };
   if (msg.from?.is_bot) return { ok: false, silent: true, reason: 'from a bot' };
   const uid = msg.from?.id;
+  // A private chat with the bot: never stored, always redirected (at most once per sender per hour).
+  if (msg.chat?.type === 'private') {
+    return store.reminderDue(uid, now) ? { ok: false, reason: REDIRECT_TEXT } : { ok: false, silent: true, reason: 'reminded recently' };
+  }
+  if (msg.chat?.id !== config.allowedChatId) return { ok: false, silent: true, reason: 'wrong chat' };
   const isAdmin = config.adminIds.includes(uid);
   const isCs = (config.csIds || []).includes(uid);
   if (!isAdmin && !isCs && !config.captainIds.includes(uid)) return { ok: false, silent: true, reason: 'sender not on list' };
   if (/^\/(help|start)(@\w+)?\s*$/i.test(msg.text || '')) return { ok: false, help: true, reason: HELP_TEXT };
   if (result.action === 'ignore') {
-    // plain chat stays silent; a mistyped command gets help
-    return { ok: false, silent: !/^\//.test(msg.text || ''), reason: `Niet begrepen. ${result.reason}. Stuur /help.` };
+    // a mistyped command gets help every time; plain chat gets the redirect at most once per sender per hour
+    if (/^\//.test(msg.text || '')) return { ok: false, reason: `Niet begrepen. ${result.reason}. Stuur /help.` };
+    return store.reminderDue(uid, now) ? { ok: false, reason: REDIRECT_TEXT } : { ok: false, silent: true, reason: 'reminded recently' };
   }
   if (msg.forward_origin || msg.forward_date) return { ok: false, reason: 'Doorgestuurde berichten gaan niet op het scherm. Typ de melding zelf.' };
   const n = result.notice;
@@ -118,6 +125,7 @@ export function confirmation(result) {
 // Stand-in for a key-value store with expiry (production: one key per notice with a TTL).
 export function createStore(now = () => Date.now()) {
   const items = new Map();
+  const reminded = new Map(); // Telegram user id -> last redirect time; only kept for one hour
   const expiresAt = (n) => n.postedAt + (n.kind === 'fault' ? FAULT_MAX_MS : NOTICE_TTL_MS);
   const sweep = () => { for (const [k, n] of items) if (expiresAt(n) <= now()) items.delete(k); };
   return {
@@ -134,6 +142,12 @@ export function createStore(now = () => Date.now()) {
         .sort((a, b) => (a.kind === b.kind ? b.postedAt - a.postedAt : a.kind === 'fault' ? -1 : 1));
     },
     size() { sweep(); return items.size; },
+    // True (and recorded) if this sender has not had the redirect reply in the last hour.
+    reminderDue(uid, at = now()) {
+      for (const [k, t] of reminded) if (at - t >= LIMITS.reminderMs) reminded.delete(k);
+      if (reminded.has(uid)) return false;
+      reminded.set(uid, at); return true;
+    },
   };
 }
 
