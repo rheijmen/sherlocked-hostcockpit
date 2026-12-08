@@ -3,6 +3,9 @@
 Branch: `stream/notices`. Status: local spike with rules and filter done (2026-12-08). Test bot exists (`hostdeskbot`, created by Rik). End-to-end test waits on a deployed cockpit URL; Telegram is blocked from this container.
 
 ## Decisions (Rik, 2026-12-08)
+- House rules approved (including the AI line). Setup B chosen: privacy mode disabled in BotFather, no admin rights. Captains and customer service will agree to the rules before the real group starts. AI step and prompt approved; Rik builds the Make scenario.
+- `TELEGRAM_BOT_TOKEN` is in Vercel (project `sherlocked-hostcockpit`, Sensitive, production only), checked 2026-12-08 without reading the value. A preview deployment will not have it.
+- The lists of who may post (captains with rooms, customer service, management) should be managed in Sherlocked OS, not in Vercel env vars (Rik). The orchestrator is working out the OS side; nothing built for it here. For the live test only, the spike reads Telegram user ids (no names) from env vars as a stopgap.
 - Captains post only for their own room(s); enforced. `/team` for captains with several rooms: later. The bot does not pin; Rik pins the house rules himself. Group members on no list: silent.
 - Route: Telegram straight to the cockpit. No Make.
 - Strict rules and a filter to stop mistakes (below).
@@ -157,14 +160,12 @@ Commands in the captains' group (privacy mode stays on, so the bot sees only the
 **Conclusion:** Make only relays here. Since the cockpit must own the endpoint, the rules and the 48 h store anyway, Make adds a hop and a dependency for no gain. Recommend direct. Make stays useful if Rik later wants the same Telegram messages to also go somewhere else (Sheets log, OS); that can be added without changing the cockpit. For the spike, either route proves the same thing; direct is fewer steps.
 
 ## Needs from Rik
-Done: test bot `hostdeskbot`; rule choices; route; group model; customer service role.
+Done: bot, token in Vercel, route, group model, roles, house rules, setup B, rule choices, AI step approval.
 
-1. Approve or change the house rules above (you pin them; the bot sends them on `/help`).
-2. Choose setup A, B or C (see "Does the bot still need admin rights?"; recommendation B). Then create a private group "Hostdesk meldingen (test)" and add `hostdeskbot`. For B: in BotFather send `/setprivacy`, pick the bot, choose Disable, and add the bot to the group after that change. No admin rights needed for A or B.
-3. Paste the token in Vercel: project `sherlocked-hostcockpit`, Settings, Environment Variables, `TELEGRAM_BOT_TOKEN`, Sensitive.
-4. Later, for real use: who is on each list (captains, customer service, management). Telegram user ids are collected during the live test; no names go in git.
-5. Gate: captains and customer service agree to these rules before the real group starts.
-6. AI step: build the Make scenario from `spikes/notices/make-ai-scenario.md` (or approve it being built), with your own Anthropic API key in the Make connection. Put the webhook URL and key in Vercel as `NOTICES_AI_WEBHOOK_URL` and `NOTICES_AI_WEBHOOK_KEY` (Sensitive). Approve the prompt wording.
+1. Build the Make scenario from `spikes/notices/make-ai-scenario.md`, then put `NOTICES_AI_WEBHOOK_URL` and `NOTICES_AI_WEBHOOK_KEY` in Vercel (Sensitive).
+2. Create the test group "Hostdesk meldingen (test)", add `hostdeskbot` (privacy is already off), pin the house rules.
+3. Captains and customer service agree to the rules (gate before the real group).
+4. With the orchestrator: how Sherlocked OS will hold the lists of who may post and their rooms.
 
 ## Not proven yet
 - Real delivery from Telegram and the one-minute latency (needs the bot and a deployed HTTPS URL; also blocked here, see below).
