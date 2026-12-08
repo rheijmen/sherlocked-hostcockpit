@@ -54,7 +54,18 @@ export function parseUpdate(update) {
 
 
 // ---- Rules and filter (run BEFORE parseUpdate result is applied) ----
-// config: { allowedChatId, captainIds: [], adminIds: [] }  (Telegram numeric ids, from env)
+// config: { allowedChatId, captainIds: [], csIds: [], adminIds: [] }  (Telegram numeric ids, from env)
+// Roles: captain = room notices and faults; cs (customer service) = same plus /alle;
+// admin (management) = everything, including /opgelost alle.
+export const HELP_TEXT = [
+  'Hostdesk meldingen: wat je hier typt met een commando komt op het scherm in de kamer.',
+  '/vault tekst  (of /alchemist /architect /brainfog /timecrimes /parlay): melding voor die kamer, 48 uur',
+  '/alle tekst: melding voor alle kamers (klantenservice en management)',
+  '/storing kamer tekst: storing, blijft staan tot /opgelost kamer (max 14 dagen)',
+  '/weg als antwoord op je melding: haalt hem weg',
+  'Regels: kort (max 200 tekens), alleen voornamen, geen telefoonnummers, e-mail of links, niet doorsturen.',
+  'Gewoon kletsen mag, dat komt niet op het scherm.',
+].join('\n');
 export const LIMITS = { minLen: 3, maxLen: 200, maxPerRoom: 5, dedupeMs: 10 * 60 * 1000 };
 const PHONE = /(?:\+|00)?\d[\d\s\-().]{7,}\d/;   // 9+ digits incl. separators
 const EMAIL = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
@@ -67,14 +78,16 @@ export function checkRules(update, result, config, store, now = Date.now()) {
   if (msg.from?.is_bot) return { ok: false, silent: true, reason: 'from a bot' };
   const uid = msg.from?.id;
   const isAdmin = config.adminIds.includes(uid);
-  if (!isAdmin && !config.captainIds.includes(uid)) return { ok: false, silent: true, reason: 'sender not on list' };
+  const isCs = (config.csIds || []).includes(uid);
+  if (!isAdmin && !isCs && !config.captainIds.includes(uid)) return { ok: false, silent: true, reason: 'sender not on list' };
+  if (/^\/(help|start)(@\w+)?\s*$/i.test(msg.text || '')) return { ok: false, help: true, reason: HELP_TEXT };
   if (result.action === 'ignore') {
     // plain chat stays silent; a mistyped command gets help
     return { ok: false, silent: !/^\//.test(msg.text || ''), reason: `Niet begrepen. ${result.reason}. Stuur /help.` };
   }
   if (msg.forward_origin || msg.forward_date) return { ok: false, reason: 'Doorgestuurde berichten gaan niet op het scherm. Typ de melding zelf.' };
   const n = result.notice;
-  if (n?.target === 'all' && !isAdmin) return { ok: false, reason: 'Alleen management mag /alle gebruiken. Kies een kamer, bv. /vault.' };
+  if (n?.target === 'all' && !isAdmin && !isCs) return { ok: false, reason: 'Alleen klantenservice en management mogen /alle gebruiken. Kies een kamer, bv. /vault.' };
   if (result.action === 'clearFaults' && result.target === 'all' && !isAdmin) return { ok: false, reason: 'Alleen management mag alle storingen tegelijk wissen.' };
   if (n) {
     if (n.text.length < LIMITS.minLen) return { ok: false, reason: 'Melding is te kort.' };
@@ -156,6 +169,6 @@ export function createServer({ secret, config, store = createStore(), reply = ()
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT || 8787);
   const ids = (v) => (v || '').split(',').filter(Boolean).map(Number);
-  const config = { allowedChatId: Number(process.env.TELEGRAM_ALLOWED_CHAT_ID), captainIds: ids(process.env.TELEGRAM_CAPTAIN_IDS), adminIds: ids(process.env.TELEGRAM_ADMIN_IDS) };
+  const config = { allowedChatId: Number(process.env.TELEGRAM_ALLOWED_CHAT_ID), captainIds: ids(process.env.TELEGRAM_CAPTAIN_IDS), csIds: ids(process.env.TELEGRAM_CS_IDS), adminIds: ids(process.env.TELEGRAM_ADMIN_IDS) };
   createServer({ secret: process.env.NOTICES_WEBHOOK_SECRET, config, reply: (m, t) => console.log('reply:', t) }).listen(port, () => console.log(`listening on ${port}`));
 }
