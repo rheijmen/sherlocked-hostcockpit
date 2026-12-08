@@ -1,7 +1,7 @@
 // Run: node --test spikes/notices/   (synthetic updates only, no real chats or people)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseUpdate, createStore, createServer, NOTICE_TTL_MS } from './notices.mjs';
+import { parseUpdate, createStore, createServer, checkRules, NOTICE_TTL_MS, LIMITS } from './notices.mjs';
 
 const CHAT = -1001234567890;
 let nextId = 1;
@@ -47,7 +47,9 @@ test('edit replaces, /weg as reply removes', () => {
 });
 
 test('endpoint rejects a wrong secret and accepts the right one', async () => {
-  const srv = createServer({ secret: 'test-secret-not-real', allowedChatIds: [CHAT] }).listen(0);
+  const replies = [];
+  const config = { allowedChatId: CHAT, captainIds: [], adminIds: [1] };
+  const srv = createServer({ secret: 'test-secret-not-real', config, reply: (m, txt) => replies.push(txt) }).listen(0);
   try {
   const base = `http://127.0.0.1:${srv.address().port}`;
   const post = (h, body) => fetch(`${base}/api/telegram`, { method: 'POST', headers: { 'content-type': 'application/json', ...h }, body: JSON.stringify(body) });
@@ -59,6 +61,55 @@ test('endpoint rejects a wrong secret and accepts the right one', async () => {
   assert.equal(list[0].text, 'Hallo');
   assert.ok(Date.now() - t0 < 1000);
   const other = await post({ 'x-telegram-bot-api-secret-token': 'test-secret-not-real' }, { message: { ...upd('/alle spam').message, chat: { id: 42 } } });
-  assert.equal(await other.text(), 'ignored');
+  assert.deepEqual(await other.json(), { accepted: false });
+  assert.match(replies[0], /alle kamers/);
   } finally { srv.closeAllConnections(); srv.close(); }
+});
+
+// ---- rules and filter ----
+const CAPTAIN = 2, ADMIN = 1, STRANGER = 3;
+const cfg = { allowedChatId: CHAT, captainIds: [CAPTAIN], adminIds: [ADMIN] };
+const as = (uid, text, extra = {}) => { const u = upd(text, extra, Math.floor(Date.now() / 1000)); u.message.from.id = uid; return u; };
+const check = (u, store = createStore()) => checkRules(u, parseUpdate(u), cfg, store);
+
+test('only the allowed group and listed senders', () => {
+  assert.equal(check(as(STRANGER, '/vault Lamp kapot')).silent, true);
+  const other = as(CAPTAIN, '/vault Lamp kapot'); other.message.chat.id = 42;
+  assert.equal(check(other).silent, true);
+  const bot = as(CAPTAIN, '/vault Lamp kapot'); bot.message.from.is_bot = true;
+  assert.equal(check(bot).ok, false);
+  assert.equal(check(as(CAPTAIN, '/vault Lamp kapot')).ok, true);
+});
+
+test('plain chat is silent, a typo gets help', () => {
+  assert.equal(check(as(CAPTAIN, 'wie heeft de sleutel?')).silent, true);
+  const typo = check(as(CAPTAIN, '/valt Lamp kapot'));
+  assert.equal(typo.silent, false); assert.match(typo.reason, /help/);
+});
+
+test('/alle and clearing all faults are management only', () => {
+  assert.equal(check(as(CAPTAIN, '/alle Iedereen opletten')).ok, false);
+  assert.equal(check(as(ADMIN, '/alle Iedereen opletten')).ok, true);
+  assert.equal(check(as(CAPTAIN, '/opgelost alle')).ok, false);
+  assert.equal(check(as(CAPTAIN, '/opgelost vault')).ok, true);
+});
+
+test('privacy and content filter', () => {
+  assert.match(check(as(CAPTAIN, '/vault Bel klant terug op 06-12345678')).reason, /telefoonnummer/);
+  assert.match(check(as(CAPTAIN, '/vault Mail jan@example.com')).reason, /e-mail/);
+  assert.match(check(as(CAPTAIN, '/vault Zie https://example.com')).reason, /links/);
+  assert.match(check(as(CAPTAIN, '/vault ok')).reason, /kort/);
+  assert.match(check(as(CAPTAIN, '/vault ' + 'x'.repeat(LIMITS.maxLen + 1))).reason, /lang/);
+  assert.match(check(as(CAPTAIN, '/vault Iets', { forward_origin: { type: 'user' } })).reason, /Doorgestuurde/);
+  assert.equal(check(as(CAPTAIN, '/vault Om 18:30 komt de monteur, kamer 2')).ok, true); // times are fine
+});
+
+test('no duplicates, max notices per room', () => {
+  const s = createStore();
+  const post = (txt) => { const u = as(CAPTAIN, txt); const r = parseUpdate(u); const v = checkRules(u, r, cfg, s); if (v.ok) s.apply(r); return v; };
+  assert.equal(post('/vault Lamp 3 kapot').ok, true);
+  assert.match(post('/vault lamp 3 KAPOT').reason, /staat er al/);
+  for (let i = 2; i <= LIMITS.maxPerRoom; i++) assert.equal(post(`/vault Melding ${i}`).ok, true);
+  assert.match(post('/vault Nog een').reason, /Haal er eerst een weg/);
+  assert.equal(post('/architect Andere kamer kan nog').ok, true);
 });

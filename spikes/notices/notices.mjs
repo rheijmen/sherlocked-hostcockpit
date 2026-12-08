@@ -52,6 +52,56 @@ export function parseUpdate(update) {
   return { action: 'ignore', reason: `unknown command /${cmd}` };
 }
 
+
+// ---- Rules and filter (run BEFORE parseUpdate result is applied) ----
+// config: { allowedChatId, captainIds: [], adminIds: [] }  (Telegram numeric ids, from env)
+export const LIMITS = { minLen: 3, maxLen: 200, maxPerRoom: 5, dedupeMs: 10 * 60 * 1000 };
+const PHONE = /(?:\+|00)?\d[\d\s\-().]{7,}\d/;   // 9+ digits incl. separators
+const EMAIL = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
+const LINK = /(https?:\/\/|www\.|t\.me\/)/i;
+
+export function checkRules(update, result, config, store, now = Date.now()) {
+  const msg = update.message || update.edited_message;
+  if (!msg) return { ok: false, silent: true, reason: 'no message' };
+  if (msg.chat?.id !== config.allowedChatId) return { ok: false, silent: true, reason: 'wrong chat' };
+  if (msg.from?.is_bot) return { ok: false, silent: true, reason: 'from a bot' };
+  const uid = msg.from?.id;
+  const isAdmin = config.adminIds.includes(uid);
+  if (!isAdmin && !config.captainIds.includes(uid)) return { ok: false, silent: true, reason: 'sender not on list' };
+  if (result.action === 'ignore') {
+    // plain chat stays silent; a mistyped command gets help
+    return { ok: false, silent: !/^\//.test(msg.text || ''), reason: `Niet begrepen. ${result.reason}. Stuur /help.` };
+  }
+  if (msg.forward_origin || msg.forward_date) return { ok: false, reason: 'Doorgestuurde berichten gaan niet op het scherm. Typ de melding zelf.' };
+  const n = result.notice;
+  if (n?.target === 'all' && !isAdmin) return { ok: false, reason: 'Alleen management mag /alle gebruiken. Kies een kamer, bv. /vault.' };
+  if (result.action === 'clearFaults' && result.target === 'all' && !isAdmin) return { ok: false, reason: 'Alleen management mag alle storingen tegelijk wissen.' };
+  if (n) {
+    if (n.text.length < LIMITS.minLen) return { ok: false, reason: 'Melding is te kort.' };
+    if (n.text.length > LIMITS.maxLen) return { ok: false, reason: `Melding is te lang (max ${LIMITS.maxLen} tekens). Kort hem in.` };
+    if (PHONE.test(n.text) || EMAIL.test(n.text)) return { ok: false, reason: 'Geen telefoonnummers of e-mailadressen op het scherm (privacy). Melding niet geplaatst.' };
+    if (LINK.test(n.text)) return { ok: false, reason: 'Geen links op het scherm. Melding niet geplaatst.' };
+    if (!n.edited) {
+      const current = store.forRoom(n.target === 'all' ? null : n.target).filter((x) => x.target === n.target);
+      if (current.some((x) => x.text.toLowerCase() === n.text.toLowerCase() && now - x.postedAt < LIMITS.dedupeMs))
+        return { ok: false, reason: 'Deze melding staat er al.' };
+      if (current.length >= LIMITS.maxPerRoom) return { ok: false, reason: `Er staan al ${LIMITS.maxPerRoom} meldingen voor ${n.target}. Haal er eerst een weg met /weg.` };
+    }
+  }
+  return { ok: true, isAdmin };
+}
+
+// Short confirmation the bot sends back, so captains see at once whether it landed.
+export function confirmation(result) {
+  if (result.action === 'upsert') {
+    const where = result.notice.target === 'all' ? 'alle kamers' : ROOMS[result.notice.target];
+    return result.notice.kind === 'fault' ? `Storing op het scherm: ${where}. Blijft tot /opgelost.` : `Op het scherm: ${where}, 48 uur.`;
+  }
+  if (result.action === 'clearFaults') return 'Storing(en) gewist.';
+  if (result.action === 'remove') return 'Melding weggehaald.';
+  return '';
+}
+
 // Stand-in for a key-value store with expiry (production: one key per notice with a TTL).
 export function createStore(now = () => Date.now()) {
   const items = new Map();
@@ -67,7 +117,7 @@ export function createStore(now = () => Date.now()) {
     forRoom(room) {
       sweep();
       return [...items.values()]
-        .filter((n) => n.target === 'all' || n.target === room)
+        .filter((n) => room == null || n.target === 'all' || n.target === room)
         .sort((a, b) => (a.kind === b.kind ? b.postedAt - a.postedAt : a.kind === 'fault' ? -1 : 1));
     },
     size() { sweep(); return items.size; },
@@ -76,7 +126,7 @@ export function createStore(now = () => Date.now()) {
 
 // Minimal endpoint in the shape the cockpit would have: POST /api/telegram (from Telegram or Make),
 // GET /api/notices?room=vault (for the page). Secret checked on the header Telegram sends.
-export function createServer({ secret, allowedChatIds = [], store = createStore() }) {
+export function createServer({ secret, config, store = createStore(), reply = () => {} }) {
   return http.createServer((req, res) => {
     const url = new URL(req.url, 'http://local');
     if (req.method === 'POST' && url.pathname === '/api/telegram') {
@@ -85,11 +135,13 @@ export function createServer({ secret, allowedChatIds = [], store = createStore(
       req.on('data', (c) => { body += c; if (body.length > 1e6) req.destroy(); });
       req.on('end', () => {
         let update; try { update = JSON.parse(body); } catch { res.writeHead(400).end(); return; }
-        const chatId = (update.message || update.edited_message)?.chat?.id;
-        if (allowedChatIds.length && !allowedChatIds.includes(chatId)) { res.writeHead(200).end('ignored'); return; }
         const result = parseUpdate(update);
-        store.apply(result);
-        res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ action: result.action }));
+        const verdict = checkRules(update, result, config, store);
+        const msg = update.message || update.edited_message;
+        if (verdict.ok) { store.apply(result); reply(msg, confirmation(result)); }
+        else if (!verdict.silent) reply(msg, verdict.reason);
+        // Always 200 so Telegram does not retry a message we chose to refuse.
+        res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ accepted: verdict.ok }));
       });
       return;
     }
@@ -103,5 +155,7 @@ export function createServer({ secret, allowedChatIds = [], store = createStore(
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT || 8787);
-  createServer({ secret: process.env.NOTICES_WEBHOOK_SECRET }).listen(port, () => console.log(`listening on ${port}`));
+  const ids = (v) => (v || '').split(',').filter(Boolean).map(Number);
+  const config = { allowedChatId: Number(process.env.TELEGRAM_ALLOWED_CHAT_ID), captainIds: ids(process.env.TELEGRAM_CAPTAIN_IDS), adminIds: ids(process.env.TELEGRAM_ADMIN_IDS) };
+  createServer({ secret: process.env.NOTICES_WEBHOOK_SECRET, config, reply: (m, t) => console.log('reply:', t) }).listen(port, () => console.log(`listening on ${port}`));
 }
