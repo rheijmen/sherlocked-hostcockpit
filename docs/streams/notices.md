@@ -26,7 +26,7 @@ Pass if a Telegram message from a test bot shows up in a test endpoint tagged "o
 | What does an update contain? | Spike fixture built on the documented Update/Message shape | `update_id`, and `message` or `edited_message` with `message_id`, `date` (unix seconds), `chat.id`, `from.first_name`, `text`, optional `reply_to_message`. | Bot API Update/Message types; Make doc's own troubleshooting ("Find the ID in the output bundle"). | We keep only text, target, kind, first name of the poster, time. No phone, no username, no customer data. |
 | Make: how does it receive Telegram? | Make connector, `app_documentation_get telegram` and `gateway` (help.make.com is blocked here) | Telegram Bot app has an `instant` **Watch Updates** trigger: "uses a webhook to instantly trigger a scenario in Make". Connection = bot token from BotFather. "The Watch updates trigger cannot be combined with the Get Updates or Get Chats modules." | Make docs, Telegram Bot app. | Make takes over the bot's webhook. Works, but then Make has to forward to the cockpit. |
 | Make: can it forward to the cockpit? | Make docs, `http` app | Yes: HTTP app "Make a request" (version 4), with API-key auth stored in a keychain. Custom webhooks accept JSON up to 5 MB and answer "Accepted" right away. | Make docs, HTTP and Webhooks apps. | Make route = Watch Updates -> filter/parse -> HTTP POST to cockpit with our own secret header. |
-| Retention without a customer database | Spike store (`createStore`) | Each notice has an expiry: normal notices 48 h after posting, faults until `/opgelost` (with a 14-day safety cap, to agree). Expired items are removed on every read. | `notices.test.mjs` test 3. | In production: a small key-value store with per-key expiry (for example Upstash Redis via the Vercel marketplace, `SET ... EX 172800`). Expiry is enforced by the store, not by a cleanup job. Not chosen yet: orchestrator / Rik. |
+| Retention without a customer database | Spike store (`createStore`) | Each notice has an expiry: normal notices 48 h after posting, faults until `/opgelost` (with a 14-day cap, decided by Rik, briefing decision 10). Expired items are removed on every read. | `notices.test.mjs` test 3. | In production: a small key-value store with per-key expiry (for example Upstash Redis via the Vercel marketplace, `SET ... EX 172800`). Expiry is enforced by the store, not by a cleanup job. Not chosen yet: orchestrator / Rik. |
 | Latency within a minute | Local endpoint test | Local round trip under 1 s. | Test 5. | Plausible (webhook, no polling), but **not proven end to end**. The page itself polls every ~5 min, so on screen a notice can take up to 5 min unless the notices block refreshes faster (suggest 60 s for that block only). |
 
 
@@ -54,7 +54,7 @@ New env names for `.env.example` (orchestrator, not my file): `TELEGRAM_ALLOWED_
 
 ## Where the bot token goes
 - **Now:** in the password manager only.
-- **Then:** in Vercel, project settings, Environment Variables, name `TELEGRAM_BOT_TOKEN`, marked Sensitive. Rik pastes it there himself, so it never passes through chat or git. Checked 2026-12-08: the Sherlocked Vercel team has no host cockpit project yet, so this waits until the orchestrator creates it.
+- **Then:** in Vercel, project settings, Environment Variables, name `TELEGRAM_BOT_TOKEN`, marked Sensitive. Rik pastes it there himself, so it never passes through chat or git. The Vercel project now exists: `sherlocked-hostcockpit` (team Sherlocked). Do not deploy the notices route yet; when the live test is due, `/api/telegram` must be exempt from the IP check in the access middleware (`spikes/access/middleware.js`) and guarded by the secret header.
 - **setWebhook** is then run from the cockpit itself (a one-off admin-only route that reads the token from env), so the token is never typed into a browser address bar.
 - Why not the Claude credential form: that form injects a key as an HTTP header for a host. Telegram puts the token in the URL path (`/bot<token>/method`), so the form cannot carry it, and `api.telegram.org` is blocked from this container anyway.
 - If the token is ever exposed: BotFather, `/revoke`, then update Vercel.
@@ -95,7 +95,7 @@ Done: test bot `hostdeskbot` created, token held by Rik.
 1. Keep the token in the password manager. Do not paste it anywhere else yet.
 2. Make a private Telegram group "Notices test" with yourself (and Marcello if you like). Add the bot. Leave privacy mode on (do not use `/setprivacy`).
 3. Done: rule choices confirmed.
-4. When the orchestrator has created the cockpit's Vercel project: paste the token into Vercel, Settings, Environment Variables, `TELEGRAM_BOT_TOKEN`, Sensitive. A developer session does the rest (secret, setWebhook, chat id, user ids).
+4. The Vercel project `sherlocked-hostcockpit` exists. Paste the token into Vercel, Settings, Environment Variables, `TELEGRAM_BOT_TOKEN`, Sensitive. A developer session does the rest (secret, setWebhook, chat id, user ids).
 5. Gate: ask the team captains whether they agree to post this way before a real group is used.
 
 ## Not proven yet
