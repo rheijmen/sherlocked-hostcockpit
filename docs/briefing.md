@@ -41,6 +41,7 @@ MVP = elements 1-8. Pulled forward by Rik on 2026-12-08: 13 (notices bar) and 14
 | 6 | Review jar budget | EUR 2 per review; separate base budget for events Sherlocked already pays. Gunnar wants the base budget kept apart. | Victor, Gunnar |
 | 7 | Event rules | Fun events only. Birthdays only with consent. Who approves added events is open. | Victor |
 | 8 | Rollout | Shadow week on the real computers next to today's way, then Victor's go. | Victor |
+| 10 | Fault notices (2026-12-08) | A fault notice stays until cleared, capped at 14 days (no customer data in it). Other notices drop after 48 hours. | Rik |
 | 9 | Scope after the spike (2026-12-08) | Build the notices bar (13) and missed calls (14) with the MVP. Google review highlights (10) parked for now; resuming needs the Basic API Access request plus 2-4 weeks. The review jar (11) stays on hold. | Rik |
 
 Still open: language of the page (Dutch, English or both); whether the greeting carries the room captain's name (raise with the captains first; personal messages stay in Telegram).

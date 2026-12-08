@@ -91,3 +91,23 @@ Main source stays the orders route. Per refresh: one list call, then a detail ca
 
 ### Recommendation
 Roster source (decision 2): **L1nda API**, via the layer-metrics call, one call per room per refresh (or once every 15 to 30 minutes; rosters change less often than bookings). No calendar feed needed. Shift requests are not available by API.
+
+## Test 5: Access by IP whitelist
+
+**Result: PARTIAL (outside block proven; inside test and Beurs IPs pending).** Run 2026-12-08 about 00:30 UTC.
+
+Setup: own Vercel project `sherlocked-hostcockpit` in the Sherlocked team (separate from OS), Vercel Authentication off so only our check guards the page. Routing Middleware (`spikes/access/middleware.js`) compares the request IP (`ipAddress()` from `@vercel/functions`) with `ALLOWED_IPS` (env var, not in git) and returns 403 otherwise. For now `ALLOWED_IPS` holds only Rik's hotspot IP (test only; mobile IPs can change and may be shared by other customers of the carrier).
+
+| Question | What was tried | Result | Evidence |
+|---|---|---|---|
+| Does the page deploy? | Deploy of 3 files, target production | Yes | deployment READY, alias `sherlocked-hostcockpit.vercel.app` |
+| Is an outside visitor blocked? | Fetch from Vercel's own network (not whitelisted) | Blocked, page shows the visitor's IP | HTTP 403 |
+| Can the check be bypassed via the file path? | `/index.html` directly | Blocked | HTTP 403 |
+| Via the deployment's own URL? | `*-mazf43cjs-sherlocked.vercel.app` | Blocked | HTTP 403 |
+| Does a whitelisted visitor get in? | Rik opens the URL on his hotspot | Pending | |
+
+### Not proven yet
+- Whitelisted access (Rik's hotspot test), then the two Beurs IPs, and the building's confirmation that no other tenant shares them.
+- Admin login from elsewhere: not built yet.
+- Webhook routes for Telegram and Voys must be exempt from the whitelist and protected by a secret instead (streams notices and missed-calls).
+- Connection monitor idea (hostname plus uptime ping).
