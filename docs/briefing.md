@@ -29,7 +29,7 @@ MVP = elements 1-8. Pulled forward by Rik on 2026-12-08: 13 (notices bar) and 14
 | 13 | Notices bar | Yellow bar at the top for what matters now: a fault that stays until fixed, a captain's message, a push from management. Per room or all rooms. Includes an AI step (13a, below). | Telegram bot straight to the cockpit (no Make, decided by Rik 2026-12-08; not OS: the cockpit stays separate) | Pulled forward |
 | 14 | Missed calls | A call to the host desk nobody answered, with caller name and voicemail transcript when one was left. Matched by phone number to a booking where possible; shown in every room because the room is often unknown. One number can match several rooms, so show name and booking times, not one room. | Voys call notifications (see spike test 4) | Pulled forward, if spike test 4 proves it |
 
-### 13a. AI step in the notices pipeline (proposed 2026-12-08, part of element 13)
+### 13a. AI step in the notices pipeline (decided by Rik 2026-12-08, part of element 13)
 
 Hosts write in plain words in the Telegram group; the bot turns that into a short ticker line.
 
