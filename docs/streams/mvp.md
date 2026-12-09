@@ -65,6 +65,11 @@ Run tests: `npm test` (fake data only).
 - Contrast: no more opacity dimming on text; muted grey raised to #cfc6b8 (11:1 on the panel). Every text colour on the panel is at least 5:1 (brass reset text 5.2, Vault green 5.9, Alchemist purple 5.9, Brain Fog blue 5.7).
 - Free slot row: same columns as the game cards, 2px dashed brass border. "Open today's calendar in Quinbook" has the same button style as "Back to my room".
 
+## Notices bot: English commands and house rules (2026-12-09, Rik)
+- Commands are English: `/fault <room|all> <text>`, `/all <text>`, `/solved <room|all>`, `/delete` as a reply; room commands unchanged. The Dutch `/storing`, `/alle`, `/opgelost`, `/weg` and the argument `alle` stay as silent aliases. Bot replies that name a command use the English names; the replies themselves are still Dutch (language not decided).
+- Built-in `HELP_TEXT` = Rik's eight English house rules plus the English command list. It is the fallback; OS pushes the live text as `staticTexts.noticeRules` (A.14), used by `/help` and `/regels`.
+- From here on `lib/notice-bot.js` is the only implementation; the spike on stream/notices is frozen. Its 26 tests are in `test/notice-bot.test.js` (24 ported earlier, plus the /solved-/delete test and one alias test).
+
 ## Notices bot (Telegram side of element 13), ported 2026-12-09
 - `lib/notice-bot.js`: the spike's rules and AI step (spikes/notices), store calls made async. Order unchanged: fixed rules, then the Make AI step (8 s timeout, key header `x-make-apikey`, tolerant JSON extraction, `validateAiReply`), then the fixed rules again.
 - `lib/notice-bot-store.js`: maps the bot onto the one shared notices list (`lib/notices.js`), so Telegram and OS notices are the same records. `source: telegram`, `postedBy: {telegramUserId, name}`. The Telegram message ref is stored on the record (not in the API) so an edit replaces and `/weg` removes it.
