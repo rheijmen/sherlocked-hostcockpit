@@ -95,3 +95,34 @@ test('helpers', () => {
   assert.deepEqual(toRows({ iOrder: 1, orderItems: [{ iEvent: 12770, quantity: 2 }], serviceAt: '2026-12-13T10:00:00', customer: {} }, null, D), [],
     'item on another day is dropped');
 });
+
+test('parallel callers share one token request; token failure is logged with Quinbook reason', async () => {
+  let tokenCalls = 0;
+  const f = async (url) => {
+    if (url.endsWith('/v1/auth/token')) { tokenCalls++; await new Promise((r) => setTimeout(r, 20)); return new Response(JSON.stringify({ access_token: 'fake-token' })); }
+    if (url.includes('/v2/order?')) return new Response(JSON.stringify({ items: [] }));
+    return new Response('{}');
+  };
+  const qb = createQuinbook({ env, fetchImpl: f });
+  await Promise.all([qb.bookingsForDate('2026-12-12'), qb.bookingsForDate('2026-12-13')]);
+  assert.equal(tokenCalls, 1);
+  const logged = [];
+  const orig = console.error; console.error = (m) => logged.push(m);
+  try {
+    const bad = createQuinbook({ env, fetchImpl: async () => new Response(JSON.stringify({ errors: ['Invalid Credentials / Inactive user'] }), { status: 400 }) });
+    await assert.rejects(bad.bookingsForDate('2026-12-12'), /token HTTP 400: Invalid Credentials/);
+  } finally { console.error = orig; }
+  assert.match(logged[0], /"step":"token","status":400/);
+  assert.ok(!/secret/.test(logged[0]));
+});
+
+test('429 is retried, then succeeds', async () => {
+  let n = 0;
+  const f = async (url) => {
+    if (url.endsWith('/v1/auth/token')) return new Response(JSON.stringify({ access_token: 'fake-token' }));
+    if (url.includes('/v2/order?')) return ++n < 2 ? new Response('', { status: 429 }) : new Response(JSON.stringify({ items: [] }));
+    return new Response('{}');
+  };
+  const { rows } = await createQuinbook({ env, fetchImpl: f }).bookingsForDate('2026-12-12');
+  assert.equal(rows.length, 0); assert.equal(n, 2);
+});
