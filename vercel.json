@@ -1,0 +1,18 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/", "destination": "/api/page" },
+    { "source": "/desk/:desk", "destination": "/api/page?desk=:desk" },
+    { "source": "/:room(vault|architect|alchemist|brain-fog)", "destination": "/api/page?room=:room" },
+    { "source": "/login", "destination": "/api/login" }
+  ],
+  "headers": [
+    { "source": "/(.*)", "headers": [
+      { "key": "Cache-Control", "value": "no-store" },
+      { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+      { "key": "Referrer-Policy", "value": "no-referrer" },
+      { "key": "X-Frame-Options", "value": "DENY" }
+    ] }
+  ]
+}

@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { isExemptPath, isIpAllowed, parseIpList, makeAdminCookieValue, verifyAdminCookieValue, readCookie } from '../lib/access.js';
+import { parseConnectionString, readEdgeConfigItem } from '../lib/edge-config.js';
+
+test('exempt paths: admin API, webhooks and login only', () => {
+  for (const p of ['/api/admin/v1/settings', '/api/telegram', '/api/voys/abc', '/login', '/api/login']) assert.equal(isExemptPath(p), true, p);
+  for (const p of ['/', '/vault', '/api/view', '/api/administrator', '/desk/vault-architect', '/loginx']) assert.equal(isExemptPath(p), false, p);
+});
+
+test('IP whitelist matching (documentation ranges only)', () => {
+  const list = parseIpList(' 203.0.113.10, 2001:DB8::10 ,');
+  assert.deepEqual(list, ['203.0.113.10', '2001:db8::10']);
+  assert.equal(isIpAllowed('203.0.113.10', list), true);
+  assert.equal(isIpAllowed('::ffff:203.0.113.10', list), true);
+  assert.equal(isIpAllowed('2001:db8::10', list), true);
+  assert.equal(isIpAllowed('203.0.113.11', list), false);
+  assert.equal(isIpAllowed('', list), false);
+  assert.equal(isIpAllowed('203.0.113.10', []), false);
+});
+
+test('admin cookie: valid, expired, tampered, wrong secret', async () => {
+  const secret = 'test-secret-not-real-0123456789';
+  const v = await makeAdminCookieValue(secret, 1_000);
+  assert.equal(await verifyAdminCookieValue(secret, v, 2_000), true);
+  assert.equal(await verifyAdminCookieValue(secret, v, 1_000 + 13 * 3600 * 1000), false);
+  assert.equal(await verifyAdminCookieValue(secret, v.replace(/.$/, (c) => (c === 'a' ? 'b' : 'a')), 2_000), false);
+  assert.equal(await verifyAdminCookieValue('another-secret-0123456789', v, 2_000), false);
+  assert.equal(await verifyAdminCookieValue('', v, 2_000), false);
+  assert.equal(readCookie('a=1; cockpit_admin=x.y; b=2', 'cockpit_admin'), 'x.y');
+});
+
+test('Edge Config read: connection string, 404 as null, error throws', async () => {
+  assert.equal(parseConnectionString('nope'), null);
+  const env = { EDGE_CONFIG: 'https://edge-config.vercel.com/ecfg_test?token=fake' };
+  let seen;
+  const ok = await readEdgeConfigItem('cockpit_settings', { env, fetchImpl: async (u) => { seen = u; return new Response('{"version":1}'); } });
+  assert.equal(ok.version, 1);
+  assert.match(seen, /^https:\/\/edge-config\.vercel\.com\/ecfg_test\/item\/cockpit_settings\?token=fake$/);
+  assert.equal(await readEdgeConfigItem('x', { env, fetchImpl: async () => new Response('', { status: 404 }) }), null);
+  await assert.rejects(readEdgeConfigItem('x', { env, fetchImpl: async () => new Response('', { status: 500 }) }));
+  await assert.rejects(readEdgeConfigItem('x', { env: {} }));
+});
