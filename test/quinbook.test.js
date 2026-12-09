@@ -1,0 +1,97 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createQuinbook, decodeNote, formatPhone, toRows, dayLink } from '../lib/quinbook.js';
+
+// Fake data only. Event 12770 = vault, 14287 = alchemist, 99999 = unknown/shop.
+const D = '2026-12-12';
+const list = [
+  { iOrder: 501, serviceAt: `${D}T14:00:00`, cancelled: false, unpaid: false, totalPayed: 0,
+    customer: { firstName: 'Testa', phone1: '0031600000001' },
+    orderItems: [{ iEvent: 12770, quantity: 4 }, { iEvent: 14287, quantity: 3 }] },
+  { iOrder: 502, serviceAt: `${D}T12:00:00`, cancelled: false, unpaid: true, totalPayed: 0,
+    customer: { firstName: 'Probe', phone1: '0049150000002' }, orderItems: [{ iEvent: 12770, quantity: 5 }] },
+  { iOrder: 503, serviceAt: `${D}T10:00:00`, cancelled: false, unpaid: false, customer: {}, orderItems: [{ iEvent: null, quantity: 1 }] },
+];
+const details = {
+  501: { iOrder: 501, total: 200, totalPayed: 200, internalInfo: 'Spelers toegevoegd &#183; via booking',
+    customer: { firstName: 'Testa', phone1: '0031600000001' },
+    items: [
+      { iEvent: 12770, quantity: 4, slotStart: `${D}T14:00:00`, slotEnd: `${D}T15:00:00`, iEventSlot: 9001, attributes: '{"language":"NL"}' },
+      { iEvent: 14287, quantity: 3, slotStart: `${D}T14:15:00`, slotEnd: `${D}T15:15:00`, iEventSlot: 9002, attributes: '{"language":"en"}' },
+      { iEvent: 99999, quantity: 1 },
+    ] },
+  502: { iOrder: 502, total: 458, totalPayed: 448, internalInfo: null, customer: { firstName: 'Probe', phone1: '0049150000002' },
+    items: [{ iEvent: 12770, quantity: 5, slotStart: `${D}T12:00:00`, slotEnd: `${D}T13:00:00`, iEventSlot: 9003, attributes: 'not json' }] },
+};
+
+function fakeFetch(calls) {
+  return async (url, opts = {}) => {
+    calls.push(`${opts.method || 'GET'} ${url}`);
+    if (url.endsWith('/v1/auth/token')) return new Response(JSON.stringify({ access_token: 'fake-token', expires_in: 1800 }));
+    assert.equal(opts.headers.Authorization, 'Bearer fake-token');
+    const m = url.match(/\/v2\/order\/(\d+)$/);
+    if (m) return new Response(JSON.stringify(details[m[1]]));
+    if (url.includes('/v2/order?')) return new Response(JSON.stringify({ items: list, total: 3 }));
+    return new Response('', { status: 404 });
+  };
+}
+
+const env = { QUINBOOK_BASE_URL: 'https://quinbook.test', QUINBOOK_CLIENT_ID: 'id', QUINBOOK_CLIENT_SECRET: 'secret' };
+
+test('bookings: one row per room item, sorted, shop items and other rooms skipped', async () => {
+  const calls = [];
+  const qb = createQuinbook({ env, fetchImpl: fakeFetch(calls) });
+  const { rows } = await qb.bookingsForDate(D);
+  assert.deepEqual(rows.map((r) => [r.room, r.start.slice(11, 16), r.players]), [
+    ['vault', '12:00', 5], ['vault', '14:00', 4], ['alchemist', '14:15', 3]]);
+  const two = rows.filter((r) => r.firstName === 'Testa');
+  assert.equal(two.length, 2, 'two-room order shows in both rooms');
+  assert.equal(two[0].note, 'Spelers toegevoegd · via booking');
+  assert.equal(two[0].language, 'nl');
+  assert.equal(two[0].phone, '+31 6 00000001');
+  assert.equal(two[0].orderUrl, 'https://quinbook.com/seller/bookings/order/501');
+  assert.equal(two[0].slotUrl, 'https://quinbook.com/seller/bookings/12-12-2026?slot=9001');
+  assert.equal(two[0].toPay, null);
+  // Only GETs besides the token POST; no detail call for the shop-only order 503.
+  assert.ok(calls.every((c) => c.startsWith('GET ') || c.endsWith('/v1/auth/token')));
+  assert.ok(!calls.some((c) => c.endsWith('/v2/order/503')));
+});
+
+test('unpaid: amount still to pay from the detail, never totalPayed from the list', async () => {
+  const qb = createQuinbook({ env, fetchImpl: fakeFetch([]) });
+  const { rows } = await qb.bookingsForDate(D);
+  const r = rows.find((x) => x.firstName === 'Probe');
+  assert.equal(r.unpaid, true);
+  assert.equal(r.toPay, 10);
+  assert.equal(r.language, null, 'bad attributes JSON gives no language, no crash');
+  assert.equal(r.phone, '+49150000002');
+});
+
+test('60 s dedupe: second call within a minute makes no requests; token reused', async () => {
+  const calls = [];
+  let now = 1_000_000;
+  const qb = createQuinbook({ env, fetchImpl: fakeFetch(calls), nowMs: () => now });
+  await qb.bookingsForDate(D);
+  const n = calls.length;
+  await qb.bookingsForDate(D);
+  assert.equal(calls.length, n);
+  now += 61_000;
+  await qb.bookingsForDate(D);
+  assert.equal(calls.filter((c) => c.endsWith('/v1/auth/token')).length, 1);
+});
+
+test('errors surface without secrets; missing config is explicit', async () => {
+  const qb = createQuinbook({ env, fetchImpl: async () => new Response('', { status: 503 }) });
+  await assert.rejects(qb.bookingsForDate(D), (e) => /HTTP 503/.test(e.message) && !/secret/.test(e.message));
+  await assert.rejects(createQuinbook({ env: {} }).bookingsForDate(D), /not configured/);
+});
+
+test('helpers', () => {
+  assert.equal(decodeNote('a<br>b &amp; c &#x2022; d'), 'a\nb & c • d');
+  assert.equal(decodeNote('  '), null);
+  assert.equal(decodeNote('<script>x</script>'), 'x');
+  assert.equal(formatPhone('0612345678'), '+31 6 12345678');
+  assert.equal(dayLink('2026-01-05'), 'https://quinbook.com/seller/bookings/05-01-2026');
+  assert.deepEqual(toRows({ iOrder: 1, orderItems: [{ iEvent: 12770, quantity: 2 }], serviceAt: '2026-12-13T10:00:00', customer: {} }, null, D), [],
+    'item on another day is dropped');
+});
