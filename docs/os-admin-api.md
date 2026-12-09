@@ -282,12 +282,13 @@ Both fields are optional in `PUT /settings`: omitted = keep the current value. `
 | Field | Type | Meaning |
 |---|---|---|
 | `settings.adminEmails` | string[] | Lowercased e-mail addresses that get a one-time admin link from the blocked page. Empty = cockpit falls back to env `ADMIN_EMAILS`. |
-| `settings.allowedMailDomains` | string[] | If not empty, the "ask an admin" mail to non-admins only goes to these domains. Empty = any domain. |
+| `settings.allowedMailDomains` | string[] | Mail from the blocked page only goes to these domains (exact match after lowercasing, no subdomains). Empty = cockpit default `["sherlocked.nl"]` (Rik, 2026-12-09). Applies to admins too. |
 
 Validation: valid addresses/domains, no duplicate addresses; errors as in A.4 (`adminEmails[0]` etc.).
 
-How the cockpit uses them (for reference): the blocked page asks "Ben je admin?". Every request gets the same
-neutral answer. An admin address gets a single-use link (15 minutes) that gives that browser 12 hours of access and
+How the cockpit uses them (for reference): the blocked page asks "Ben je admin?". An address outside the allowed
+domains gets no mail and a direct answer on screen ("Vul een @sherlocked.nl-adres in..."). Every allowed address
+gets the same neutral answer. An admin address gets a single-use link (15 minutes) that gives that browser 12 hours of access and
 never changes the whitelist; any other address gets a short "ask an admin" mail without links or names.
 Rate limits: 3 per address per hour, 10 per IP per hour, 200 per day.
 

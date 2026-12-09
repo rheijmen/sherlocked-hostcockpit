@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handleAccessRequest, redeemToken, NEUTRAL, normaliseEmail, accessLists } from '../lib/access-request.js';
+import { handleAccessRequest, redeemToken, NEUTRAL, WRONG_DOMAIN, normaliseEmail, accessLists } from '../lib/access-request.js';
 import { createMemoryKv } from '../lib/kv.js';
 import { renderBlockedPage } from '../lib/blocked.js';
 
 // Fake addresses only (example.com / example.org are reserved for documentation).
 const ADMIN = 'admin@example.com';
-const env = { ADMIN_EMAILS: 'Admin@Example.com', COCKPIT_BASE_URL: 'https://cockpit.example.org' };
+const env = { ADMIN_EMAILS: 'Admin@Example.com', COCKPIT_BASE_URL: 'https://cockpit.example.org', ACCESS_MAIL_DOMAINS: 'example.com' };
 
 function setup(extra = {}) {
   let now = Date.parse('2026-12-09T12:00:00Z');
@@ -19,33 +19,41 @@ function setup(extra = {}) {
 test('same neutral answer for admin, unknown, rate-limited; admin gets a link, others do not', async () => {
   const { sent, deps } = setup();
   const r1 = await handleAccessRequest({ email: ' ADMIN@example.com ', ip: '203.0.113.7' }, deps);
-  const r2 = await handleAccessRequest({ email: 'someone@example.org', ip: '203.0.113.7' }, deps);
+  const r2 = await handleAccessRequest({ email: 'someone@example.com', ip: '203.0.113.7' }, deps);
   assert.equal(r1.message, NEUTRAL); assert.equal(r2.message, NEUTRAL);
   assert.equal(sent[0].to, ADMIN);
   assert.match(sent[0].text, /https:\/\/cockpit\.example\.org\/login\/verify\?t=[A-Za-z0-9_-]{40,}/);
   assert.match(sent[0].text, /BEURS > Host Cockpit, tab "IP whitelisting"/);
   assert.match(sent[0].text, /203\.0\.113\.7/);
-  assert.equal(sent[1].to, 'someone@example.org');
+  assert.equal(sent[1].to, 'someone@example.com');
   assert.ok(!/http|verify|admin@/i.test(sent[1].text), 'no link and no admin names in the other mail');
   assert.equal((await handleAccessRequest({ email: 'not-an-address', ip: 'x' }, deps)).status, 400);
 });
 
 test('rate limits: 3 per address per hour, 10 per IP per hour; still neutral, no mail', async () => {
   const { sent, deps, tick } = setup();
-  for (let i = 0; i < 5; i++) await handleAccessRequest({ email: 'someone@example.org', ip: `203.0.113.${i}` }, deps);
+  for (let i = 0; i < 5; i++) await handleAccessRequest({ email: 'someone@example.com', ip: `203.0.113.${i}` }, deps);
   assert.equal(sent.length, 3);
-  for (let i = 0; i < 12; i++) await handleAccessRequest({ email: `p${i}@example.org`, ip: '198.51.100.9' }, deps);
+  for (let i = 0; i < 12; i++) await handleAccessRequest({ email: `p${i}@example.com`, ip: '198.51.100.9' }, deps);
   assert.equal(sent.length, 3 + 10);
-  const r = await handleAccessRequest({ email: 'p99@example.org', ip: '198.51.100.9' }, deps);
+  const r = await handleAccessRequest({ email: 'p99@example.com', ip: '198.51.100.9' }, deps);
   assert.equal(r.message, NEUTRAL);
   tick(3601e3);
-  await handleAccessRequest({ email: 'someone@example.org', ip: '203.0.113.50' }, deps);
+  await handleAccessRequest({ email: 'someone@example.com', ip: '203.0.113.50' }, deps);
   assert.equal(sent.length, 14, 'limits reset after an hour');
 });
 
-test('allowed domains: other mail only to listed domains; admins always', async () => {
-  const { sent, deps } = setup({ ACCESS_MAIL_DOMAINS: 'example.com' });
-  await handleAccessRequest({ email: 'x@example.org', ip: '1' }, deps);
+test('domains: default sherlocked.nl only, exact match, direct answer and no mail otherwise', async () => {
+  assert.deepEqual(accessLists({ settings: {} }, {}).allowedDomains, ['sherlocked.nl']);
+  const { sent, deps } = setup();
+  for (const email of ['x@example.org', 'x@sub.example.com', 'x@example.com.evil.test', 'x@example.co']) {
+    const r = await handleAccessRequest({ email, ip: '1' }, deps);
+    assert.equal(r.status, 400, email); assert.equal(r.message, WRONG_DOMAIN);
+  }
+  assert.equal(sent.length, 0);
+  const d = setup({ ACCESS_MAIL_DOMAINS: '', ADMIN_EMAILS: 'beheer@example.com' });
+  assert.equal((await handleAccessRequest({ email: 'beheer@example.com', ip: '1' }, d.deps)).message, WRONG_DOMAIN, 'admins outside the domain get no mail either');
+  assert.equal(d.sent.length, 0);
   await handleAccessRequest({ email: 'y@example.com', ip: '2' }, deps);
   await handleAccessRequest({ email: ADMIN, ip: '3' }, deps);
   assert.deepEqual(sent.map((m) => m.to), ['y@example.com', ADMIN]);
