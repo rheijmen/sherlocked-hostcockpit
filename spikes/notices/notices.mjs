@@ -13,9 +13,9 @@ export const FAULT_MAX_MS = 14 * 24 * 3600 * 1000;  // safety cap on faults (pro
 // Commands (privacy mode stays on, so the bot only sees these):
 //   /alle <text>                 notice for all rooms, 48 h
 //   /<room> <text>               notice for one room, 48 h
-//   /storing <room|alle> <text>  fault, stays until /opgelost
-//   /opgelost <room|alle>        clears faults for that target
-//   /weg                         as a reply to a bot-tracked message: remove that notice
+//   /storing <room|alle> <text>  fault, stays until /solved
+//   /solved <room|all>           clears faults for that target
+//   /delete                      as a reply to a bot-tracked message: remove that notice (Dutch /weg, /opgelost still accepted)
 export function parseUpdate(update) {
   const msg = update.message || update.edited_message;
   if (!msg || typeof msg.text !== 'string') return { action: 'ignore', reason: 'no text message' };
@@ -30,7 +30,7 @@ export function parseUpdate(update) {
     postedAt: msg.date * 1000,
     edited: Boolean(update.edited_message),
   };
-  const target = (t) => (t === 'alle' ? 'all' : ROOMS[t] ? t : null);
+  const target = (t) => (t === 'alle' || t === 'all' ? 'all' : ROOMS[t] ? t : null);
 
   if (cmd === 'alle' || ROOMS[cmd]) {
     if (!rest) return { action: 'ignore', reason: 'empty notice' };
@@ -41,12 +41,12 @@ export function parseUpdate(update) {
     if (!target(t?.toLowerCase()) || !words.length) return { action: 'ignore', reason: 'usage: /storing <room|alle> <text>' };
     return { action: 'upsert', notice: { ...base, kind: 'fault', target: target(t.toLowerCase()), text: words.join(' ') } };
   }
-  if (cmd === 'opgelost') {
+  if (cmd === 'solved' || cmd === 'opgelost') {   // /solved <room>; the Dutch /opgelost still works
     const t = target(rest.toLowerCase());
-    if (!t) return { action: 'ignore', reason: 'usage: /opgelost <room|alle>' };
+    if (!t) return { action: 'ignore', reason: 'usage: /solved <room|all>' };
     return { action: 'clearFaults', target: t };
   }
-  if (cmd === 'weg' && msg.reply_to_message) {
+  if ((cmd === 'delete' || cmd === 'weg') && msg.reply_to_message) {   // /delete as a reply; the Dutch /weg still works
     return { action: 'remove', id: `${msg.chat.id}:${msg.reply_to_message.message_id}` };
   }
   return { action: 'ignore', reason: `unknown command /${cmd}` };
@@ -56,13 +56,13 @@ export function parseUpdate(update) {
 // ---- Rules and filter (run BEFORE parseUpdate result is applied) ----
 // config: { allowedChatId, captainRooms: { <userId>: ['vault', ...] }, csIds: [], adminIds: [] }  (Telegram numeric ids, from env)
 // Roles: captain = notices and faults for their OWN room(s) only; cs (customer service) = any room plus /alle;
-// admin (management) = everything, including /opgelost alle.
+// admin (management) = everything, including /solved all.
 export const HELP_TEXT = [
   'Hostdesk meldingen: typ gewoon wat de host moet weten; de bot maakt er een korte regel van voor het scherm. Commando\'s werken ook:',
   '/vault tekst  (of /alchemist /architect /brainfog /timecrimes /parlay): melding voor die kamer, 48 uur (captains: alleen je eigen kamer)',
   '/alle tekst: melding voor alle kamers (klantenservice en management)',
-  '/storing kamer tekst: storing, blijft staan tot /opgelost kamer (max 14 dagen)',
-  '/weg als antwoord op je melding: haalt hem weg',
+  '/storing kamer tekst: storing, blijft staan tot /solved kamer (max 14 dagen)',
+  '/delete als antwoord op je melding: haalt hem weg',
   'Regels: kort (max 200 tekens), alleen voornamen, geen telefoonnummers, e-mail of links, niet doorsturen.',
   'Privé of persoonlijk? Gebruik je eigen Telegram. Deze groep is alleen voor meldingen.',
   'Berichten hier worden door een AI-dienst gelezen om de schermregel te maken. Zet er geen klantgegevens in.',
@@ -130,7 +130,7 @@ export function checkRules(update, result, config, store, now = Date.now()) {
       const current = store.forRoom(n.target === 'all' ? null : n.target).filter((x) => x.target === n.target);
       if (current.some((x) => x.text.toLowerCase() === n.text.toLowerCase() && now - x.postedAt < LIMITS.dedupeMs))
         return { ok: false, reason: 'Deze melding staat er al.' };
-      if (current.length >= LIMITS.maxPerRoom) return { ok: false, reason: `Er staan al ${LIMITS.maxPerRoom} meldingen voor ${n.target}. Haal er eerst een weg met /weg.` };
+      if (current.length >= LIMITS.maxPerRoom) return { ok: false, reason: `Er staan al ${LIMITS.maxPerRoom} meldingen voor ${n.target}. Haal er eerst een weg met /delete.` };
     }
   }
   return { ok: true, isAdmin };
@@ -140,7 +140,7 @@ export function checkRules(update, result, config, store, now = Date.now()) {
 export function confirmation(result) {
   if (result.action === 'upsert') {
     const where = result.notice.target === 'all' ? 'alle kamers' : ROOMS[result.notice.target];
-    return result.notice.kind === 'fault' ? `Storing op het scherm: ${where}. Blijft tot /opgelost.` : `Op het scherm: ${where}, 48 uur.`;
+    return result.notice.kind === 'fault' ? `Storing op het scherm: ${where}. Blijft tot /solved.` : `Op het scherm: ${where}, 48 uur.`;
   }
   if (result.action === 'clearFaults') return 'Storing(en) gewist.';
   if (result.action === 'remove') return 'Melding weggehaald.';

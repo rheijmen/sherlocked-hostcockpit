@@ -3,6 +3,7 @@
 Branch: `stream/notices`. Status: local spike with rules and filter done (2026-12-08). Test bot exists (`hostdeskbot`, created by Rik). End-to-end test waits on a deployed cockpit URL; Telegram is blocked from this container.
 
 ## Decisions (Rik, 2026-12-08)
+- 2026-12-09, final English house rules: (1) only what hosts need to know today or tomorrow; (2) one short notice per message, max 200 characters; (3) guests: first name, room and time only, no phone, e-mail or surname; (4) no links, no forwards; (5) a fault stays until `/solved [room]`; (6) wrong notice: reply `/delete`; (7) private message: use your own Telegram and DM; (8) an AI service filters messages, no customer data. Commands renamed: `/solved` (was `/opgelost`) and `/delete` (was `/weg`); the Dutch ones still work as aliases. Still Dutch: `/storing`, `/alle` (asked Rik whether to rename to `/fault`, `/all`). The AI prompt now says today or tomorrow, and first name, room and time. Bot replies are still Dutch.
 - House rules approved (including the AI line). Setup B chosen: privacy mode disabled in BotFather, no admin rights. Captains and customer service will agree to the rules before the real group starts. AI step and prompt approved; Rik builds the Make scenario.
 - `TELEGRAM_BOT_TOKEN` is in Vercel (project `sherlocked-hostcockpit`, Sensitive, production only), checked 2026-12-08 without reading the value. A preview deployment will not have it.
 - The lists of who may post (captains with rooms, customer service, management) should be managed in Sherlocked OS, not in Vercel env vars (Rik). The orchestrator is working out the OS side; nothing built for it here. For the live test only, the spike reads Telegram user ids (no names) from env vars as a stopgap.
@@ -33,7 +34,7 @@ Pass if a Telegram message from a test bot shows up in a test endpoint tagged "o
 | What does an update contain? | Spike fixture built on the documented Update/Message shape | `update_id`, and `message` or `edited_message` with `message_id`, `date` (unix seconds), `chat.id`, `from.first_name`, `text`, optional `reply_to_message`. | Bot API Update/Message types; Make doc's own troubleshooting ("Find the ID in the output bundle"). | We keep only text, target, kind, first name of the poster, time. No phone, no username, no customer data. |
 | Make: how does it receive Telegram? | Make connector, `app_documentation_get telegram` and `gateway` (help.make.com is blocked here) | Telegram Bot app has an `instant` **Watch Updates** trigger: "uses a webhook to instantly trigger a scenario in Make". Connection = bot token from BotFather. "The Watch updates trigger cannot be combined with the Get Updates or Get Chats modules." | Make docs, Telegram Bot app. | Make takes over the bot's webhook. Works, but then Make has to forward to the cockpit. |
 | Make: can it forward to the cockpit? | Make docs, `http` app | Yes: HTTP app "Make a request" (version 4), with API-key auth stored in a keychain. Custom webhooks accept JSON up to 5 MB and answer "Accepted" right away. | Make docs, HTTP and Webhooks apps. | Make route = Watch Updates -> filter/parse -> HTTP POST to cockpit with our own secret header. |
-| Retention without a customer database | Spike store (`createStore`) | Each notice has an expiry: normal notices 48 h after posting, faults until `/opgelost` (with a 14-day cap, decided by Rik, briefing decision 10). Expired items are removed on every read. | `notices.test.mjs` test 3. | In production: a small key-value store with per-key expiry (for example Upstash Redis via the Vercel marketplace, `SET ... EX 172800`). Expiry is enforced by the store, not by a cleanup job. Not chosen yet: orchestrator / Rik. |
+| Retention without a customer database | Spike store (`createStore`) | Each notice has an expiry: normal notices 48 h after posting, faults until `/solved` (with a 14-day cap, decided by Rik, briefing decision 10). Expired items are removed on every read. | `notices.test.mjs` test 3. | In production: a small key-value store with per-key expiry (for example Upstash Redis via the Vercel marketplace, `SET ... EX 172800`). Expiry is enforced by the store, not by a cleanup job. Not chosen yet: orchestrator / Rik. |
 | Latency within a minute | Local endpoint test | Local round trip under 1 s. | Test 5. | Plausible (webhook, no polling), but **not proven end to end**. The page itself polls every ~5 min, so on screen a notice can take up to 5 min unless the notices block refreshes faster (suggest 60 s for that block only). |
 
 
@@ -45,13 +46,13 @@ Order of checks on every incoming update. Silent = ignored without a reply; othe
 | 1 | Only the "Hostdesk meldingen" group (`TELEGRAM_ALLOWED_CHAT_ID`) can put anything on screen. A private message to the bot is never stored and gets the redirect reply (anyone, at most once per hour). Other groups: silent. | Redirect / silent |
 | 2 | Sender must be on a list: captains with their rooms (`TELEGRAM_CAPTAIN_ROOMS`), customer service (`TELEGRAM_CS_IDS`) or management (`TELEGRAM_ADMIN_IDS`). No bots. `/help` gives the house rules to anyone on a list. | Silent |
 | 3 | Plain chat (no `/`) from a listed sender gets the redirect reply, at most once per sender per hour; nothing is stored. A mistyped command (`/valt`) always gets "Niet begrepen ... stuur /help". | Redirect / help |
-| 4 | Roles: captains post, clear faults and `/weg` only in their own room(s); customer service any room plus `/alle`; management everything, including `/opgelost alle`. | Reply |
+| 4 | Roles: captains post, clear faults and `/delete` only in their own room(s); customer service any room plus `/alle`; management everything, including `/solved alle`. | Reply |
 | 5 | Forwarded messages are refused: type the notice yourself. | Reply |
 | 6 | Length 3 to 200 characters. | Reply |
 | 7 | Privacy filter: no phone numbers (9+ digits), no e-mail addresses. Keeps customer data off the screen. Times like 18:30 pass. | Reply |
 | 8 | No links (nobody clicks unknown links on room computers). | Reply |
 | 9 | No duplicate of the same text for the same room within 10 minutes. | Reply |
-| 10 | Max 5 notices per room at once; remove one with `/weg` first. | Reply |
+| 10 | Max 5 notices per room at once; remove one with `/delete` first. | Reply |
 | 11 | Every accepted command gets a confirmation: "Op het scherm: The Vault, 48 uur." | - |
 | 12 | The endpoint always answers 200 to Telegram, also on a refusal, so Telegram does not resend refused messages. | - |
 
@@ -71,11 +72,11 @@ New env names for `.env.example` (orchestrator, not my file): `TELEGRAM_ALLOWED_
 Hosts and colleagues type plain words; the cockpit asks an AI (Claude, via a Make scenario) whether it is a notice, for which room(s), fault or message, and for one short line. Spike: `spikes/notices/ai-step.mjs`, tests in `ai-step.test.mjs` (11 tests, mocked Make reply). Make side, step by step with prompt and JSON schema: `spikes/notices/make-ai-scenario.md`.
 
 Order per message (the AI can never widen what the fixed rules allow):
-1. Gate: right group, listed sender, private chat gets the redirect. Control commands (`/opgelost`, `/weg`, `/help`) never go to the AI.
+1. Gate: right group, listed sender, private chat gets the redirect. Control commands (`/solved`, `/delete`, `/help`) never go to the AI.
 2. Fixed rules on the raw text: not forwarded, 3 to 500 characters typed, no phone numbers, e-mail addresses or links. A captain whose text names another room is refused here, so the AI cannot quietly move it to the captain's own room.
 3. Cockpit POSTs `{text, sender_role, allowed_rooms}` to the Make webhook (header `x-make-apikey`), timeout 8 s. `allowed_rooms` = the captain's own rooms, or every room plus `all` for customer service and management.
 4. Validate the answer: JSON shape; `rooms` non-empty and all within `allowed_rooms` (`all` wins over a list); `kind` is `fault` or `message`; `line` 3 to 200 characters and passes the fixed rules again. Anything else counts as a failed AI call.
-5. Notice: per room the duplicate and max-5 checks, then store; the bot replies with the exact line and "Fout? Antwoord op je bericht met /weg." One message can land in several rooms; `/weg` removes all of them. An edit replaces the earlier version.
+5. Notice: per room the duplicate and max-5 checks, then store; the bot replies with the exact line and "Fout? Antwoord op je bericht met /delete." One message can land in several rooms; `/delete` removes all of them. An edit replaces the earlier version.
 6. Not a notice: nothing stored; redirect at most once per sender per hour.
 7. AI fails, times out, or answers badly: plain words get "Ik kon dit niet automatisch verwerken. Probeer het opnieuw, of gebruik een commando"; a room command (`/vault ...`) is posted with the original text. The notices bar never depends on the AI.
 
@@ -108,8 +109,8 @@ House rules (Rik pins these himself; the bot sends them on `/help`):
 2. One notice per message, short (max 200 characters), in plain language.
 3. Guests: first name and booking time only. Never a phone number, e-mail or last name.
 4. No links, no forwarded messages: type it yourself.
-5. A fault stays until someone types `/opgelost <kamer>`. Fixed it? Clear it.
-6. Wrong notice? Reply to it with `/weg`.
+5. A fault stays until someone types `/solved <kamer>`. Fixed it? Clear it.
+6. Wrong notice? Reply to it with `/delete`.
 6a. Messages here are read by an AI service to make the screen line. No customer details.
 7. Private or personal? Use your own Telegram. This group is for notices only; the bot reminds you (at most once an hour).
 
@@ -139,12 +140,12 @@ Commands in the captains' group (privacy mode stays on, so the bot sees only the
 | `/alle Koffiemachine kapot, niet gebruiken` | Notice in every room | 48 h |
 | `/vault Lamp 3 flikkert` (also `/alchemist`, `/architect`, `/brainfog`, `/timecrimes`, `/parlay`) | Notice in that room only | 48 h |
 | `/storing vault Deur 2 klemt` | Fault, red/yellow at top of that room | Until cleared (cap 14 days) |
-| `/opgelost vault` | Clears faults for that room (`/opgelost alle` clears all) | - |
-| `/weg` as a reply to a notice | Removes that notice early | - |
+| `/solved vault` | Clears faults for that room (`/solved alle` clears all) | - |
+| `/delete` as a reply to a notice | Removes that notice early | - |
 | Edit the original message | Notice text is updated | Same expiry |
 
 - Room keys follow the six Quinbook events found in test 1. Plain chat without a command is ignored.
-- Telegram does not tell bots when a message is deleted (not re-verified here), so removal goes via `/weg` or `/opgelost`, not by deleting.
+- Telegram does not tell bots when a message is deleted (not re-verified here), so removal goes via `/delete` or `/solved`, not by deleting.
 - Optional nice touch: the bot replies "Staat op het scherm (Vault, 48 u)" so captains know it landed. That is one `sendMessage` call; skip for the spike.
 - Only messages from one allowed group (chat id in an env var) are accepted; the spike checks this.
 

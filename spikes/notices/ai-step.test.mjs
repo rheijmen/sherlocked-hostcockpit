@@ -18,7 +18,7 @@ test('plain words become one short line in the right room', async () => {
   assert.deepEqual(ai.calls[0], { text: 'de einddeur in de vault klemt weer een beetje, even stevig duwen', sender_role: 'captain', allowed_rooms: ['vault'] });
   const [n] = store.forRoom('vault');
   assert.equal(n.kind, 'fault'); assert.equal(n.text, 'Vault: einddeur klemt, stevig duwen.');
-  assert.match(out.replies[0], /Storing op het scherm \(The Vault/); assert.match(out.replies[0], /\/weg/);
+  assert.match(out.replies[0], /Storing op het scherm \(The Vault/); assert.match(out.replies[0], /\/delete/);
 });
 
 test('AI may not pick a room outside the sender rights', async () => {
@@ -112,4 +112,19 @@ test('a captain naming another room is refused before the AI runs', async () => 
   assert.equal(out.accepted, false); assert.match(out.replies[0], /eigen kamer/);
   assert.equal(ai.calls.length, 0); assert.equal(store.size(), 0);
   assert.equal((await processUpdate(msg(CS, 'lamp in de alchemist is kapot'), { config, store, ai })).accepted, true); // CS may name any room
+});
+
+test('English control commands: /solved and /delete (Dutch ones still work)', async () => {
+  const store = createStore();
+  const ai = aiReturns({ is_notice: true, rooms: ['vault'], kind: 'fault', line: 'Vault: deur klemt.', reason: '' });
+  const u = msg(CAPTAIN, 'de deur in de vault klemt');
+  assert.equal((await processUpdate(u, { config, store, ai })).accepted, true);
+  assert.equal(store.size(), 1);
+  assert.equal((await processUpdate(msg(CAPTAIN, '/solved vault'), { config, store, ai })).accepted, true);
+  assert.equal(store.size(), 0);
+  assert.equal((await processUpdate(u, { config, store, ai })).accepted, true);
+  await processUpdate(msg(CAPTAIN, '/delete', { reply_to_message: { message_id: u.message.message_id } }), { config, store, ai });
+  assert.equal(store.size(), 0);
+  assert.equal((await processUpdate(msg(ADMIN, '/solved all'), { config, store, ai })).accepted, true);
+  assert.match((await processUpdate(msg(CAPTAIN, '/solved all'), { config, store, ai })).replies[0], /management/);
 });

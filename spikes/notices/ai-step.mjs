@@ -63,7 +63,7 @@ export async function processUpdate(update, { config, store, ai, now = Date.now(
   const isPlain = text !== '' && !text.startsWith('/');
   const isNoticeCommand = parsed.action === 'upsert';
 
-  // Control commands (/opgelost, /weg), /help, typos, non-text and every gate refusal: deterministic, no AI.
+  // Control commands (/solved, /delete), /help, typos, non-text and every gate refusal: deterministic, no AI.
   if (!isPlain && !isNoticeCommand) {
     const v = checkRules(update, parsed, config, store, now);
     if (v.ok) store.apply(parsed);
@@ -83,7 +83,7 @@ export async function processUpdate(update, { config, store, ai, now = Date.now(
     } catch { /* timeout or error: post the original text, it already passed the fixed rules */ }
     const notice = { ...n, text: line, original: n.text };
     store.apply({ action: 'upsert', notice });
-    return { accepted: true, via, replies: [`${confirmation({ action: 'upsert', notice })} "${line}" Fout? Antwoord op je bericht met /weg.`] };
+    return { accepted: true, via, replies: [`${confirmation({ action: 'upsert', notice })} "${line}" Fout? Antwoord op je bericht met /delete.`] };
   }
 
   // Plain words from a listed sender: gate, fixed rules on the raw text, then the AI decides.
@@ -126,8 +126,8 @@ export async function processUpdate(update, { config, store, ai, now = Date.now(
   if (placed.length) {
     const rooms = placed.map(where).join(', ');
     replies.push(kind === 'fault'
-      ? `Storing op het scherm (${rooms}, blijft tot /opgelost): "${r.line}" Fout? Antwoord op je bericht met /weg.`
-      : `Op het scherm (${rooms}, 48 uur): "${r.line}" Fout? Antwoord op je bericht met /weg.`);
+      ? `Storing op het scherm (${rooms}, blijft tot /solved): "${r.line}" Fout? Antwoord op je bericht met /delete.`
+      : `Op het scherm (${rooms}, 48 uur): "${r.line}" Fout? Antwoord op je bericht met /delete.`);
   }
   if (refused.length) replies.push(`Niet geplaatst: ${refused.join('; ')}.`);
   return { accepted: placed.length > 0, via: 'ai', replies };

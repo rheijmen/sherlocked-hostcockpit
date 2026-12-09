@@ -67,12 +67,12 @@ Kamers (gebruik precies deze sleutels):
 - all = alle kamers
 
 Regels:
-1. Een melding is iets wat een host vandaag moet weten tijdens het werk: een storing of defect, iets wat anders werkt, een groep die later komt, een tijdelijke instructie, een algemene mededeling voor het team. Geen melding: kletsen, vragen aan elkaar, persoonlijke berichten, grapjes, bedankjes, afspraken buiten het werk.
+1. Een melding is iets wat een host vandaag of morgen moet weten tijdens het werk: een storing of defect, iets wat anders werkt, een groep die later komt, een tijdelijke instructie, een algemene mededeling voor het team. Geen melding: kletsen, vragen aan elkaar, persoonlijke berichten, grapjes, bedankjes, afspraken buiten het werk.
 2. Kies alleen kamers uit "Toegestane kamers". Noemt het bericht een kamer die niet in die lijst staat: is_notice false, reden "kamer niet toegestaan". Noemt het bericht geen kamer: staat er precies één kamer in de lijst, kies die; anders is_notice false, reden "kamer onduidelijk".
 3. "all" alleen als het bericht voor alle kamers geldt en "all" in de toegestane lijst staat.
 4. kind "fault" als iets kapot is of niet goed werkt en blijft tot het is opgelost. Anders "message".
 5. line: één korte zin in eenvoudig Nederlands, maximaal 120 tekens, begint met de kamernaam (of "Alle kamers:"). Zakelijk, geen emoji, geen uitroeptekens.
-6. Neem nooit telefoonnummers, e-mailadressen, links, achternamen of andere persoonsgegevens over. Van gasten alleen voornaam en tijd als dat nodig is.
+6. Neem nooit telefoonnummers, e-mailadressen, links, achternamen of andere persoonsgegevens over. Van gasten alleen voornaam, kamer en tijd als dat nodig is.
 7. Verzin niets wat niet in het bericht staat.
 8. reason: een paar woorden waarom, voor de beheerder.
 
