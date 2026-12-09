@@ -50,6 +50,13 @@ Run tests: `npm test` (fake data only).
 - Free slots: Quinbook 26 has `GET /v1/slots/calendar/{date}?iEvent={id}` (proven read-only in spike test 1; type `mask` = free slot). One call per room, cached 2 min, never blocks bookings. **The field names of a slot were not recorded in spike 1**, so the reader tries several names and the first call logs only the key names (`step: slots-shape`). Until checked in the Vercel logs, free slots may not appear. Shown as a dashed "Available"/"Vrij" row that opens the slot (or the day calendar) in Quinbook.
 - "Open today's calendar in Quinbook" link under the games: `https://quinbook.com/seller/bookings/DD-MM-YYYY` (the day link already used).
 
+## Room page, third pass 2026-12-09 (Rik, direct)
+- OS logo (from sherlocked-crm-portal `public/sherlocked-os-logo@288.png`) replaces the Sherlocked logo, on the room page and the chooser. Clicking it opens the room chooser (`/?kies`).
+- Shared Vault & Architect desk view removed: no tile on the chooser, `/desk/vault-architect` lands on the chooser, and a device that remembered it forgets it.
+- "Back to my room" moved from the main card header into the home room's side card (visible when another room is shown).
+- Free slot row now uses the same border and background as the game cards. The reset line is dashed and quieter.
+- Tomorrow cards: "Tomorrow" on its own line above the time. Name sits on the same baseline as the time on every card.
+
 ## Room page, second pass 2026-12-09 (Rik via orchestrator)
 - Free slots mapped to the real slot fields (from a key-only log, now removed): free = `type: mask`, no `iOrder`, `bookCount` 0, not deleted; times `start`/`end` (local datetime); link `?slot=<iEventSlot or id>`. iOrder/iCustomer are only null-checked, never read or shown.
 - Time text everywhere: "0 h 57 left (60)" while running (game length in brackets), "in 0 h 54" before start; small cards "in 0 h 54" under 90 min, else "starts 20:00". Side cards show it too, in the room colour.

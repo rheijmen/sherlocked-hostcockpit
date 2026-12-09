@@ -86,7 +86,7 @@ test('small cards carry a relative time; tomorrow cards say tomorrow', () => {
   const rows = [g('vault', '18:00', '19:20'), g('vault', '20:00', '21:20')];
   const html = renderMain(model(rows, '17:00', { tomorrow: [g('vault', '11:00', '12:20')] }));
   assert.match(html, /data-rel-start="2026-12-12T20:00:00"/);
-  assert.match(html, /class="g-rel">Tomorrow</);
+  assert.match(html, /class="g-day">Tomorrow</);
 });
 
 test('game length is a setting (OS, later Ms Adler) with the current defaults', async () => {
@@ -118,4 +118,12 @@ test('remaining-time strings: "0 h 57 left (60)" and "in 0 h 54"', async () => {
   assert.equal(t('relIn', { h: 0, mm: '54' }), 'in 0 h 54');
   assert.equal(t('timeLeft', { h: 1, mm: '12', len: 80 }, 'nl'), 'nog 1 u 12 (80)');
   assert.match(renderMain(model([g('architect', '18:00', '19:00')], '18:30')), /class="tleft side" data-bar-label/);
+});
+
+test('OS logo leads to the room chooser; back button sits in the home room side card; no shared desk', async () => {
+  const html = renderMain(model([g('vault', '18:00', '19:20')], '15:00'));
+  assert.match(html, /<a class="logo" href="\/\?kies"[^>]*><img src="\/brand\/sherlocked-os-logo.png"/);
+  assert.match(html, /data-card="vault"[\s\S]*?class="btn-quiet back-card"/);
+  assert.equal((html.match(/back-card/g) || []).length, 1, 'only in the home room card');
+  assert.equal(resolveView({ desk: 'vault-architect' }), null);
 });

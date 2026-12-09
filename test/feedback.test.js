@@ -19,6 +19,6 @@ test('feedback: sends room + text, refuses customer data, rate-limits, explicit 
   assert.equal((await handleFeedback({ text: 'nog een', view: 'vault', ip: '203.0.113.5' }, { kv, send })).status, 429);
   const nc = await handleFeedback({ text: 'hallo daar', view: 'desk-x', ip: 'y' }, { kv, send });
   assert.equal(nc.status, 400);
-  const notConf = await handleFeedback({ text: 'hallo daar', view: 'vault-architect', ip: 'z' }, { kv, env: {} });
+  const notConf = await handleFeedback({ text: 'hallo daar', view: 'architect', ip: 'z' }, { kv, env: {} });
   assert.equal(notConf.status, 503);
 });

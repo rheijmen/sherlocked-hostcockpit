@@ -29,7 +29,7 @@ test('hosts now and next per room; greeting by hour', () => {
   assert.equal(h.now.firstName, 'Anna'); assert.equal(h.next.firstName, 'Bram');
   assert.deepEqual([5, 6, 11, 12, 17, 18, 23].map((h) => t(greetingKey(h), {}, 'nl')), ['Goedenacht', 'Goedemorgen', 'Goedemorgen', 'Goedemiddag', 'Goedemiddag', 'Goedenavond', 'Goedenavond']);
   assert.equal(t(greetingKey(9)), 'Good morning', 'English is the default');
-  const m = buildModel({ view: resolveView({ desk: 'vault-architect' }), now: `${D}T10:00:00`, today: D, tomorrowDate: '2026-12-13', hour: 10, bookings: [], tomorrow: [], shifts, notices: [], settings: null });
+  const m = buildModel({ view: { kind: 'desk', id: 'test', title: 'Test', rooms: ['vault', 'architect'], accent: '#000' }, now: `${D}T10:00:00`, today: D, tomorrowDate: '2026-12-13', hour: 10, bookings: [], tomorrow: [], shifts, notices: [], settings: null });
   assert.equal(m.greeting.key, 'goodMorning'); assert.deepEqual(m.greeting.names, ['Anna', 'Cas']);
 });
 
