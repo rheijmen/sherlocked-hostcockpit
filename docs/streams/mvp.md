@@ -27,7 +27,17 @@ Run tests: `npm test` (fake data only).
 - Styling in `lib/theme.js` (CSS variables, `--accent` per room).
 
 ## Done in Vercel
-- Edge Config store `hostcockpit-settings` (team Sherlocked) created 2026-12-09, seeded with the current ALLOWED_IPS (values not in git). Not yet connected to the project.
+- Edge Config store `hostcockpit-settings` (team Sherlocked) created 2026-12-09, seeded with the current ALLOWED_IPS (values not in git). Connected: `EDGE_CONFIG` (read token, Sensitive), `EDGE_CONFIG_ID`, `VERCEL_TEAM_ID` set for Production and Preview. Production still runs the access spike, which reads only `ALLOWED_IPS`, so nothing changed there.
+- Preview deployments from branch `stream/mvp` (alias `sherlocked-hostcockpit-git-stream-mvp-sherlocked.vercel.app`). Deploys go through the Vercel GitHub connection, not inlined files.
+
+## Proven on the preview (fetched from Vercel's own network, not whitelisted)
+| Check | Result |
+|---|---|
+| `/vault` from a non-whitelisted IP | 403 "Geen toegang" page with the visitor IP and help text |
+| `/lib/rooms.js` (source path) | 403; only `public/` is served as static files |
+| `/login` | 200, login form (exempt from the IP check) |
+| `/api/admin/v1/settings`, `/api/admin/v1/notices/{id}` | Reach their functions (file routes work, dynamic `[id]` too); 500 "secret not configured": fails closed |
+| Whitelisted visitor sees the page | Not proven: needs a whitelisted network, plus Quinbook and L1nda keys in Vercel |
 
 ## Needs from Rik
 1. Env vars in the Vercel project (Sensitive, Production and Preview): `QUINBOOK_BASE_URL`, `QUINBOOK_CLIENT_ID`, `QUINBOOK_CLIENT_SECRET`, `L1NDA_API_KEY`, `ADMIN_LOGIN_SECRET` (long random), `HOST_COCKPIT_ADMIN_SECRET` (`openssl rand -hex 32`, same value in OS).
