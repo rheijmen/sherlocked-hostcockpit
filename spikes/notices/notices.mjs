@@ -58,14 +58,16 @@ export function parseUpdate(update) {
 // Roles: captain = notices and faults for their OWN room(s) only; cs (customer service) = any room plus /alle;
 // admin (management) = everything, including /solved all.
 export const HELP_TEXT = [
-  'Hostdesk meldingen: typ gewoon wat de host moet weten; de bot maakt er een korte regel van voor het scherm. Commando\'s werken ook:',
-  '/vault tekst  (of /alchemist /architect /brainfog /timecrimes /parlay): melding voor die kamer, 48 uur (captains: alleen je eigen kamer)',
-  '/alle tekst: melding voor alle kamers (klantenservice en management)',
-  '/storing kamer tekst: storing, blijft staan tot /solved kamer (max 14 dagen)',
-  '/delete als antwoord op je melding: haalt hem weg',
-  'Regels: kort (max 200 tekens), alleen voornamen, geen telefoonnummers, e-mail of links, niet doorsturen.',
-  'Privé of persoonlijk? Gebruik je eigen Telegram. Deze groep is alleen voor meldingen.',
-  'Berichten hier worden door een AI-dienst gelezen om de schermregel te maken. Zet er geen klantgegevens in.',
+  'Hostdesk meldingen: house rules',
+  '1. Only send what the hosts need to know today or tomorrow.',
+  '2. One short notice per message (max 200 characters).',
+  '3. Guests: first name, room and time only. No phone, e-mail or surname.',
+  '4. No links, no forwards. Type it yourself.',
+  '5. A fault stays until you type /solved [room].',
+  '6. Wrong notice? Reply /delete.',
+  '7. Private message? Use your own Telegram and DM.',
+  '8. An AI service filters messages. No customer data.',
+  'Commands (optional): /vault text (also /alchemist /architect /brainfog /timecrimes /parlay), /alle text (customer service and management), /storing room text, /solved room, /delete. Captains: own rooms only.',
 ].join('\n');
 export const LIMITS = { minLen: 3, maxLen: 200, maxPerRoom: 5, dedupeMs: 10 * 60 * 1000, reminderMs: 60 * 60 * 1000 };
 export const REDIRECT_TEXT = 'Dit is de hostdesk-bot. Gebruik je eigen Telegram voor privé- of persoonlijke berichten. ' +
