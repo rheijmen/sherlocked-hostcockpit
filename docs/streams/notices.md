@@ -164,7 +164,7 @@ Commands in the captains' group (privacy mode stays on, so the bot sees only the
 ## Needs from Rik
 Done: bot, token in Vercel, route, group model, roles, house rules, setup B, rule choices, AI step approval, Make scenario (built by Claude), webhook secured with an API key and `NOTICES_AI_WEBHOOK_URL` / `NOTICES_AI_WEBHOOK_KEY` in Vercel (checked 2026-12-08: key attached in Make with header `x-make-apikey`, both env vars present as Sensitive, production only).
 
-1. Create the test group "Hostdesk meldingen (test)", add `hostdeskbot` (privacy is already off), pin the house rules.
+1. Test group exists: "Notices test" (Rik, 2026-12-09). Confirm `hostdeskbot` is a member and the house rules are pinned. Its chat id is read from the first update once the webhook is live; it then goes into `TELEGRAM_ALLOWED_CHAT_ID`.
 2. Captains and customer service agree to the rules (gate before the real group).
 3. With the orchestrator: how Sherlocked OS will hold the lists of who may post and their rooms.
 
