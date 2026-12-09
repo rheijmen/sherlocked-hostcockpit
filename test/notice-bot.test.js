@@ -90,12 +90,12 @@ test('captains cannot use /alle; clearing all faults is management only', async 
 });
 
 test('privacy and content filter', async () => {
-  assert.match((await check(as(CAPTAIN, '/vault Bel klant terug op 06-12345678'))).reason, /telefoonnummer/);
+  assert.match((await check(as(CAPTAIN, '/vault Bel klant terug op 06-12345678'))).reason, /phone numbers/);
   assert.match((await check(as(CAPTAIN, '/vault Mail jan@example.com'))).reason, /e-mail/);
   assert.match((await check(as(CAPTAIN, '/vault Zie https://example.com'))).reason, /links/);
-  assert.match((await check(as(CAPTAIN, '/vault ok'))).reason, /kort/);
-  assert.match((await check(as(CAPTAIN, '/vault ' + 'x'.repeat(LIMITS.maxLen + 1)))).reason, /lang/);
-  assert.match((await check(as(CAPTAIN, '/vault Iets', { forward_origin: { type: 'user' } }))).reason, /Doorgestuurde/);
+  assert.match((await check(as(CAPTAIN, '/vault ok'))).reason, /too short/);
+  assert.match((await check(as(CAPTAIN, '/vault ' + 'x'.repeat(LIMITS.maxLen + 1)))).reason, /too long/);
+  assert.match((await check(as(CAPTAIN, '/vault Iets', { forward_origin: { type: 'user' } }))).reason, /Forwarded/);
   assert.equal((await check(as(CAPTAIN, '/vault Om 18:30 komt de monteur, kamer 2'))).ok, true); // times are fine
 });
 
@@ -103,9 +103,9 @@ test('no duplicates, max notices per room', async () => {
   const s = createStore();
   const post = async (txt) => { const u = as(CAPTAIN, txt); const r = parseUpdate(u); const v = await checkRules(u, r, cfg, s); if (v.ok) s.apply(r); return v; };
   assert.equal((await post('/vault Lamp 3 kapot')).ok, true);
-  assert.match((await post('/vault lamp 3 KAPOT')).reason, /staat er al/);
+  assert.match((await post('/vault lamp 3 KAPOT')).reason, /already on the screen/);
   for (let i = 2; i <= LIMITS.maxPerRoom; i++) assert.equal((await post(`/vault Melding ${i}`)).ok, true);
-  assert.match((await post('/vault Nog een')).reason, /Haal er eerst een weg/);
+  assert.match((await post('/vault Nog een')).reason, /Remove one first/);
   assert.equal((await post('/architect Andere eigen kamer kan nog')).ok, true);
 });
 
@@ -125,12 +125,12 @@ test('captains only post, clear and remove in their own rooms', async () => {
   const s = createStore();
   const run = async (uid, text, extra) => { const u = as(uid, text, extra); const r = parseUpdate(u); const v = await checkRules(u, r, cfg, s); if (v.ok) s.apply(r); return { v, u }; };
   assert.equal((await run(CAPTAIN, '/vault Lamp kapot')).v.ok, true);
-  assert.match((await run(CAPTAIN, '/alchemist Slot hapert')).v.reason, /eigen kamer/);
-  assert.match((await run(CAPTAIN, '/storing alchemist Slot hapert')).v.reason, /eigen kamer/);
-  assert.match((await run(CAPTAIN, '/opgelost alchemist')).v.reason, /eigen kamer/);
+  assert.match((await run(CAPTAIN, '/alchemist Slot hapert')).v.reason, /own room/);
+  assert.match((await run(CAPTAIN, '/storing alchemist Slot hapert')).v.reason, /own room/);
+  assert.match((await run(CAPTAIN, '/opgelost alchemist')).v.reason, /own room/);
   const csPost = await run(CS, '/alchemist Groep komt later');                          // CS may post anywhere
   assert.equal(csPost.v.ok, true);
-  assert.match((await run(CAPTAIN, '/weg', { reply_to_message: { message_id: csPost.u.message.message_id } })).v.reason, /eigen kamer/);
+  assert.match((await run(CAPTAIN, '/weg', { reply_to_message: { message_id: csPost.u.message.message_id } })).v.reason, /own room/);
   assert.equal((await run(ADMIN, '/storing alchemist Slot hapert')).v.ok, true);           // management anywhere
 });
 
@@ -152,7 +152,7 @@ test('plain words become one short line in the right room', async () => {
   assert.deepEqual(ai.calls[0], { text: 'de einddeur in de vault klemt weer een beetje, even stevig duwen', sender_role: 'captain', allowed_rooms: ['vault'] });
   const [n] = store.forRoom('vault');
   assert.equal(n.kind, 'fault'); assert.equal(n.text, 'Vault: einddeur klemt, stevig duwen.');
-  assert.match(out.replies[0], /Storing op het scherm \(The Vault/); assert.match(out.replies[0], /\/delete/);
+  assert.match(out.replies[0], /Fault on screen \(The Vault/); assert.match(out.replies[0], /\/delete/);
 });
 
 test('AI may not pick a room outside the sender rights', async () => {
@@ -205,7 +205,7 @@ test('a room command keeps its room and kind; the AI only rewrites the line', as
   assert.equal(out.via, 'ai'); assert.deepEqual(ai.calls[0].allowed_rooms, ['vault']);
   const [n] = store.forRoom('vault'); assert.equal(n.kind, 'fault'); assert.equal(n.text, 'Vault: deur 2 klemt.');
   const refused = await processUpdate(msg(CAPTAIN, '/alchemist lamp kapot'), { config, store, ai });
-  assert.equal(refused.accepted, false); assert.match(refused.replies[0], /eigen kamer/);
+  assert.equal(refused.accepted, false); assert.match(refused.replies[0], /own room/);
 });
 
 test('customer service can reach all rooms; /weg removes every room of that message', async () => {
@@ -243,7 +243,7 @@ test('a captain naming another room is refused before the AI runs', async () => 
   const store = createStore();
   const ai = aiReturns({ is_notice: true, rooms: ['vault'], kind: 'fault', line: 'Vault: lamp kapot.', reason: '' });
   const out = await processUpdate(msg(CAPTAIN, 'lamp in de alchemist is kapot'), { config, store, ai });
-  assert.equal(out.accepted, false); assert.match(out.replies[0], /eigen kamer/);
+  assert.equal(out.accepted, false); assert.match(out.replies[0], /own room/);
   assert.equal(ai.calls.length, 0); assert.equal(store.size(), 0);
   assert.equal((await processUpdate(msg(CS, 'lamp in de alchemist is kapot'), { config, store, ai })).accepted, true); // CS may name any room
 });
@@ -276,9 +276,9 @@ test('English names /fault and /all; Dutch /storing, /alle, /opgelost, /weg and 
   const down = async () => { throw new Error('x'); };
   const store = createStore();
   const all = await processUpdate(msg(CAPTAIN, '/all Iedereen opletten'), { config, store, ai: down });
-  assert.match(all.replies[0], /mogen \/all gebruiken/);
+  assert.match(all.replies[0], /\/all is for customer service and management only/);
   const fault = await processUpdate(msg(CAPTAIN, '/fault vault Deur klemt'), { config, store, ai: down });
-  assert.match(fault.replies[0], /Blijft tot \/solved\./); assert.match(fault.replies[0], /met \/delete\./);
+  assert.match(fault.replies[0], /Stays until \/solved\./); assert.match(fault.replies[0], /with \/delete\./);
   assert.ok(!/\/(alle|storing|opgelost|weg)\b/.test(HELP_TEXT), 'help lists English commands only');
   assert.match(HELP_TEXT, /today or tomorrow/); assert.match(HELP_TEXT, /max 200 characters/);
 });

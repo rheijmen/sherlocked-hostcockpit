@@ -19,13 +19,13 @@ test('rooms not on the cockpit are refused: command, fault, plain words and AI a
   const store = createStore();
   for (const t of ['/timecrimes Lamp kapot', '/storing parlay Deur klemt', '/opgelost timecrimes']) {
     const out = await processUpdate(msg(ADMIN, t), { config, store, ai: down });
-    assert.equal(out.accepted, false); assert.match(out.replies[0], /niet op de cockpit/);
+    assert.equal(out.accepted, false); assert.match(out.replies[0], /is not on the cockpit/);
   }
   const plain = await processUpdate(msg(CS, 'lamp in time crimes is kapot'), { config, store, ai: down });
-  assert.match(plain.replies[0], /Time Crimes staat niet op de cockpit/);
+  assert.match(plain.replies[0], /Time Crimes is not on the cockpit/);
   const ai = async () => ({ is_notice: true, rooms: ['parlay'], kind: 'message', line: 'Parlay: lamp kapot.' });
   const viaAi = await processUpdate(msg(CS, 'lamp boven is kapot'), { config, store, ai });
-  assert.match(viaAi.replies[0], /Parlay-1 staat niet op de cockpit/);
+  assert.match(viaAi.replies[0], /Parlay-1 is not on the cockpit/);
   assert.equal(store.size(), 0);
 });
 
@@ -68,7 +68,7 @@ test('/opgelost clears the room from faults; an OS fault on two rooms keeps the 
 test('duplicates are seen across the shared list; the redirect is remembered for an hour', async () => {
   const { store } = setup();
   assert.equal((await processUpdate(msg(CAPTAIN, '/vault Lamp 3 kapot'), { config, store, ai: down })).accepted, true);
-  assert.match((await processUpdate(msg(CAPTAIN, '/vault lamp 3 KAPOT'), { config, store, ai: down })).replies[0], /staat er al/);
+  assert.match((await processUpdate(msg(CAPTAIN, '/vault lamp 3 KAPOT'), { config, store, ai: down })).replies[0], /already on the screen/);
   assert.equal(await store.reminderDue(CAPTAIN), true);
   assert.equal(await store.reminderDue(CAPTAIN), false);
 });
@@ -93,16 +93,16 @@ test('routing: link commands first, group messages to the notices bot, inactive 
   const deps = { kv, config, ai: down, store: createKvNoticeStore({ kv }) };
   // private /koppel goes to the link flow, not the notices bot
   const dm = msg(CAPTAIN, '/koppel'); dm.message.chat = { id: CAPTAIN, type: 'private' };
-  assert.match(await handleTelegramUpdate(dm, { env, send, deps }), /QR-code/);
+  assert.match(await handleTelegramUpdate(dm, { env, send, deps }), /QR code/);
   // group notice command reaches the notices bot and gets one reply in the group
   const out = await handleTelegramUpdate(msg(CAPTAIN, '/vault Lamp 3 flikkert'), { env, send, deps });
   assert.equal(out.accepted, true);
-  assert.equal(sent.at(-1).chatId, CHAT); assert.match(sent.at(-1).text, /Op het scherm: The Vault/);
+  assert.equal(sent.at(-1).chatId, CHAT); assert.match(sent.at(-1).text, /On screen: The Vault/);
   assert.equal((await listNotices({}, { kv })).length, 1);
   // a private non-link message gets the redirect, nothing stored
   const dm2 = msg(CAPTAIN, 'hoi'); dm2.message.chat = { id: CAPTAIN, type: 'private' };
   const r = await handleTelegramUpdate(dm2, { env, send, deps });
-  assert.equal(r.accepted, false); assert.match(sent.at(-1).text, /hostdesk-bot/);
+  assert.equal(r.accepted, false); assert.match(sent.at(-1).text, /hostdesk bot/);
   // without TELEGRAM_ALLOWED_CHAT_ID the pipeline stays off
   const before = sent.length;
   const off = await handleTelegramUpdate(msg(CAPTAIN, '/vault Iets anders'), { env: {}, send, deps: { kv, ai: down, settings: { settings: { posters: [] } } } });
