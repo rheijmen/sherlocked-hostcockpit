@@ -127,3 +127,12 @@ test('OS logo leads to the room chooser; back button sits in the home room side 
   assert.equal((html.match(/back-card/g) || []).length, 1, 'only in the home room card');
   assert.equal(resolveView({ desk: 'vault-architect' }), null);
 });
+
+test('settings null clears to the cockpit default (contract A.12 venue, A.13 gameMinutes)', async () => {
+  const { validateSettings } = await import('../lib/admin.js');
+  const { isTurbo } = await import('../lib/rooms.js');
+  const v = validateSettings({ ipWhitelist: [], posters: [], venue: null, gameMinutes: null }).value;
+  assert.equal(v.venue, null); assert.equal(v.gameMinutes, null);
+  assert.equal('venue' in validateSettings({ ipWhitelist: [], posters: [] }).value, false, 'omitted keeps the current value');
+  assert.equal(isTurbo('vault', '2026-12-12', null), true, 'null venue uses the default roster (Saturday turbo)');
+});
