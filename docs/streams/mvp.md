@@ -16,6 +16,8 @@ Branch: `stream/mvp`. Vercel project `sherlocked-hostcockpit`. Preview deploymen
 Run tests: `npm test` (fake data only).
 
 ## Design
+- Redesign (Rik, 2026-12-09): Booking Portal look (black, white text, gold Freight Display headings, warm-black panels with a 3 px brown border; tokens from `sherlocked-booking-portal/src/app/globals.css`). Every page loads all four rooms: the page's own room is the large main card, the other three are small cards on the right showing now/next and host. Clicking a card makes it the main card; "Terug naar eigen kamer" or 3 minutes without clicks returns home. Next game shows a live countdown; unpaid shows "Nog afrekenen bij binnenkomst".
+- Host messages (Rik, 2026-12-09): a rostered host's name is clickable when `settings.hostContacts` links their L1nda employee id to a Telegram user; the dialog offers three quick lines or free text; the bot sends it privately with the room computer it came from (`lib/messages.js`, `/api/message`, contract A.11 draft). Hosts must start the bot once.
 - Canonical URL: `https://cockpit.sherlocked.nl` (domain added to the Vercel project; DNS at one.com still to be set by Rik). `*.vercel.app` keeps working; nothing in the code depends on the host name.
 - Vault/Architect desk: two computers (Rik). Default for both is the combined view `/desk/vault-architect`; single-room URLs stay.
 - Notices v1.1 (draft in `docs/os-admin-api.md` A.9, cockpit side built): OS creates (POST) and edits (PATCH) notices with priority, startAt, endAt; one shared list with Telegram. Faults always shown, the rest rotate every 8 s, no cap.

@@ -292,6 +292,20 @@ gets the same neutral answer. An admin address gets a single-use link (15 minute
 never changes the whitelist; any other address gets a short "ask an admin" mail without links or names.
 Rate limits: 3 per address per hour, 10 per IP per hour, 200 per day.
 
+### A.11 Settings: Telegram contacts for host messages (v1.1 draft, 2026-12-09)
+
+Status: **draft**, cockpit side built. Approved by Rik: on a room page, a host's name can be clicked to send them a
+short message via the hostdesk bot.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `settings.hostContacts` | `{ l1ndaEmployeeId: int, telegramUserId: int, name: string }[]` | Links a L1nda employee to a Telegram account. Only hosts in this list get a clickable name. Omitted in PUT = keep current. |
+
+Validation: positive integers, no duplicate employee, name 1 to 60 characters; errors as in A.4 (`hostContacts[0].telegramUserId`).
+A host must open the bot once (Start); otherwise Telegram refuses and the cockpit says so on screen.
+Messages carry the room computer they came from; limits 20 per IP per hour and 6 per host per 10 minutes; no phone numbers,
+e-mail addresses or links. `GET /integrations` reports the bot as `telegram`.
+
 ---
 
 ## Part B. OS-side plan
