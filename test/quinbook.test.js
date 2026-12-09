@@ -126,3 +126,24 @@ test('429 is retried, then succeeds', async () => {
   const { rows } = await createQuinbook({ env, fetchImpl: f }).bookingsForDate('2026-12-12');
   assert.equal(rows.length, 0); assert.equal(n, 2);
 });
+
+test('403 with a stale token: drop it, log in again, retry once; a second 403 is reported', async () => {
+  let logins = 0;
+  const f = (alwaysDeny) => async (url, opts = {}) => {
+    if (url.endsWith('/v1/auth/token')) { logins++; return new Response(JSON.stringify({ access_token: `tok-${logins}`, expires_in: 3600 })); }
+    if (url.includes('/v2/order?')) {
+      const fresh = opts.headers.Authorization === `Bearer tok-${logins}` && logins > 1;
+      return fresh && !alwaysDeny ? new Response(JSON.stringify({ items: [] })) : new Response('', { status: 403 });
+    }
+    return new Response('{}');
+  };
+  const qb = createQuinbook({ env, fetchImpl: f(false) });
+  const { rows } = await qb.bookingsForDate('2026-12-12');
+  assert.equal(rows.length, 0); assert.equal(logins, 2, 'one fresh login after the 403');
+  logins = 0;
+  const orig = console.error; console.error = () => {};
+  try {
+    await assert.rejects(createQuinbook({ env, fetchImpl: f(true) }).bookingsForDate('2026-12-12'), /HTTP 403/);
+  } finally { console.error = orig; }
+  assert.equal(logins, 2, 'only one retry, no loop');
+});
