@@ -1,0 +1,90 @@
+// Room page iteration 2026-12-09: phones in notes, "now" selection, reset, free slots, calendar link, colours.
+// Fake bookings and numbers only.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { splitGames, resetFor, buildModel } from '../lib/view.js';
+import { renderMain, linkPhones, NOTE_PHONE } from '../lib/render.js';
+import { toRows, toFreeSlots } from '../lib/quinbook.js';
+import { resolveView, ROOMS } from '../lib/rooms.js';
+
+const D = '2026-12-12';
+const g = (room, s, e, extra = {}) => ({ id: `${room}${s}`, room, start: `${D}T${s}:00`, end: `${D}T${e}:00`, firstName: 'Testa', phone: '+31 6 00000001', players: 4, language: 'en', note: null, unpaid: false, toPay: null, orderUrl: 'https://quinbook.com/seller/bookings/order/1', slotUrl: null, ...extra });
+const model = (rows, now, extra = {}) => buildModel({ view: resolveView({ room: 'vault' }), now: `${D}T${now}:00`, today: D, tomorrowDate: '2026-12-13', hour: 12, bookings: rows, tomorrow: [], shifts: [], notices: [], settings: null, ...extra });
+
+test('phone numbers in notes become phone buttons, in every format seen', () => {
+  const nums = ['+31 6 40 73 31 18', '0031510314803', '0031639007996', '+31 6 24864579', '+962796942069', '06-12345678'];
+  for (const n of nums) {
+    const html = linkPhones(`Bel ${n} bij vertraging`, g('vault', '12:00', '13:20'));
+    assert.match(html, /class="phone"/, n);
+    assert.ok(html.includes(`>${n}</button>`), `label keeps the original text: ${n}`);
+  }
+  assert.match(linkPhones('Bel 0031639007996', g('vault', '12:00', '13:20')), /data-phone="\+31 6 39007996"/);
+  assert.match(linkPhones('Bel 0612345678', g('vault', '12:00', '13:20')), /data-phone="\+31 6 12345678"/);
+});
+
+test('times, dates, prices and order numbers stay text', () => {
+  for (const txt of ['om 18:30 komt de groep', 'geboekt 09-12-2026 14:03 via booking.sherlocked.nl', 'op 12-12-2026 18:30',
+    'order 99999999.99999999', 'order 1234567', 'betaald € 120,00', '2026-12-09T19:30:00', '5 spelers om 20:00']) {
+    assert.equal(txt.match(NOTE_PHONE), null, txt);
+  }
+  assert.match(linkPhones('<b>06-12345678</b>', g('vault', '12:00', '13:20')), /&lt;b&gt;<button/, 'text around a number is escaped');
+});
+
+test('a game is "now" until start + game length, even after the Quinbook slot has ended', () => {
+  // Vault: 80 minutes. Quinbook slot 18:00-19:00. At 19:10 the game is still running.
+  const order = { iOrder: 1, serviceAt: `${D}T18:00:00`, customer: { firstName: 'Testa' }, orderItems: [] };
+  const detail = { items: [{ iEvent: ROOMS.vault.quinbookEventId, slotStart: `${D}T18:00:00`, slotEnd: `${D}T19:00:00`, quantity: 4, iEventSlot: 9 }] };
+  const rows = [...toRows(order, detail, D), g('vault', '20:00', '21:20')];
+  const s = splitGames(rows, `${D}T19:10:00`);
+  assert.equal(s.current?.start, `${D}T18:00:00`); assert.equal(s.next.start, `${D}T20:00:00`);
+  const html = renderMain(model(rows, '19:10'));
+  assert.ok(html.indexOf('data-bar-end="2026-12-12T19:20:00"') < html.indexOf('>20:00<'), 'current game is the first card');
+});
+
+test('reset: thin line between current and next; countdown once the current game is over', () => {
+  const rows = [g('vault', '18:00', '19:20'), g('vault', '20:00', '21:20'), g('vault', '22:00', '23:20')];
+  assert.deepEqual(resetFor(splitGames(rows, `${D}T18:30:00`), `${D}T18:30:00`), { start: `${D}T19:20:00`, end: `${D}T20:00:00`, minutes: 40, active: false });
+  assert.deepEqual(resetFor(splitGames(rows, `${D}T19:37:00`), `${D}T19:37:00`), { start: `${D}T19:20:00`, end: `${D}T20:00:00`, minutes: 40, active: true });
+  assert.equal(resetFor(splitGames(rows, `${D}T10:00:00`), `${D}T10:00:00`), null, 'no reset before the first game');
+  const during = renderMain(model(rows, '18:30'));
+  assert.equal((during.match(/class="reset/g) || []).length, 1, 'only the nearest reset');
+  assert.match(during, /Reset 40 min/);
+  assert.ok(during.indexOf('class="reset') > during.indexOf('data-bar-end="2026-12-12T19:20:00"'), 'after the current game');
+  const after = renderMain(model(rows, '19:37'));
+  assert.match(after, /class="reset active"/);
+  assert.ok(after.indexOf('class="reset') < after.indexOf('>20:00<'), 'countdown above the next game');
+  const overlap = renderMain(model([g('vault', '18:00', '19:20'), g('vault', '19:00', '20:20')], '18:30'));
+  assert.match(overlap, /20 min overlap/);
+});
+
+test('free slots: read from the slots calendar, shown quietly, link to Quinbook; booked times dropped', () => {
+  const json = { slots: [
+    { type: 'mask', start: `${D} 16:00:00`, end: `${D} 17:00:00`, iEventSlot: 41 },
+    { type: 'booking', start: `${D} 18:00:00`, end: `${D} 19:00:00`, iEventSlot: 42, customer: { firstName: 'Testa' } },
+    { type: 'block', start: `${D} 20:00:00`, end: `${D} 21:00:00` },
+    { type: 'mask', start: `${D} 22:00:00`, end: `${D} 23:00:00` }] };
+  const free = toFreeSlots(json, 'vault', D);
+  assert.deepEqual(free.map((f) => f.start), [`${D}T16:00:00`, `${D}T22:00:00`]);
+  assert.equal(free[0].url, 'https://quinbook.com/seller/bookings/12-12-2026?slot=41');
+  assert.equal(free[1].url, 'https://quinbook.com/seller/bookings/12-12-2026', 'no slot id: the day calendar');
+  assert.equal(JSON.stringify(free).includes('Testa'), false, 'no customer data from booked slots');
+  const html = renderMain(model([g('vault', '18:00', '19:20')], '15:00', { free: [...free, { room: 'vault', start: `${D}T18:00:00`, url: 'x', free: true }] }));
+  assert.equal((html.match(/class="game free"/g) || []).length, 2);
+  assert.match(html, /Available/);
+  assert.match(renderMain({ ...model([], '15:00', { free }), lang: 'nl' }), /Vrij/);
+});
+
+test('calendar link for today; room colours per Rik; main card uses the room colour', () => {
+  const html = renderMain(model([g('vault', '18:00', '19:20')], '15:00'));
+  assert.match(html, /href="https:\/\/quinbook.com\/seller\/bookings\/12-12-2026"[^>]*>Open today&#39;s calendar in Quinbook|href="https:\/\/quinbook.com\/seller\/bookings\/12-12-2026"[^>]*>Open today/);
+  assert.deepEqual(Object.fromEntries(Object.entries(ROOMS).map(([k, v]) => [k, v.accent])),
+    { vault: '#3fa35f', architect: '#e8c21a', alchemist: '#9b5fd0', 'brain-fog': '#3b82d6' });
+  assert.match(html, /data-room="architect"[^>]*style="--accent:#e8c21a"/);
+});
+
+test('small cards carry a relative time; tomorrow cards say tomorrow', () => {
+  const rows = [g('vault', '18:00', '19:20'), g('vault', '20:00', '21:20')];
+  const html = renderMain(model(rows, '17:00', { tomorrow: [g('vault', '11:00', '12:20')] }));
+  assert.match(html, /data-rel-start="2026-12-12T20:00:00"/);
+  assert.match(html, /class="g-rel">Tomorrow</);
+});

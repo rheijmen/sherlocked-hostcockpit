@@ -41,6 +41,15 @@ Run tests: `npm test` (fake data only).
 - Settings document in Edge Config key `cockpit_settings`: `{version, updatedAt, updatedBy, settings:{ipWhitelist, posters}, staticTexts:{onCall, captains}}`. `staticTexts` is outside contract v1; PUT /settings keeps it. OS needs a v1.1 field to edit it.
 - Styling in `lib/theme.js` (CSS variables, `--accent` per room).
 
+## Room page iteration, 2026-12-09 evening (Rik via orchestrator)
+- Phone numbers inside notes are phone buttons (same dialog). Rule: 9 to 16 digits, single spaces or dashes, optional + or 00; not next to another digit and not followed by ":" so times, dates (8 digits), prices and order numbers stay text. Dutch 06... becomes +31 6.
+- Every small card shows a quiet relative time ("in 54 min" under 90 minutes, otherwise "starts 20:00"); tomorrow's cards say "Tomorrow". The lead card says "in 25 min" before its start and "18 minutes left" while running.
+- Room colours: Vault green, Architect yellow, Alchemist purple, Brain Fog blue. The main card's title, time bar and label use the room colour (the old fixed yellow bar is gone).
+- "Now": a game is current from its start until start + game length, also after the Quinbook slot end; when two overlap the later start wins. Likely cause of Rik's missing current game: production still runs the build from before game lengths, where the slot end (60 min for the Vault) ended "now" early.
+- Reset: only the nearest one. A thin brown line "Reset 40 min" after the current game; once that game is over it becomes a brown countdown bar above the next game ("Reset · 23 min to next game"). The page reloads itself 15 s after a game or reset ends, so the next game moves up without waiting for the 5-minute poll. Gaps over 120 min are not shown as a reset; an overlap shows "No reset time: 20 min overlap".
+- Free slots: Quinbook 26 has `GET /v1/slots/calendar/{date}?iEvent={id}` (proven read-only in spike test 1; type `mask` = free slot). One call per room, cached 2 min, never blocks bookings. **The field names of a slot were not recorded in spike 1**, so the reader tries several names and the first call logs only the key names (`step: slots-shape`). Until checked in the Vercel logs, free slots may not appear. Shown as a dashed "Available"/"Vrij" row that opens the slot (or the day calendar) in Quinbook.
+- "Open today's calendar in Quinbook" link under the games: `https://quinbook.com/seller/bookings/DD-MM-YYYY` (the day link already used).
+
 ## Notices bot (Telegram side of element 13), ported 2026-12-09
 - `lib/notice-bot.js`: the spike's rules and AI step (spikes/notices), store calls made async. Order unchanged: fixed rules, then the Make AI step (8 s timeout, key header `x-make-apikey`, tolerant JSON extraction, `validateAiReply`), then the fixed rules again.
 - `lib/notice-bot-store.js`: maps the bot onto the one shared notices list (`lib/notices.js`), so Telegram and OS notices are the same records. `source: telegram`, `postedBy: {telegramUserId, name}`. The Telegram message ref is stored on the record (not in the API) so an edit replaces and `/weg` removes it.
