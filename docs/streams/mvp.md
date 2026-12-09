@@ -50,6 +50,14 @@ Run tests: `npm test` (fake data only).
 - Free slots: Quinbook 26 has `GET /v1/slots/calendar/{date}?iEvent={id}` (proven read-only in spike test 1; type `mask` = free slot). One call per room, cached 2 min, never blocks bookings. **The field names of a slot were not recorded in spike 1**, so the reader tries several names and the first call logs only the key names (`step: slots-shape`). Until checked in the Vercel logs, free slots may not appear. Shown as a dashed "Available"/"Vrij" row that opens the slot (or the day calendar) in Quinbook.
 - "Open today's calendar in Quinbook" link under the games: `https://quinbook.com/seller/bookings/DD-MM-YYYY` (the day link already used).
 
+## Room page, second pass 2026-12-09 (Rik via orchestrator)
+- Free slots mapped to the real slot fields (from a key-only log, now removed): free = `type: mask`, no `iOrder`, `bookCount` 0, not deleted; times `start`/`end` (local datetime); link `?slot=<iEventSlot or id>`. iOrder/iCustomer are only null-checked, never read or shown.
+- Time text everywhere: "0 h 57 left (60)" while running (game length in brackets), "in 0 h 54" before start; small cards "in 0 h 54" under 90 min, else "starts 20:00". Side cards show it too, in the room colour.
+- Game length is a setting: `settings.gameMinutes` (os-admin-api A.13), defaults Alchemist 90, Vault 80, Architect 60, Brain Fog 75. Later pushed from Ms Adler via OS.
+- Titles gold everywhere (Rik); room colour only for bars, lines and time labels. Alchemist purple and Brain Fog blue brightened to pass 4.5:1.
+- Contrast: no more opacity dimming on text; muted grey raised to #cfc6b8 (11:1 on the panel). Every text colour on the panel is at least 5:1 (brass reset text 5.2, Vault green 5.9, Alchemist purple 5.9, Brain Fog blue 5.7).
+- Free slot row: same columns as the game cards, 2px dashed brass border. "Open today's calendar in Quinbook" has the same button style as "Back to my room".
+
 ## Notices bot (Telegram side of element 13), ported 2026-12-09
 - `lib/notice-bot.js`: the spike's rules and AI step (spikes/notices), store calls made async. Order unchanged: fixed rules, then the Make AI step (8 s timeout, key header `x-make-apikey`, tolerant JSON extraction, `validateAiReply`), then the fixed rules again.
 - `lib/notice-bot-store.js`: maps the bot onto the one shared notices list (`lib/notices.js`), so Telegram and OS notices are the same records. `source: telegram`, `postedBy: {telegramUserId, name}`. The Telegram message ref is stored on the record (not in the API) so an edit replaces and `/weg` removes it.

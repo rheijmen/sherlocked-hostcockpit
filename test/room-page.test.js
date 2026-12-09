@@ -78,7 +78,7 @@ test('calendar link for today; room colours per Rik; main card uses the room col
   const html = renderMain(model([g('vault', '18:00', '19:20')], '15:00'));
   assert.match(html, /href="https:\/\/quinbook.com\/seller\/bookings\/12-12-2026"[^>]*>Open today&#39;s calendar in Quinbook|href="https:\/\/quinbook.com\/seller\/bookings\/12-12-2026"[^>]*>Open today/);
   assert.deepEqual(Object.fromEntries(Object.entries(ROOMS).map(([k, v]) => [k, v.accent])),
-    { vault: '#3fa35f', architect: '#e8c21a', alchemist: '#9b5fd0', 'brain-fog': '#3b82d6' });
+    { vault: '#3fa35f', architect: '#e8c21a', alchemist: '#ab78e6', 'brain-fog': '#4a90e2' });
   assert.match(html, /data-room="architect"[^>]*style="--accent:#e8c21a"/);
 });
 
@@ -87,4 +87,35 @@ test('small cards carry a relative time; tomorrow cards say tomorrow', () => {
   const html = renderMain(model(rows, '17:00', { tomorrow: [g('vault', '11:00', '12:20')] }));
   assert.match(html, /data-rel-start="2026-12-12T20:00:00"/);
   assert.match(html, /class="g-rel">Tomorrow</);
+});
+
+test('game length is a setting (OS, later Ms Adler) with the current defaults', async () => {
+  const { gameMinutesFor } = await import('../lib/rooms.js');
+  assert.deepEqual(['alchemist', 'vault', 'architect', 'brain-fog'].map((r) => gameMinutesFor(r, null)), [90, 80, 60, 75]);
+  const doc = { settings: { gameMinutes: { vault: 70 } } };
+  assert.equal(gameMinutesFor('vault', doc), 70);
+  assert.equal(gameMinutesFor('architect', doc), 60, 'rooms not in the setting keep the default');
+  const m = model([g('vault', '18:00', '19:20')], '18:30', { settings: doc });
+  const html = renderMain(m);
+  assert.match(html, /data-bar-end="2026-12-12T19:10:00" data-bar-len="70"/);
+  const { validateSettings } = await import('../lib/admin.js');
+  assert.deepEqual(validateSettings({ ipWhitelist: [], posters: [], gameMinutes: { vault: 70 } }).value.gameMinutes, { vault: 70 });
+  assert.ok(validateSettings({ ipWhitelist: [], posters: [], gameMinutes: { vault: 5 } }).errors.some((e) => e.path === 'gameMinutes.vault'));
+  assert.ok(validateSettings({ ipWhitelist: [], posters: [], gameMinutes: { kelder: 60 } }).errors.some((e) => e.path === 'gameMinutes.kelder'));
+});
+
+test('free slot filter uses the real slot fields: mask, no order, nothing booked', () => {
+  const free = toFreeSlots({ slots: [
+    { id: 7, type: 'mask', start: `${D} 22:00:00`, end: `${D} 23:00:00`, iOrder: null, bookCount: 0 },
+    { id: 8, type: 'mask', start: `${D} 23:00:00`, end: `${D} 23:59:00`, iOrder: 123, bookCount: 1 },
+    { id: 9, type: 'mask', start: `${D} 21:00:00`, deletedAt: `${D} 10:00:00` }] }, 'vault', D);
+  assert.deepEqual(free.map((f) => f.url), ['https://quinbook.com/seller/bookings/12-12-2026?slot=7']);
+});
+
+test('remaining-time strings: "0 h 57 left (60)" and "in 0 h 54"', async () => {
+  const { t } = await import('../lib/i18n.js');
+  assert.equal(t('timeLeft', { h: 0, mm: '57', len: 60 }), '0 h 57 left (60)');
+  assert.equal(t('relIn', { h: 0, mm: '54' }), 'in 0 h 54');
+  assert.equal(t('timeLeft', { h: 1, mm: '12', len: 80 }, 'nl'), 'nog 1 u 12 (80)');
+  assert.match(renderMain(model([g('architect', '18:00', '19:00')], '18:30')), /class="tleft side" data-bar-label/);
 });

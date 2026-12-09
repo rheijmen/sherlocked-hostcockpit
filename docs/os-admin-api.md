@@ -434,3 +434,11 @@ and the new audit actions go into the existing `text` column of `audit_log`.
 4. **Rights per person**: who besides the admins gets View or Change on Host Cockpit (set in Admin, Users once deployed).
 5. **Deploy**: after the cockpit side implements Part A, merge and deploy OS via the manual workflow
    (no migration needed, so `migrated=true` is fine).
+
+### A.13 Settings: official game length per room (v1.1 draft, 2026-12-09)
+
+Status: **draft**. `settings.gameMinutes` is an object of room id to whole minutes (15 to 240), for example
+`{ "vault": 80, "architect": 60, "alchemist": 90, "brain-fog": 75 }`. Rooms left out keep the cockpit default
+(the values above). `null` clears the setting; omitted in PUT keeps the current value. The cockpit uses it for
+"now", the end time, the reset and the "(80)" in "1 h 12 left (80)". Source of truth later: Ms Adler (customer
+SSoT), pushed through OS; no cockpit code change needed. Errors as in A.4, e.g. `gameMinutes.vault`.
