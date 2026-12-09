@@ -26,8 +26,8 @@ export async function GET(request) {
   const desk = q.get('desk');
   const view = resolveView({ room, desk });
   if (!view) return (room || desk) ? html('<!doctype html><meta charset="utf-8"><p>Onbekende kamer.</p>', 404) : index();
-  const model = await loadModel(view);
-  const viewQuery = view.kind === 'room' ? `room=${encodeURIComponent(view.id)}` : `desk=${encodeURIComponent(view.id)}`;
+  const model = await loadModel(view, { lang: q.get('lang') });
+  const viewQuery = (view.kind === 'room' ? `room=${encodeURIComponent(view.id)}` : `desk=${encodeURIComponent(view.id)}`) + (q.get('lang') ? `&lang=${encodeURIComponent(model.lang)}` : '');
   // Mrs. Hudson (Beta) chat: built by a separate stream; we only reserve the slot behind a flag.
   return html(renderPage(model, viewQuery, { hudson: process.env.HUDSON_CHAT_ENABLED === '1' }));
 }

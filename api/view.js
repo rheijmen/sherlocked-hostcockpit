@@ -5,6 +5,8 @@ import { json } from '../lib/http.js';
 import { loadModel } from '../lib/load.js';
 import { renderMain, renderNotices } from '../lib/render.js';
 import { noticesForRooms } from '../lib/notices.js';
+import { readSettings } from '../lib/settings.js';
+import { pickLang } from '../lib/i18n.js';
 
 export async function GET(request) {
   const q = new URL(request.url).searchParams;
@@ -12,8 +14,9 @@ export async function GET(request) {
   if (!view) return json({ error: 'unknown view' }, 404);
   if (q.get('part') === 'notices') {
     const notices = await noticesForRooms(view.rooms).catch(() => []);
-    return json({ notices: renderNotices(notices) });
+    const settings = await readSettings();
+    return json({ notices: renderNotices(notices, pickLang(q.get('lang'), settings?.staticTexts?.language, process.env.COCKPIT_LANG)) });
   }
-  const model = await loadModel(view);
-  return json({ html: renderMain(model), notices: renderNotices(model.notices), quinbookOk: !model.errors.quinbook });
+  const model = await loadModel(view, { lang: q.get('lang') });
+  return json({ html: renderMain(model), notices: renderNotices(model.notices, model.lang), quinbookOk: !model.errors.quinbook });
 }

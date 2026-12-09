@@ -147,3 +147,20 @@ test('403 with a stale token: drop it, log in again, retry once; a second 403 is
   } finally { console.error = orig; }
   assert.equal(logins, 2, 'only one retry, no loop');
 });
+
+test('duplicates: two lines of one order merge; two orders on the same number and time stay, flagged', async () => {
+  const { toRows: tr, markDuplicates } = await import('../lib/quinbook.js');
+  const D2 = '2026-12-09';
+  const listRow = { iOrder: 700, serviceAt: `${D2}T20:00:00`, customer: { firstName: 'Testa', phone1: '0031600000009' } };
+  const detail = { customer: listRow.customer, internalInfo: 'note', items: [
+    { iEvent: 12770, quantity: 3, slotStart: `${D2}T20:00:00`, slotEnd: `${D2}T21:00:00`, iEventSlot: 55 },
+    { iEvent: 12770, quantity: 2, slotStart: `${D2}T20:00:00`, slotEnd: `${D2}T21:00:00` }, // ticket line without slot id
+  ] };
+  const one = tr(listRow, detail, D2);
+  assert.equal(one.length, 1); assert.equal(one[0].players, 5); assert.match(one[0].slotUrl, /slot=55/);
+  const other = tr({ ...listRow, iOrder: 701 }, { ...detail, items: [detail.items[0]] }, D2);
+  const rows = markDuplicates([...one, ...other]);
+  assert.equal(rows.length, 2, 'both orders still shown');
+  assert.ok(rows.every((r) => r.possibleDuplicate === 2));
+  assert.equal(markDuplicates(tr(listRow, detail, D2))[0].possibleDuplicate, undefined);
+});

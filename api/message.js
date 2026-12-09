@@ -4,6 +4,6 @@ import { handleHostMessage } from '../lib/messages.js';
 
 export async function POST(request) {
   const b = await request.json().catch(() => ({}));
-  const r = await handleHostMessage({ employeeId: b.employeeId, room: b.room, view: b.view, text: b.text, ip: clientIp(request) });
+  const r = await handleHostMessage({ employeeId: b.employeeId, room: b.room, view: b.view, text: b.text, ip: clientIp(request), lang: b.lang });
   return json({ message: r.message }, r.status);
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { splitGames, hostsFor, buildModel } from '../lib/view.js';
 import { renderPage, renderMain } from '../lib/render.js';
 import { resolveView } from '../lib/rooms.js';
-import { greetingFor } from '../lib/time.js';
+import { greetingKey, t } from '../lib/i18n.js';
 import { loadModel } from '../lib/load.js';
 
 const D = '2026-12-12';
@@ -27,9 +27,10 @@ test('hosts now and next per room; greeting by hour', () => {
   ];
   const h = hostsFor(shifts, 'vault', `${D}T10:00:00`);
   assert.equal(h.now.firstName, 'Anna'); assert.equal(h.next.firstName, 'Bram');
-  assert.deepEqual([5, 6, 11, 12, 17, 18, 23].map(greetingFor), ['Goedenacht', 'Goedemorgen', 'Goedemorgen', 'Goedemiddag', 'Goedemiddag', 'Goedenavond', 'Goedenavond']);
+  assert.deepEqual([5, 6, 11, 12, 17, 18, 23].map((h) => t(greetingKey(h), {}, 'nl')), ['Goedenacht', 'Goedemorgen', 'Goedemorgen', 'Goedemiddag', 'Goedemiddag', 'Goedenavond', 'Goedenavond']);
+  assert.equal(t(greetingKey(9)), 'Good morning', 'English is the default');
   const m = buildModel({ view: resolveView({ desk: 'vault-architect' }), now: `${D}T10:00:00`, today: D, tomorrowDate: '2026-12-13', hour: 10, bookings: [], tomorrow: [], shifts, notices: [], settings: null });
-  assert.equal(m.greeting.text, 'Goedemorgen'); assert.deepEqual(m.greeting.names, ['Anna', 'Cas']);
+  assert.equal(m.greeting.key, 'goodMorning'); assert.deepEqual(m.greeting.names, ['Anna', 'Cas']);
 });
 
 test('render: own room as main card, other rooms as cards; escaping, note, unpaid, links', () => {
@@ -37,7 +38,7 @@ test('render: own room as main card, other rooms as cards; escaping, note, unpai
   const shifts = [{ room: 'vault', firstName: 'Anna', employeeId: 11, date: D, start: `${D}T09:00:00`, end: `${D}T15:00:00` },
     { room: 'architect', firstName: 'Cas', employeeId: 12, date: D, start: `${D}T09:00:00`, end: `${D}T15:00:00` }];
   const m = buildModel({ view: resolveView({ room: 'vault' }), now: `${D}T11:00:00`, today: D, tomorrowDate: '2026-12-13', hour: 11, bookings: rows, tomorrow: [], shifts,
-    notices: [{ text: 'Vault: deur <klemt>', priority: 'normal', rooms: ['vault'] }], settings: { staticTexts: { onCall: 'Bel Gunnar', captains: { vault: 'Sanne' } } },
+    notices: [{ text: 'Vault: deur <klemt>', priority: 'normal', rooms: ['vault'] }], settings: { staticTexts: { onCall: 'Bel Gunnar', captains: { vault: 'Sanne' } } }, lang: 'nl',
     contacts: new Map([[11, { telegramUserId: 99 }]]) });
   assert.deepEqual(m.rooms.map((r) => r.id), ['vault', 'architect', 'alchemist', 'brain-fog']);
   const page = renderPage(m, 'room=vault');
@@ -66,8 +67,17 @@ test('Quinbook down: page still renders roster with links to Quinbook, never bla
       notices: async () => [], settings: async () => ({ settings: {}, staticTexts: {} }),
     },
   });
-  const html = renderMain(m);
+  const html = renderMain({ ...m, lang: 'nl' });
+  assert.ok(renderMain(m).includes('Could not load bookings'), 'English by default');
   assert.ok(html.includes('Boekingen konden niet worden opgehaald'));
   assert.ok(html.includes('https://quinbook.com/seller/bookings/12-12-2026'));
   assert.ok(html.includes('Dirk'));
+});
+
+test('language: English default, Dutch on request, same structure', () => {
+  const base = { view: resolveView({ room: 'vault' }), now: `${D}T11:00:00`, today: D, tomorrowDate: '2026-12-13', hour: 11, bookings: [g('vault', '12:00', '13:00', { unpaid: true, toPay: 5 })], tomorrow: [], shifts: [], notices: [], settings: null };
+  const en = renderPage(buildModel(base), 'room=vault');
+  const nl = renderPage(buildModel({ ...base, lang: 'nl' }), 'room=vault');
+  assert.ok(en.includes('<html lang="en">') && en.includes('Good morning') && en.includes('To pay on arrival') && en.includes('4 players'));
+  assert.ok(nl.includes('<html lang="nl">') && nl.includes('Goedemorgen') && nl.includes('Nog afrekenen bij binnenkomst') && nl.includes('4 spelers'));
 });
