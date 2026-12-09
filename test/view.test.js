@@ -81,3 +81,26 @@ test('language: English default, Dutch on request, same structure', () => {
   assert.ok(en.includes('<html lang="en">') && en.includes('Good morning') && en.includes('To pay on arrival') && en.includes('4 players'));
   assert.ok(nl.includes('<html lang="nl">') && nl.includes('Goedemorgen') && nl.includes('Nog afrekenen bij binnenkomst') && nl.includes('4 spelers'));
 });
+
+test('turbo day: label, turbo host and resetter on Vault and Architect only; game length sets the end', async () => {
+  const S = '2026-12-12'; // a Saturday
+  const shifts = [
+    { room: 'vault', firstName: 'Anna', employeeId: 1, date: S, start: `${S}T08:15:00`, end: `${S}T16:45:00` },
+    { room: 'alchemist', firstName: 'Bo', employeeId: 2, date: S, start: `${S}T09:15:00`, end: `${S}T18:00:00` },
+    { room: 'reset', firstName: 'Rita', employeeId: 3, date: S, start: `${S}T12:30:00`, end: `${S}T22:00:00` },
+  ];
+  const base = { now: `${S}T13:00:00`, today: S, tomorrowDate: '2026-12-13', hour: 13, bookings: [], tomorrow: [], shifts, notices: [], settings: null, lang: 'nl' };
+  const vault = renderPage(buildModel({ ...base, view: resolveView({ room: 'vault' }) }), 'room=vault');
+  assert.ok(vault.includes('<span class="turbo">Turbo</span>'));
+  assert.ok(vault.includes('Turbo-host nu:') && vault.includes('Resetter:') && vault.includes('Rita'));
+  const alch = buildModel({ ...base, view: resolveView({ room: 'alchemist' }) }).rooms.find((r) => r.id === 'alchemist');
+  assert.equal(alch.turbo, true); assert.equal(alch.resetter, null, 'no resetter on the Alchemist');
+  const weekday = buildModel({ ...base, today: '2026-12-10', now: '2026-12-10T13:00:00', view: resolveView({ room: 'vault' }) }).rooms[0];
+  assert.equal(weekday.turbo, false);
+  // OS-pushed roster wins over the default
+  const venue = { shiftProfiles: [{ id: 'standard', name: 'S', starts: ['10:00'] }], roster: { 12770: { days: Array(7).fill('standard') } } };
+  assert.equal(buildModel({ ...base, settings: { settings: { venue } }, view: resolveView({ room: 'vault' }) }).rooms[0].turbo, false);
+  const { toRows } = await import('../lib/quinbook.js');
+  const [row] = toRows({ iOrder: 1, customer: {} }, { items: [{ iEvent: 12770, quantity: 4, slotStart: `${S}T18:00:00`, slotEnd: `${S}T19:00:00`, iEventSlot: 9 }] }, S);
+  assert.equal(row.end, `${S}T19:20:00`, 'Vault game is 80 minutes');
+});

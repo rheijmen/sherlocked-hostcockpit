@@ -306,6 +306,21 @@ A host must open the bot once (Start); otherwise Telegram refuses and the cockpi
 Messages carry the room computer they came from; limits 20 per IP per hour and 6 per host per 10 minutes; no phone numbers,
 e-mail addresses or links. `GET /integrations` reports the bot as `telegram`.
 
+### A.12 Settings: host shift roster from OS (v1.1 draft, 2026-12-09)
+
+Status: **draft**, cockpit side built. Sherlocked OS is the source of truth for the shift profiles (Settings,
+Beurs & hosts, namespace `venue`). Rik: the Turbo days change on 1 January, so the cockpit must follow OS.
+The cockpit does not call OS; OS pushes the roster with `PUT /settings` whenever it changes (and once now).
+
+| Field | Type | Meaning |
+|---|---|---|
+| `settings.venue` | `{ shiftProfiles: [{ id, name, starts: ["HH:MM", ...] }], roster: { "<iEvent>": { name, days: [7 profile ids, Monday first] } } }` | Same shape as OS's `VenueSettings` (`src/lib/shifts.ts`). Omitted in PUT = keep current; `null` = use the cockpit default. |
+
+Validation: unique profile ids, `starts` strictly ascending `HH:MM`, roster keys are Quinbook event ids, seven known
+profile ids per room. Until OS pushes, the cockpit uses OS's default (Turbo on Saturday and Sunday for Vault,
+Architect and Alchemist; Brain Fog single). On a Turbo day the room page shows a Turbo label, "Turbo host now",
+and for Vault and Architect the resetter from the L1nda "Reset Shifts" layer.
+
 ---
 
 ## Part B. OS-side plan

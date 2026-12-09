@@ -16,6 +16,8 @@ Branch: `stream/mvp`. Vercel project `sherlocked-hostcockpit`. Preview deploymen
 Run tests: `npm test` (fake data only).
 
 ## Design
+- Game length per room (Rik, 2026-12-09): Alchemist 90, Vault 80, Architect 60, Brain Fog 75 min. A booking's end is start + game length (Quinbook slots can be shorter, e.g. Vault 60); this drives the time bar, "Now playing" and the "until" time.
+- Turbo (Rik, 2026-12-09): Turbo days come from OS's venue roster (pushed as `settings.venue`, contract A.12; default Sat+Sun as in OS today, changes 1 Jan). On a Turbo day: Turbo label, "Turbo host now", and for Vault and Architect the resetter (L1nda "Reset Shifts" layer, now or next). L1nda has no Turbo shift type ("Geen diensttype"), so Turbo is known from the roster, not from L1nda.
 - Language (Rik, 2026-12-09): English default UI; Dutch via `?lang=nl`, `staticTexts.language` or env `COCKPIT_LANG`. All screen texts in `lib/i18n.js`. Still Dutch on purpose: blocked page and admin mails (Rik's spec), bot replies, Telegram messages to hosts; guest opening message follows the booking language.
 - Duplicate rows: within one order, lines for the same room and start time merge (a ticket line without slot id used to make a second row). Separate orders on the same room, start and phone stay visible and get a "Possible duplicate" label. The 20:00 case on 9 Dec could not be checked against live data from this session (its Quinbook login predates Rik's rights change).
 - Risk accepted for now (orchestrator, 2026-12-09): someone at a room computer could scan another host's link QR and receive their messages; the bot names the person it linked, /ontkoppel undoes it, OS's list wins.
