@@ -237,6 +237,43 @@ cockpit reads from OS.
 - Cockpit down: the OS page shows "Cockpit unreachable" per section, with the error code; nothing breaks in OS.
 - OS down: the cockpit is unaffected; only editing is unavailable.
 
+### A.9 Notices from OS (v1.1 draft, 2026-12-09)
+
+Status: **draft**. Built on the cockpit side (branch `stream/mvp`); OS form follows in a later stream.
+Decided by Rik: OS first, Telegram second, one shared list. No hard cap per room: faults first, the rest rotate.
+v1 calls keep working; v1.1 only adds fields and two methods.
+
+**Notice object, added fields** (A.5 fields stay; `expiresAt` = `endAt`):
+
+| Field | Type | Meaning |
+|---|---|---|
+| `priority` | `fault` \| `high` \| `normal` | Display order. A fault shows always; `high` and `normal` rotate (8 s each) when there are several. |
+| `startAt` | ISO 8601 UTC | When it appears. Default: now. At most 30 days ahead. |
+| `endAt` | ISO 8601 UTC | When it disappears. Default: `startAt` + 48 h (`fault`: + 14 days). Longer is refused, not trimmed. |
+| `source` | `os` \| `telegram` | Where it came from. |
+| `updatedAt`, `updatedBy` | ISO / actor e-mail, or `null` | Last edit. |
+| `status` | adds `scheduled` | `startAt` is in the future. `GET /notices?status=active` leaves scheduled ones out; `status=all` includes them. |
+
+`postedBy` is `{ "email": "<actor>" }` for OS notices and `{ "telegramUserId", "name" }` for Telegram notices.
+
+**`POST /notices`** (requires `Idempotency-Key`). Body:
+
+```json
+{ "text": "Architect: vandaag alleen NL-spellen.", "rooms": ["architect"], "priority": "high",
+  "startAt": "2026-12-10T08:00:00.000Z", "endAt": "2026-12-10T22:00:00.000Z" }
+```
+
+- `text` required, 1 to 200 characters (whitespace collapsed). `rooms`: `[]` or omitted = all rooms; otherwise known room ids.
+- `priority` default `normal`. `startAt`, `endAt` optional (defaults above). `source` is set to `os` by the cockpit.
+- `201` with `{ "notice": { ... } }`. `422 validation_failed` with `details.errors[]` (same shape as A.4).
+
+**`PATCH /notices/{id}`** (requires `Idempotency-Key`). Any subset of `text`, `rooms`, `priority`, `startAt`, `endAt`;
+other fields are `422`. Missing fields keep their value. If a priority change makes the current end too far away
+(fault to normal), the end moves to `startAt` + 48 h. `200` with `{ "notice": { ... } }`. `404 not_found` for an unknown id,
+`409 not_editable` for a deleted notice.
+
+**Content rules** stay with the poster: no customer data in notices. The cockpit escapes all text on screen.
+
 ---
 
 ## Part B. OS-side plan

@@ -34,7 +34,7 @@ test('hosts now and next per room; greeting by hour', () => {
 
 test('render: escapes customer text, shows note, unpaid amount, links; desk shows two columns', () => {
   const rows = [g('vault', '12:00', '13:00', { firstName: '<img src=x>', note: 'Spelers toegevoegd\nlet op', unpaid: true, toPay: 10 }), g('architect', '12:15', '13:15', { language: 'en' })];
-  const m = buildModel({ view: resolveView({ desk: 'vault-architect' }), now: `${D}T11:00:00`, today: D, tomorrowDate: '2026-12-13', hour: 11, bookings: rows, tomorrow: [], shifts: [], notices: [{ text: 'Vault: deur <klemt>', kind: 'notice', rooms: ['vault'] }], settings: { staticTexts: { onCall: 'Bel Gunnar', captains: { vault: 'Sanne' } } } });
+  const m = buildModel({ view: resolveView({ desk: 'vault-architect' }), now: `${D}T11:00:00`, today: D, tomorrowDate: '2026-12-13', hour: 11, bookings: rows, tomorrow: [], shifts: [], notices: [{ text: 'Vault: deur <klemt>', priority: 'normal', rooms: ['vault'] }], settings: { staticTexts: { onCall: 'Bel Gunnar', captains: { vault: 'Sanne' } } } });
   const page = renderPage(m, 'desk=vault-architect');
   assert.ok(!page.includes('<img src=x>')); assert.ok(page.includes('&lt;img src=x&gt;'));
   assert.ok(page.includes('Spelers toegevoegd<br>let op'));

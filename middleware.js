@@ -41,6 +41,7 @@ export default async function middleware(request) {
 <p>Deze pagina werkt alleen op de computers van Sherlocked. Dit netwerk staat niet op de lijst.</p>
 <p>Jouw IP: <code>${safeIp}</code></p>
 <p>Hoort dit wel te werken? Vraag een beheerder (Marcello of Rik) om dit adres in Sherlocked OS toe te voegen, onder IP whitelisting.</p>
+<p>Het adres van de cockpit is cockpit.sherlocked.nl, gevolgd door de kamer (bijvoorbeeld /vault).</p>
 <p><a href="/login">Inloggen als beheerder</a></p></body>`,
     { status: 403, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } },
   );

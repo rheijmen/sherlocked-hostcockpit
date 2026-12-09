@@ -91,7 +91,7 @@ test('settings: GET shape, PUT with version check, validation, idempotency', asy
 
 test('notices: list active/all, soft delete, idempotent delete, 404', async () => {
   const { deps, kv } = setup();
-  const a = await createNotice({ text: 'Vault: lock 3 sticks.', rooms: ['vault'], postedBy: { telegramUserId: 1, name: 'Sanne' } }, { kv, now: NOW - 3600_000 });
+  const a = await createNotice({ text: 'Vault: lock 3 sticks.', rooms: ['vault'], source: 'telegram', postedBy: { telegramUserId: 1, name: 'Sanne' } }, { kv, now: NOW - 3600_000 });
   await createNotice({ text: 'Old one', rooms: [] }, { kv, now: NOW - 49 * 3600_000 }); // expired
   let list = await (await handleAdmin(req('GET', '/api/admin/v1/notices'), 'notices', deps)).json();
   assert.deepEqual(list.notices.map((n) => n.text), ['Vault: lock 3 sticks.']);
@@ -119,4 +119,33 @@ test('integrations: all five, in order, states from own calls, errors sanitized'
   assert.deepEqual(b.integrations.map((i) => [i.id, i.state]), [['quinbook', 'ok'], ['l1nda', 'failing'], ['voys', 'unknown'], ['telegram', 'unknown'], ['make', 'unknown']]);
   const err = b.integrations[1].lastError;
   assert.ok(!/secret123|abc|0612345678|https/.test(err), err);
+});
+
+test('v1.1 draft: POST creates (source os, actor as poster), PATCH edits, deleted is not editable', async () => {
+  const { deps } = setup();
+  let t = Math.floor(NOW / 1000) - 10;
+  const body = JSON.stringify({ text: 'Architect: NL vandaag', rooms: ['architect'], priority: 'high' });
+  assert.equal((await handleAdmin(req('POST', '/api/admin/v1/notices', { body, ts: t++ }), 'notices', deps)).status, 400, 'needs Idempotency-Key');
+  const idem = randomUUID();
+  const c = await handleAdmin(req('POST', '/api/admin/v1/notices', { body, idem, ts: t++ }), 'notices', deps);
+  assert.equal(c.status, 201);
+  const n = (await c.json()).notice;
+  assert.equal(n.source, 'os'); assert.deepEqual(n.postedBy, { email: 'rik@example.com' }); assert.equal(n.status, 'active');
+  const again = await handleAdmin(req('POST', '/api/admin/v1/notices', { body, idem, ts: t++ }), 'notices', deps);
+  assert.equal((await again.json()).notice.id, n.id, 'retry with the same key does not create a second notice');
+  const list = await (await handleAdmin(req('GET', '/api/admin/v1/notices', { ts: t++ }), 'notices', deps)).json();
+  assert.equal(list.notices.length, 1);
+
+  const bad = await handleAdmin(req('POST', '/api/admin/v1/notices', { body: JSON.stringify({ text: '', rooms: ['mars'] }), idem: randomUUID(), ts: t++ }), 'notices', deps);
+  assert.equal(bad.status, 422); assert.deepEqual((await bad.json()).error.details.errors.map((e) => e.path), ['text', 'rooms']);
+
+  const path = `/api/admin/v1/notices/${n.id}`;
+  const p = await handleAdmin(req('PATCH', path, { body: JSON.stringify({ rooms: [] }), idem: randomUUID(), ts: t++ }), 'notice', deps);
+  assert.equal(p.status, 200); assert.deepEqual((await p.json()).notice.rooms, []);
+  const pu = await handleAdmin(req('PATCH', path, { body: JSON.stringify({ source: 'telegram' }), idem: randomUUID(), ts: t++ }), 'notice', deps);
+  assert.equal(pu.status, 422);
+  await handleAdmin(req('DELETE', path, { idem: randomUUID(), ts: t++ }), 'notice', deps);
+  const pd = await handleAdmin(req('PATCH', path, { body: JSON.stringify({ text: 'x' }), idem: randomUUID(), ts: t++ }), 'notice', deps);
+  assert.equal(pd.status, 409); assert.equal((await pd.json()).error.code, 'not_editable');
+  assert.equal((await handleAdmin(req('PATCH', '/api/admin/v1/notices/ntc_NOPE', { body: '{"text":"x"}', idem: randomUUID(), ts: t++ }), 'notice', deps)).status, 404);
 });

@@ -16,13 +16,16 @@ Branch: `stream/mvp`. Vercel project `sherlocked-hostcockpit`. Preview deploymen
 Run tests: `npm test` (fake data only).
 
 ## Design
+- Canonical URL: `https://cockpit.sherlocked.nl` (domain added to the Vercel project; DNS at one.com still to be set by Rik). `*.vercel.app` keeps working; nothing in the code depends on the host name.
+- Vault/Architect desk: two computers (Rik). Default for both is the combined view `/desk/vault-architect`; single-room URLs stay.
+- Notices v1.1 (draft in `docs/os-admin-api.md` A.9, cockpit side built): OS creates (POST) and edits (PATCH) notices with priority, startAt, endAt; one shared list with Telegram. Faults always shown, the rest rotate every 8 s, no cap.
 - Plain Vercel functions plus Routing Middleware, no framework. One dependency (`@vercel/functions`).
 - Rooms, locations and desks in `lib/rooms.js`. URLs: `/vault`, `/architect`, `/alchemist`, `/brain-fog`, `/desk/vault-architect`. Works for one or two computers at the shared desk.
 - Access: middleware reads `cockpit_settings.settings.ipWhitelist` from Edge Config (30 s cache), falls back to `ALLOWED_IPS`. Else admin cookie from `/login` (password `ADMIN_LOGIN_SECRET`, 12 h, 5 tries per 10 min). Exempt: `/api/admin/*`, `/api/telegram`, `/api/voys/*`, `/login`.
 - Bookings: Quinbook orders list by play date plus one detail call per room order (note, per-item slot time, language, real paid amount). One row per room per slot. No server copy beyond a 60 s in-memory dedupe. The browser keeps the last good screen when a refresh fails and shows "Verversen mislukt" with the time and a Quinbook link. A fresh page during a Quinbook outage renders the room shell with roster, notices, an error line and links to Quinbook for today and tomorrow (tested).
 - Roster: L1nda layer metrics per room plus the reset layer, 10 min cache, first name and times only.
 - Refresh: whole page block every 5 min, notices bar every 60 s.
-- Notices store `lib/notices.js`: 48 h, faults max 14 days, kept 24 h after expiry for OS history. `createNotice()` is the seam for whichever source is chosen (Telegram, OS or both).
+- Notices store `lib/notices.js`: normal/high max 48 h, faults max 14 days, schedulable up to 30 days ahead, kept 24 h after the end for OS history. `createNotice()`/`updateNotice()` are the seam; the Telegram webhook will call the same functions.
 - Settings document in Edge Config key `cockpit_settings`: `{version, updatedAt, updatedBy, settings:{ipWhitelist, posters}, staticTexts:{onCall, captains}}`. `staticTexts` is outside contract v1; PUT /settings keeps it. OS needs a v1.1 field to edit it.
 - Styling in `lib/theme.js` (CSS variables, `--accent` per room).
 
