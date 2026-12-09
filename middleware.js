@@ -1,9 +1,11 @@
 // Routing Middleware: every request passes here first.
-// Allowed: whitelisted IP (Edge Config settings, falling back to ALLOWED_IPS), or a valid admin login cookie.
+// Allowed: whitelisted IP (Edge Config settings, falling back to ALLOWED_IPS), or a valid admin cookie
+// (from the one-time e-mail link, see lib/access-request.js).
 // Exempt paths carry their own secret checks (see lib/access.js).
 import { ipAddress, next } from '@vercel/functions';
 import { isExemptPath, isIpAllowed, parseIpList, readCookie, verifyAdminCookieValue, ADMIN_COOKIE } from './lib/access.js';
 import { readEdgeConfigItem, SETTINGS_KEY } from './lib/edge-config.js';
+import { renderBlockedPage } from './lib/blocked.js';
 
 export const config = { matcher: '/:path*' };
 
@@ -31,18 +33,7 @@ export default async function middleware(request) {
   if (isIpAllowed(ip, await whitelist())) return next();
 
   const cookie = readCookie(request.headers.get('cookie'), ADMIN_COOKIE);
-  if (await verifyAdminCookieValue(process.env.ADMIN_LOGIN_SECRET, cookie)) return next();
+  if (await verifyAdminCookieValue(process.env.COCKPIT_COOKIE_SECRET, cookie)) return next();
 
-  const safeIp = ip.replace(/[^0-9a-fA-F:.]/g, '');
-  return new Response(
-    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Geen toegang</title>
-<body style="font-family:system-ui;padding:2rem;max-width:40rem">
-<h1>Geen toegang</h1>
-<p>Deze pagina werkt alleen op de computers van Sherlocked. Dit netwerk staat niet op de lijst.</p>
-<p>Jouw IP: <code>${safeIp}</code></p>
-<p>Hoort dit wel te werken? Vraag een beheerder (Marcello of Rik) om dit adres in Sherlocked OS toe te voegen, onder IP whitelisting.</p>
-<p>Het adres van de cockpit is cockpit.sherlocked.nl, gevolgd door de kamer (bijvoorbeeld /vault).</p>
-<p><a href="/login">Inloggen als beheerder</a></p></body>`,
-    { status: 403, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } },
-  );
+  return renderBlockedPage({ ip });
 }

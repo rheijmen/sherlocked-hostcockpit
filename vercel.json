@@ -16,6 +16,10 @@
       "destination": "/api/page?room=:room"
     },
     {
+      "source": "/login/verify",
+      "destination": "/api/login-verify"
+    },
+    {
       "source": "/login",
       "destination": "/api/login"
     }

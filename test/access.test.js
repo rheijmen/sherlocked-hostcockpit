@@ -4,8 +4,8 @@ import { isExemptPath, isIpAllowed, parseIpList, makeAdminCookieValue, verifyAdm
 import { parseConnectionString, readEdgeConfigItem } from '../lib/edge-config.js';
 
 test('exempt paths: admin API, webhooks and login only', () => {
-  for (const p of ['/api/admin/v1/settings', '/api/telegram', '/api/voys/abc', '/login', '/api/login']) assert.equal(isExemptPath(p), true, p);
-  for (const p of ['/', '/vault', '/api/view', '/api/administrator', '/desk/vault-architect', '/loginx']) assert.equal(isExemptPath(p), false, p);
+  for (const p of ['/api/admin/v1/settings', '/api/telegram', '/api/voys/abc', '/login', '/api/login', '/login/verify', '/api/login-verify', '/brand/sherlocked-os-logo@288.png']) assert.equal(isExemptPath(p), true, p);
+  for (const p of ['/', '/vault', '/api/view', '/api/administrator', '/desk/vault-architect', '/loginx', '/brand/../api/view', '/login/verify/x', '/api/feedback']) assert.equal(isExemptPath(p), false, p);
 });
 
 test('IP whitelist matching (documentation ranges only)', () => {
@@ -20,12 +20,12 @@ test('IP whitelist matching (documentation ranges only)', () => {
 });
 
 test('admin cookie: valid, expired, tampered, wrong secret', async () => {
-  const secret = 'test-secret-not-real-0123456789';
+  const secret = 'test-secret-not-real-0123456789abcdef';
   const v = await makeAdminCookieValue(secret, 1_000);
   assert.equal(await verifyAdminCookieValue(secret, v, 2_000), true);
   assert.equal(await verifyAdminCookieValue(secret, v, 1_000 + 13 * 3600 * 1000), false);
   assert.equal(await verifyAdminCookieValue(secret, v.replace(/.$/, (c) => (c === 'a' ? 'b' : 'a')), 2_000), false);
-  assert.equal(await verifyAdminCookieValue('another-secret-0123456789', v, 2_000), false);
+  assert.equal(await verifyAdminCookieValue('another-secret-0123456789abcdefghij', v, 2_000), false);
   assert.equal(await verifyAdminCookieValue('', v, 2_000), false);
   assert.equal(readCookie('a=1; cockpit_admin=x.y; b=2', 'cockpit_admin'), 'x.y');
 });

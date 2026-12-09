@@ -21,7 +21,9 @@ Run tests: `npm test` (fake data only).
 - Notices v1.1 (draft in `docs/os-admin-api.md` A.9, cockpit side built): OS creates (POST) and edits (PATCH) notices with priority, startAt, endAt; one shared list with Telegram. Faults always shown, the rest rotate every 8 s, no cap.
 - Plain Vercel functions plus Routing Middleware, no framework. One dependency (`@vercel/functions`).
 - Rooms, locations and desks in `lib/rooms.js`. URLs: `/vault`, `/architect`, `/alchemist`, `/brain-fog`, `/desk/vault-architect`. Works for one or two computers at the shared desk.
-- Access: middleware reads `cockpit_settings.settings.ipWhitelist` from Edge Config (30 s cache), falls back to `ALLOWED_IPS`. Else admin cookie from `/login` (password `ADMIN_LOGIN_SECRET`, 12 h, 5 tries per 10 min). Exempt: `/api/admin/*`, `/api/telegram`, `/api/voys/*`, `/login`.
+- Access: middleware reads `cockpit_settings.settings.ipWhitelist` from Edge Config (30 s cache), falls back to `ALLOWED_IPS`. Else the admin cookie (12 h, signed with `COCKPIT_COOKIE_SECRET`).
+- Blocked page (2026-12-09, replaces the shared password): OS look and logo, visitor IP, "Ben je admin? Vul je e-mailadres in." Always the same neutral answer. Admin (settings.adminEmails, env `ADMIN_EMAILS` fallback): one-time link, 15 min, single use, hashed in the store; the link opens a confirm button (so mail scanners cannot burn it) and sets the cookie for that browser only; the whitelist is untouched. Others: "ask an admin" mail, no link, no names; optional allowed domains. Limits: 3/address/h, 10/IP/h, 200/day; if the store is down no mail goes out. No break-glass password: when mail is down, admins at the Beurs are whitelisted anyway, and the whitelist can be changed in OS or Vercel.
+- Exempt from the IP check: `/api/admin/*`, `/api/telegram`, `/api/voys/*`, `/login`, `/login/verify`, `/brand/*` (logo).
 - Bookings: Quinbook orders list by play date plus one detail call per room order (note, per-item slot time, language, real paid amount). One row per room per slot. No server copy beyond a 60 s in-memory dedupe. The browser keeps the last good screen when a refresh fails and shows "Verversen mislukt" with the time and a Quinbook link. A fresh page during a Quinbook outage renders the room shell with roster, notices, an error line and links to Quinbook for today and tomorrow (tested).
 - Roster: L1nda layer metrics per room plus the reset layer, 10 min cache, first name and times only.
 - Refresh: whole page block every 5 min, notices bar every 60 s.
@@ -43,10 +45,10 @@ Run tests: `npm test` (fake data only).
 | Whitelisted visitor sees the page | Not proven: needs a whitelisted network, plus Quinbook and L1nda keys in Vercel |
 
 ## Needs from Rik
-1. Env vars in the Vercel project (Sensitive, Production and Preview): `QUINBOOK_BASE_URL`, `QUINBOOK_CLIENT_ID`, `QUINBOOK_CLIENT_SECRET`, `L1NDA_API_KEY`, `ADMIN_LOGIN_SECRET` (long random), `HOST_COCKPIT_ADMIN_SECRET` (`openssl rand -hex 32`, same value in OS).
+1. Env vars in the Vercel project (Sensitive, Production and Preview): `QUINBOOK_BASE_URL`, `QUINBOOK_CLIENT_ID`, `QUINBOOK_CLIENT_SECRET`, `L1NDA_API_KEY`, `COCKPIT_COOKIE_SECRET` (`openssl rand -hex 32`), `HOST_COCKPIT_ADMIN_SECRET` (`openssl rand -hex 32`, same value in OS), `ADMIN_EMAILS` (until OS syncs the list).
 2. `VERCEL_API_TOKEN` (scope: team Sherlocked) for Edge Config writes from PUT /settings.
 3. Upstash Redis via Vercel Marketplace, connected to the project (sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`).
-4. Feedback mail: `RESEND_API_KEY`, `FEEDBACK_FROM` (verified sender domain), `FEEDBACK_TO`.
+4. Mail: `RESEND_API_KEY`, `MAIL_FROM` (verified sender domain), `FEEDBACK_TO`.
 
 ## Open
 - Element 7 (open shift requests): not in the L1nda public API. Phase 2 or out.

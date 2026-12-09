@@ -149,3 +149,18 @@ test('v1.1 draft: POST creates (source os, actor as poster), PATCH edits, delete
   assert.equal(pd.status, 409); assert.equal((await pd.json()).error.code, 'not_editable');
   assert.equal((await handleAdmin(req('PATCH', '/api/admin/v1/notices/ntc_NOPE', { body: '{"text":"x"}', idem: randomUUID(), ts: t++ }), 'notice', deps)).status, 404);
 });
+
+test('v1.1 draft settings: adminEmails and allowedMailDomains validated, kept when omitted', async () => {
+  const { deps, getDoc } = setup();
+  let t = Math.floor(NOW / 1000) - 20;
+  const body = JSON.stringify({ version: 7, settings: { ipWhitelist: [{ ip: '203.0.113.10' }], posters: [], adminEmails: ['Rik@Example.com'], allowedMailDomains: ['example.com'] } });
+  const r = await handleAdmin(req('PUT', '/api/admin/v1/settings', { body, idem: randomUUID(), ts: t++ }), 'settings', deps);
+  assert.equal(r.status, 200);
+  assert.deepEqual((await r.json()).settings.adminEmails, ['rik@example.com']);
+  const body2 = JSON.stringify({ version: 8, settings: { ipWhitelist: [{ ip: '203.0.113.10' }], posters: [] } });
+  await handleAdmin(req('PUT', '/api/admin/v1/settings', { body: body2, idem: randomUUID(), ts: t++ }), 'settings', deps);
+  assert.deepEqual(getDoc().settings.adminEmails, ['rik@example.com'], 'omitted list is kept');
+  const bad = JSON.stringify({ version: 9, settings: { ipWhitelist: [{ ip: '203.0.113.10' }], posters: [], adminEmails: ['nope'], allowedMailDomains: ['not a domain'] } });
+  const b = await handleAdmin(req('PUT', '/api/admin/v1/settings', { body: bad, idem: randomUUID(), ts: t++ }), 'settings', deps);
+  assert.deepEqual((await b.json()).error.details.errors.map((e) => e.path), ['adminEmails[0]', 'allowedMailDomains[0]']);
+});

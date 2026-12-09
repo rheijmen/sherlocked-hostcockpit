@@ -274,6 +274,23 @@ other fields are `422`. Missing fields keep their value. If a priority change ma
 
 **Content rules** stay with the poster: no customer data in notices. The cockpit escapes all text on screen.
 
+### A.10 Settings: admin e-mails for the blocked page (v1.1 draft, 2026-12-09)
+
+Status: **draft**, cockpit side built. Lets OS sync its admin list to the cockpit; OS login itself is unchanged.
+Both fields are optional in `PUT /settings`: omitted = keep the current value. `GET /settings` always returns them.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `settings.adminEmails` | string[] | Lowercased e-mail addresses that get a one-time admin link from the blocked page. Empty = cockpit falls back to env `ADMIN_EMAILS`. |
+| `settings.allowedMailDomains` | string[] | If not empty, the "ask an admin" mail to non-admins only goes to these domains. Empty = any domain. |
+
+Validation: valid addresses/domains, no duplicate addresses; errors as in A.4 (`adminEmails[0]` etc.).
+
+How the cockpit uses them (for reference): the blocked page asks "Ben je admin?". Every request gets the same
+neutral answer. An admin address gets a single-use link (15 minutes) that gives that browser 12 hours of access and
+never changes the whitelist; any other address gets a short "ask an admin" mail without links or names.
+Rate limits: 3 per address per hour, 10 per IP per hour, 200 per day.
+
 ---
 
 ## Part B. OS-side plan
