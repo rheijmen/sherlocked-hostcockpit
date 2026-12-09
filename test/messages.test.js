@@ -16,7 +16,7 @@ test('sends to the mapped Telegram user with the room it came from', async () =>
   const r = await handleHostMessage({ employeeId: 11, room: 'vault', view: 'architect', text: 'Kun je even   naar de Vault komen?', ip: '1' }, deps);
   assert.equal(r.status, 200); assert.match(r.message, /Anna/);
   assert.equal(sent[0].chat, 5001);
-  assert.equal(sent[0].text, 'Bericht vanaf de Architect-computer (host cockpit), over de Vault:\nKun je even naar de Vault komen?');
+  assert.equal(sent[0].text, 'Message from the Architect computer (host cockpit), about the Vault:\nKun je even naar de Vault komen?');
 });
 
 test('refuses unknown host, empty/long text, customer data, bad rooms', async () => {
