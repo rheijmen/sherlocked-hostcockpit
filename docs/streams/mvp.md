@@ -41,6 +41,16 @@ Run tests: `npm test` (fake data only).
 - Settings document in Edge Config key `cockpit_settings`: `{version, updatedAt, updatedBy, settings:{ipWhitelist, posters}, staticTexts:{onCall, captains}}`. `staticTexts` is outside contract v1; PUT /settings keeps it. OS needs a v1.1 field to edit it.
 - Styling in `lib/theme.js` (CSS variables, `--accent` per room).
 
+## Notices bot (Telegram side of element 13), ported 2026-12-09
+- `lib/notice-bot.js`: the spike's rules and AI step (spikes/notices), store calls made async. Order unchanged: fixed rules, then the Make AI step (8 s timeout, key header `x-make-apikey`, tolerant JSON extraction, `validateAiReply`), then the fixed rules again.
+- `lib/notice-bot-store.js`: maps the bot onto the one shared notices list (`lib/notices.js`), so Telegram and OS notices are the same records. `source: telegram`, `postedBy: {telegramUserId, name}`. The Telegram message ref is stored on the record (not in the API) so an edit replaces and `/weg` removes it.
+- Room ids: people type `/brainfog`; the store writes `brain-fog`. `/timecrimes`, `/parlay` and AI answers naming those rooms get "staat niet op de cockpit" (Make prompt unchanged).
+- Who may post: OS `settings.posters` (cockpit room ids); env `TELEGRAM_CAPTAIN_ROOMS` / `TELEGRAM_CS_IDS` / `TELEGRAM_ADMIN_IDS` only while that list is empty.
+- Routing in `/api/telegram`: private link commands (`/start <code>`, `/koppel`, `/ontkoppel`) first, everything else to the notices bot. Each reply is sent to the chat it came from.
+- Off switch: the bot does nothing until `TELEGRAM_ALLOWED_CHAT_ID` is set (and the webhook itself is not registered yet). Without `NOTICES_AI_WEBHOOK_URL`, room commands post the original text and plain words get the retry message.
+- Choices made here (tell me if you want them different): max notices per room is 50 as a safety value (Rik: no hard cap); `/opgelost vault` on a fault that covers several rooms only removes the Vault from it; a fault for all rooms is only cleared by `/opgelost alle` (management).
+- Tests: the 24 spike tests are ported (the old `createServer` HTTP test is replaced by route and secret tests), plus 8 wiring tests.
+
 ## Done in Vercel
 - Edge Config store `hostcockpit-settings` (team Sherlocked) created 2026-12-09, seeded with the current ALLOWED_IPS (values not in git). Connected: `EDGE_CONFIG` (read token, Sensitive), `EDGE_CONFIG_ID`, `VERCEL_TEAM_ID` set for Production and Preview. Production still runs the access spike, which reads only `ALLOWED_IPS`, so nothing changed there.
 - Preview deployments from branch `stream/mvp` (alias `sherlocked-hostcockpit-git-stream-mvp-sherlocked.vercel.app`). Deploys go through the Vercel GitHub connection, not inlined files.

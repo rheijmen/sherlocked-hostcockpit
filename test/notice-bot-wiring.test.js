@@ -1,0 +1,119 @@
+// Notices bot wired into the cockpit: store adapter over lib/notices.js, config, routing and secret check.
+// Synthetic updates and fake ids only; memory KV; no network.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createMemoryKv } from '../lib/kv.js';
+import { listNotices, noticesForRooms, createNotice } from '../lib/notices.js';
+import { processUpdate, createStore } from '../lib/notice-bot.js';
+import { createKvNoticeStore, noticeBotConfig } from '../lib/notice-bot-store.js';
+import { handleTelegramUpdate, webhookAuthorised } from '../lib/telegram.js';
+
+const CHAT = -1009999999999, CAPTAIN = 2, ADMIN = 1, CS = 4;
+const config = { allowedChatId: CHAT, captainRooms: { [CAPTAIN]: ['vault', 'brainfog'] }, csIds: [CS], adminIds: [ADMIN] };
+let id = 500000;
+const msg = (uid, text, extra = {}) => ({ update_id: id, message: { message_id: id++, date: Math.floor(Date.now() / 1000), chat: { id: CHAT, type: 'supergroup' }, from: { id: uid, first_name: 'Test' }, text, ...extra } });
+const down = async () => { throw new Error('ai down'); };
+const setup = () => { const kv = createMemoryKv(); return { kv, store: createKvNoticeStore({ kv }) }; };
+
+test('rooms not on the cockpit are refused: command, fault, plain words and AI answer', async () => {
+  const store = createStore();
+  for (const t of ['/timecrimes Lamp kapot', '/storing parlay Deur klemt', '/opgelost timecrimes']) {
+    const out = await processUpdate(msg(ADMIN, t), { config, store, ai: down });
+    assert.equal(out.accepted, false); assert.match(out.replies[0], /niet op de cockpit/);
+  }
+  const plain = await processUpdate(msg(CS, 'lamp in time crimes is kapot'), { config, store, ai: down });
+  assert.match(plain.replies[0], /Time Crimes staat niet op de cockpit/);
+  const ai = async () => ({ is_notice: true, rooms: ['parlay'], kind: 'message', line: 'Parlay: lamp kapot.' });
+  const viaAi = await processUpdate(msg(CS, 'lamp boven is kapot'), { config, store, ai });
+  assert.match(viaAi.replies[0], /Parlay-1 staat niet op de cockpit/);
+  assert.equal(store.size(), 0);
+});
+
+test('a Telegram notice lands in the shared notices list with cockpit room ids', async () => {
+  const { kv, store } = setup();
+  const out = await processUpdate(msg(CAPTAIN, '/brainfog Kist 2 klemt'), { config, store, ai: down });
+  assert.equal(out.accepted, true);
+  const [n] = await listNotices({}, { kv });
+  assert.deepEqual(n.rooms, ['brain-fog']); assert.equal(n.source, 'telegram'); assert.equal(n.priority, 'normal');
+  assert.deepEqual(n.postedBy, { telegramUserId: CAPTAIN, name: 'Test' });
+  assert.equal(n.telegramRef, undefined, 'the message ref stays out of the API shape');
+  assert.equal((await noticesForRooms(['brain-fog'], { kv })).length, 1);
+  await processUpdate(msg(ADMIN, '/storing alle Wifi ligt eruit'), { config, store, ai: down });
+  const all = await noticesForRooms(['vault'], { kv });
+  assert.equal(all[0].priority, 'fault'); assert.deepEqual(all[0].rooms, []);
+});
+
+test('edit replaces, /weg removes, both through the shared list', async () => {
+  const { kv, store } = setup();
+  const u = msg(CAPTAIN, '/vault Eerste versie');
+  await processUpdate(u, { config, store, ai: down });
+  await processUpdate({ update_id: 1, edited_message: { ...u.message, text: '/vault Tweede versie' } }, { config, store, ai: down });
+  const list = await listNotices({}, { kv });
+  assert.equal(list.length, 1); assert.equal(list[0].text, 'Tweede versie'); assert.equal(list[0].updatedBy, `telegram:${CAPTAIN}`);
+  const w = await processUpdate(msg(CAPTAIN, '/weg', { reply_to_message: { message_id: u.message.message_id } }), { config, store, ai: down });
+  assert.equal(w.accepted, true);
+  assert.equal((await listNotices({}, { kv })).length, 0);
+  assert.equal((await listNotices({ status: 'all' }, { kv }))[0].deletedBy, `telegram:${CAPTAIN}`);
+});
+
+test('/opgelost clears the room from faults; an OS fault on two rooms keeps the other room', async () => {
+  const { kv, store } = setup();
+  await createNotice({ text: 'Stroom wisselt', rooms: ['vault', 'architect'], priority: 'fault', source: 'os', postedBy: { email: 'os@example.invalid' } }, { kv });
+  await processUpdate(msg(CAPTAIN, '/storing vault Deur 2 klemt'), { config, store, ai: down });
+  await processUpdate(msg(CAPTAIN, '/opgelost vault'), { config, store, ai: down });
+  const left = await listNotices({}, { kv });
+  assert.equal(left.length, 1); assert.deepEqual(left[0].rooms, ['architect']);
+});
+
+test('duplicates are seen across the shared list; the redirect is remembered for an hour', async () => {
+  const { store } = setup();
+  assert.equal((await processUpdate(msg(CAPTAIN, '/vault Lamp 3 kapot'), { config, store, ai: down })).accepted, true);
+  assert.match((await processUpdate(msg(CAPTAIN, '/vault lamp 3 KAPOT'), { config, store, ai: down })).replies[0], /staat er al/);
+  assert.equal(await store.reminderDue(CAPTAIN), true);
+  assert.equal(await store.reminderDue(CAPTAIN), false);
+});
+
+test('config: OS posters win over env, brain-fog maps to the bot key', () => {
+  const env = { TELEGRAM_ALLOWED_CHAT_ID: String(CHAT), TELEGRAM_CAPTAIN_ROOMS: '7:vault', TELEGRAM_CS_IDS: '8', TELEGRAM_ADMIN_IDS: '9' };
+  const fromEnv = noticeBotConfig({ settings: { posters: [] } }, env);
+  assert.deepEqual(fromEnv, { allowedChatId: CHAT, captainRooms: { 7: ['vault'] }, csIds: [8], adminIds: [9] });
+  const doc = { settings: { posters: [
+    { telegramUserId: 11, name: 'A', role: 'captain', rooms: ['brain-fog', 'vault'] },
+    { telegramUserId: 12, name: 'B', role: 'customer_service', rooms: [] },
+    { telegramUserId: 13, name: 'C', role: 'management', rooms: [] }] } };
+  assert.deepEqual(noticeBotConfig(doc, env), { allowedChatId: CHAT, captainRooms: { 11: ['brainfog', 'vault'] }, csIds: [12], adminIds: [13] });
+  assert.equal(noticeBotConfig(doc, {}).allowedChatId, null);
+});
+
+test('routing: link commands first, group messages to the notices bot, inactive without a chat id', async () => {
+  const kv = createMemoryKv();
+  const sent = [];
+  const send = async (chatId, text) => { sent.push({ chatId, text }); };
+  const env = { TELEGRAM_ALLOWED_CHAT_ID: String(CHAT) };
+  const deps = { kv, config, ai: down, store: createKvNoticeStore({ kv }) };
+  // private /koppel goes to the link flow, not the notices bot
+  const dm = msg(CAPTAIN, '/koppel'); dm.message.chat = { id: CAPTAIN, type: 'private' };
+  assert.match(await handleTelegramUpdate(dm, { env, send, deps }), /QR-code/);
+  // group notice command reaches the notices bot and gets one reply in the group
+  const out = await handleTelegramUpdate(msg(CAPTAIN, '/vault Lamp 3 flikkert'), { env, send, deps });
+  assert.equal(out.accepted, true);
+  assert.equal(sent.at(-1).chatId, CHAT); assert.match(sent.at(-1).text, /Op het scherm: The Vault/);
+  assert.equal((await listNotices({}, { kv })).length, 1);
+  // a private non-link message gets the redirect, nothing stored
+  const dm2 = msg(CAPTAIN, 'hoi'); dm2.message.chat = { id: CAPTAIN, type: 'private' };
+  const r = await handleTelegramUpdate(dm2, { env, send, deps });
+  assert.equal(r.accepted, false); assert.match(sent.at(-1).text, /hostdesk-bot/);
+  // without TELEGRAM_ALLOWED_CHAT_ID the pipeline stays off
+  const before = sent.length;
+  const off = await handleTelegramUpdate(msg(CAPTAIN, '/vault Iets anders'), { env: {}, send, deps: { kv, ai: down, settings: { settings: { posters: [] } } } });
+  assert.equal(off, null); assert.equal(sent.length, before);
+});
+
+test('webhook secret: missing, short or wrong is refused', () => {
+  const req = (h) => new Request('https://example.invalid/api/telegram', { method: 'POST', headers: h });
+  const env = { TELEGRAM_WEBHOOK_SECRET: 'test-secret-not-real-1234' };
+  assert.equal(webhookAuthorised(req({}), env), false);
+  assert.equal(webhookAuthorised(req({ 'x-telegram-bot-api-secret-token': 'wrong' }), env), false);
+  assert.equal(webhookAuthorised(req({ 'x-telegram-bot-api-secret-token': 'short' }), { TELEGRAM_WEBHOOK_SECRET: 'short' }), false);
+  assert.equal(webhookAuthorised(req({ 'x-telegram-bot-api-secret-token': 'test-secret-not-real-1234' }), env), true);
+});
