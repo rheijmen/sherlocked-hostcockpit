@@ -54,10 +54,10 @@ test('update: partial change keeps the rest; priority change re-checks the span'
   await assert.rejects(updateNotice('ntc_NOPE', { text: 'x' }, 'a', { kv, now }), (e) => e.code === 'not_found');
 });
 
-test('render: faults always shown, the rest rotate one at a time, text escaped', () => {
+test('render: one line at a time with arrows, faults first, text escaped', () => {
   const html = renderNotices([
     { text: 'Storing <x>', priority: 'fault' }, { text: 'Een', priority: 'high' }, { text: 'Twee', priority: 'normal' }, { text: 'Drie', priority: 'normal' }]);
   assert.ok(html.includes('<b>Storing:</b> Storing &lt;x&gt;'));
-  assert.equal((html.match(/rot-hidden/g) || []).length, 2);
-  assert.ok(html.includes('1/3'));
+  assert.equal((html.match(/class="notice /g) || []).length, 4); assert.equal((html.match(/ on"/g) || []).length, 1);
+  assert.ok(html.includes('1/4') && html.includes('tk-next'));
 });
