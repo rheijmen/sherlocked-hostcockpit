@@ -5,6 +5,7 @@
 - Webhook `Hostdesk notices AI (cockpit)`, id 4573682. The URL is not written here on purpose: it lets anyone run the scenario. Copy it from the first module in Make.
 - Anthropic connection: the existing `Sherlocked Claude Anthropic` (chosen by Rik).
 - Model: Claude Haiku 5.5, effort Low, temperature 0.2, max 400 tokens. Haiku 5.6 was not yet in Make's model list on 2026-12-08; switch in the dropdown once it appears.
+- Output Format: Text (changed 2026-12-09). The JSON schema option showed a setup error in Make's editor ("Schema: Value must not be empty") even though the schema was stored, so the exact answer format now sits at the end of the system prompt instead. The cockpit validates every answer anyway (`validateAiReply`), so nothing is lost.
 - Response body: `{{first(map(2.content; "text"; "type"; "text"))}}` (the first text block of Claude's answer), header `Content-Type: application/json`.
 - Still to do by Rik: add an API key to the webhook (below), then put URL and key in Vercel.
 
@@ -41,7 +42,7 @@ Checked on 2026-12-08 via the Make connector: the three modules exist; "Create a
    - Show advanced settings:
      - System Prompt: paste the prompt below.
      - Temperature: 0.2.
-     - Output Format: JSON schema, with the schema below.
+     - Output Format: Text. (JSON schema caused a setup error in Make's editor; the answer format is in the prompt.)
 4. **Webhook response.** Add **Webhooks > Webhook response**.
    - Status: 200.
    - Body: map the text of the first content block of module 2 (`content[1].text` in the mapping panel).
@@ -75,10 +76,12 @@ Regels:
 7. Verzin niets wat niet in het bericht staat.
 8. reason: een paar woorden waarom, voor de beheerder.
 
-Antwoord alleen met het JSON-object volgens het schema.
+Antwoordformaat: alleen één JSON-object, zonder tekst ervoor of erna en zonder codeblok, precies met deze velden:
+{"is_notice": true of false, "rooms": [kamersleutels uit de lijst hierboven], "kind": "fault" of "message", "line": "de schermregel", "reason": "korte reden"}
+Bij is_notice false: rooms is [], kind is "message", line is "".
 ```
 
-## JSON schema (Output Format)
+## Answer shape (reference; not used as Make Output Format)
 
 ```json
 {
