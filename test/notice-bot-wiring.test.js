@@ -76,12 +76,12 @@ test('duplicates are seen across the shared list; the redirect is remembered for
 test('config: OS posters win over env, brain-fog maps to the bot key', () => {
   const env = { TELEGRAM_ALLOWED_CHAT_ID: String(CHAT), TELEGRAM_CAPTAIN_ROOMS: '7:vault', TELEGRAM_CS_IDS: '8', TELEGRAM_ADMIN_IDS: '9' };
   const fromEnv = noticeBotConfig({ settings: { posters: [] } }, env);
-  assert.deepEqual(fromEnv, { allowedChatId: CHAT, captainRooms: { 7: ['vault'] }, csIds: [8], adminIds: [9] });
+  assert.deepEqual(fromEnv, { allowedChatId: CHAT, captainRooms: { 7: ['vault'] }, csIds: [8], adminIds: [9], helpText: null });
   const doc = { settings: { posters: [
     { telegramUserId: 11, name: 'A', role: 'captain', rooms: ['brain-fog', 'vault'] },
     { telegramUserId: 12, name: 'B', role: 'customer_service', rooms: [] },
     { telegramUserId: 13, name: 'C', role: 'management', rooms: [] }] } };
-  assert.deepEqual(noticeBotConfig(doc, env), { allowedChatId: CHAT, captainRooms: { 11: ['brainfog', 'vault'] }, csIds: [12], adminIds: [13] });
+  assert.deepEqual(noticeBotConfig(doc, env), { allowedChatId: CHAT, captainRooms: { 11: ['brainfog', 'vault'] }, csIds: [12], adminIds: [13], helpText: null });
   assert.equal(noticeBotConfig(doc, {}).allowedChatId, null);
 });
 
@@ -116,4 +116,14 @@ test('webhook secret: missing, short or wrong is refused', () => {
   assert.equal(webhookAuthorised(req({ 'x-telegram-bot-api-secret-token': 'wrong' }), env), false);
   assert.equal(webhookAuthorised(req({ 'x-telegram-bot-api-secret-token': 'short' }), { TELEGRAM_WEBHOOK_SECRET: 'short' }), false);
   assert.equal(webhookAuthorised(req({ 'x-telegram-bot-api-secret-token': 'test-secret-not-real-1234' }), env), true);
+});
+
+test('/help and /regels send the house rules from OS, else the built-in text', async () => {
+  const { HELP_TEXT } = await import('../lib/notice-bot.js');
+  const store = createStore();
+  const withRules = { ...config, helpText: 'Huisregels uit OS, versie 3.' };
+  assert.deepEqual((await processUpdate(msg(CAPTAIN, '/help'), { config: withRules, store, ai: down })).replies, ['Huisregels uit OS, versie 3.']);
+  assert.deepEqual((await processUpdate(msg(CAPTAIN, '/regels'), { config: withRules, store, ai: down })).replies, ['Huisregels uit OS, versie 3.']);
+  assert.deepEqual((await processUpdate(msg(CAPTAIN, '/help'), { config, store, ai: down })).replies, [HELP_TEXT]);
+  assert.equal(noticeBotConfig({ settings: { posters: [] }, staticTexts: { noticeRules: { version: 1, text: 'R' } } }, {}).helpText, 'R');
 });

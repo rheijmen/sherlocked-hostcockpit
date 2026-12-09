@@ -442,3 +442,14 @@ Status: **draft**. Unknown keys inside `settings` are ignored (dropped, not stor
 (the values above). `null` clears the setting; omitted in PUT keeps the current value. The cockpit uses it for
 "now", the end time, the reset and the "(80)" in "1 h 12 left (80)". Source of truth later: Ms Adler (customer
 SSoT), pushed through OS; no cockpit code change needed. Errors as in A.4, e.g. `gameMinutes.vault`.
+
+### A.14 Settings: fixed texts from OS, house rules for notices (implemented 2026-12-09, from OS PR #30)
+
+`PUT /settings` accepts `settings.staticTexts`, merged per key into the stored texts: keys sent replace, keys left
+out keep their value, an omitted `staticTexts` keeps everything. Known keys: `noticeRules` `{ version: int >= 1,
+text: 1..4000 chars }` (owned by OS), and the cockpit's own `openingMessage` `{ nl?, en? }` (max 600 each),
+`language` (`nl` | `en` | null), `onCall` (max 500 or null), `captains` (room id to name, max 60). Any other key
+inside `staticTexts`: 422 with path `staticTexts.<key>`; field errors e.g. `staticTexts.noticeRules.text`.
+`GET /settings` and the PUT response return `settings.staticTexts` (all stored keys, `{}` when empty), so OS can
+check that `noticeRules` came back as sent. The bot's `/help` (and `/regels`) send `noticeRules.text` when present,
+else the built-in `HELP_TEXT`. Nothing is pinned.

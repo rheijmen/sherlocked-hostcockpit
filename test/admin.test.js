@@ -164,3 +164,28 @@ test('v1.1 draft settings: adminEmails and allowedMailDomains validated, kept wh
   const b = await handleAdmin(req('PUT', '/api/admin/v1/settings', { body: bad, idem: randomUUID(), ts: t++ }), 'settings', deps);
   assert.deepEqual((await b.json()).error.details.errors.map((e) => e.path), ['adminEmails[0]', 'allowedMailDomains[0]']);
 });
+
+test('A.14 staticTexts: noticeRules merged per key, returned after PUT, unknown keys 422', async () => {
+  const { deps, getDoc } = setup();
+  getDoc().staticTexts = { onCall: 'x', captains: {}, openingMessage: { nl: 'Hoi {naam}', en: 'Hi {naam}' }, language: 'nl' };
+  const put = async (settings, version) => handleAdmin(req('PUT', '/api/admin/v1/settings', { body: JSON.stringify({ version, settings }), idem: randomUUID() }), 'settings', deps);
+  const base = { ipWhitelist: [{ ip: '203.0.113.10', label: 'Beurs' }], posters: [] };
+  const rules = { version: 3, text: 'Regel 1: kort.\nRegel 2: geen klantgegevens.' };
+  const r = await put({ ...base, staticTexts: { noticeRules: rules } }, 7);
+  assert.equal(r.status, 200);
+  const j = await r.json();
+  assert.deepEqual(j.settings.staticTexts.noticeRules, rules, 'PUT returns what was stored');
+  assert.deepEqual(getDoc().staticTexts.openingMessage, { nl: 'Hoi {naam}', en: 'Hi {naam}' }, 'other keys are kept');
+  assert.equal(getDoc().staticTexts.language, 'nl');
+  const r2 = await put(base, 8);
+  assert.deepEqual((await r2.json()).settings.staticTexts.noticeRules, rules, 'omitted staticTexts keeps everything');
+  const bad = await put({ ...base, staticTexts: { noticeRules: { version: 0, text: '' }, foo: 1 } }, 9);
+  assert.equal(bad.status, 422);
+  const paths = (await bad.json()).error.details.errors.map((e) => e.path);
+  assert.deepEqual(paths.sort(), ['staticTexts.foo', 'staticTexts.noticeRules.text', 'staticTexts.noticeRules.version']);
+  const long = await put({ ...base, staticTexts: { noticeRules: { version: 4, text: 'x'.repeat(4001) } } }, 9);
+  assert.equal(long.status, 422);
+  const empty = setup();
+  const g = await handleAdmin(req('GET', '/api/admin/v1/settings'), 'settings', empty.deps);
+  assert.deepEqual((await g.json()).settings.staticTexts, empty.getDoc().staticTexts || {});
+});
