@@ -177,3 +177,17 @@ test('phone: other rooms and hosts behind the menu button; side-card time sits i
   assert.match(html, /<aside class="side">[\s\S]*class="panel card hosts-deck mobile-only"/, 'hosts deck lives in the menu panel');
   assert.match(html, /<div class="rc-head"><h3>The Architect<\/h3><span class="tleft side" data-bar-label><\/span><\/div>/);
 });
+
+test('OS venue push (production shape, 2026-12-10): index 0 = Monday, turbo lands on Saturday and Sunday', async () => {
+  const { isTurbo } = await import('../lib/rooms.js');
+  const ST = ['standard', 'standard', 'standard', 'standard', 'standard', 'turbo', 'turbo'];
+  const venue = {
+    shiftProfiles: [{ id: 'standard', starts: ['10:00', '18:00'] }, { id: 'turbo', starts: ['09:00', '16:30'] }, { id: 'single', starts: ['10:00'] }],
+    roster: { 12770: { name: 'The Vault', days: ST }, 12943: { name: 'The Architect', days: ST }, 14287: { name: 'The Alchemist', days: ST }, 21097: { name: "Sherlock's Brain Fog", days: Array(7).fill('single') } },
+  };
+  assert.equal(isTurbo('vault', '2026-12-11', venue), false, 'Friday');
+  assert.equal(isTurbo('vault', '2026-12-12', venue), true, 'Saturday');
+  assert.equal(isTurbo('architect', '2026-12-13', venue), true, 'Sunday');
+  assert.equal(isTurbo('vault', '2026-12-14', venue), false, 'Monday');
+  assert.equal(isTurbo('brain-fog', '2026-12-12', venue), false, 'Brain Fog single');
+});
