@@ -70,12 +70,16 @@ test('reset shows the rostered resetter; turbo gap with a resetter counts down t
   assert.doesNotMatch(noResetter, /Resetter:/);
   // Turbo: next group at 19:15 while the 18:00 Vault group runs until 19:20 (5 min overlap)
   const turboRows = [g('vault', '18:00', '19:20'), g('vault', '19:15', '20:35')];
-  const r = resetFor(splitGames(turboRows, `${D}T18:40:00`), `${D}T18:40:00`, { resetterAt: (t) => (t >= `${D}T12:30:00` && t < `${D}T22:00:00` ? { firstName: 'Ahmed' } : null) });
+  const r = resetFor(splitGames(turboRows, `${D}T18:40:00`), `${D}T18:40:00`, { turboDay: true, resetterAt: (t) => (t >= `${D}T12:30:00` && t < `${D}T22:00:00` ? { firstName: 'Ahmed' } : null) });
   assert.deepEqual(r, { turbo: true, start: `${D}T18:00:00`, end: `${D}T19:15:00`, minutes: -5, active: true, after: true, resetter: 'Ahmed' });
   const turbo = renderMain(model(turboRows, '18:40', { shifts }));
   assert.match(turbo, /Turbo reset<\/span><span class="reset-who"> · Resetter: Ahmed · next game 19:15/);
   assert.doesNotMatch(turbo, /overlap/);
   assert.match(renderMain(model(turboRows, '18:40')), /5 min overlap/, 'no resetter: keep the warning');
+  // Not a Turbo day (OS venue says standard): overlap warning even with a resetter rostered
+  const venue = { shiftProfiles: [{ id: 'standard', starts: ['10:00'] }], roster: { 12770: { days: Array(7).fill('standard') } } };
+  const weekday = renderMain(model(turboRows, '18:40', { shifts, settings: { settings: { venue } } }));
+  assert.doesNotMatch(weekday, /Turbo reset/); assert.match(weekday, /5 min overlap/);
   // Brain Fog has no reset layer: its reset never names the resetter
   const bf = resetFor(splitGames([g('brain-fog', '18:00', '19:15'), g('brain-fog', '19:20', '20:35')], `${D}T19:17:00`), `${D}T19:17:00`);
   assert.equal(bf.resetter, null);
