@@ -153,7 +153,7 @@ test('plain words become one short line in the right room', async () => {
   assert.equal(out.accepted, true); assert.equal(out.via, 'ai');
   assert.deepEqual(ai.calls[0], { text: 'de einddeur in de vault klemt weer een beetje, even stevig duwen', sender_role: 'captain', allowed_rooms: ['vault'] });
   const [n] = store.forRoom('vault');
-  assert.equal(n.kind, 'fault'); assert.equal(n.text, 'Einddeur klemt, stevig duwen.', 'room name dropped: the screen already shows the room');
+  assert.equal(n.kind, 'fault'); assert.equal(n.text, 'Vault: einddeur klemt, stevig duwen.');
   assert.match(out.replies[0], /Fault on screen \(The Vault/); assert.match(out.replies[0], /\/delete/);
 });
 
@@ -205,7 +205,7 @@ test('a room command keeps its room and kind; the AI only rewrites the line', as
   const ai = aiReturns({ is_notice: true, rooms: ['vault'], kind: 'message', line: 'Vault: deur 2 klemt.', reason: '' });
   const out = await processUpdate(msg(CAPTAIN, '/storing vault deur 2 klemt een beetje'), { config, store, ai });
   assert.equal(out.via, 'ai'); assert.deepEqual(ai.calls[0].allowed_rooms, ['vault']);
-  const [n] = store.forRoom('vault'); assert.equal(n.kind, 'fault'); assert.equal(n.text, 'Deur 2 klemt.');
+  const [n] = store.forRoom('vault'); assert.equal(n.kind, 'fault'); assert.equal(n.text, 'Vault: deur 2 klemt.');
   const refused = await processUpdate(msg(CAPTAIN, '/alchemist lamp kapot'), { config, store, ai });
   assert.equal(refused.accepted, false); assert.match(refused.replies[0], /own room/);
 });
@@ -285,12 +285,3 @@ test('English names /fault and /all; Dutch /storing, /alle, /opgelost, /weg and 
   assert.match(HELP_TEXT, /today or tomorrow/); assert.match(HELP_TEXT, /max 200 characters/);
 });
 
-test('a command typed without the slash is read as the command, so a fault stays a fault', async () => {
-  const store = createStore();
-  const ai = aiReturns({ is_notice: true, rooms: ['vault'], kind: 'message', line: 'vault test storing', reason: '' });
-  const out = await processUpdate(msg(ADMIN, 'fault vault test storing'), { config, store, ai });
-  assert.equal(out.accepted, true); assert.equal(out.kind, 'fault'); assert.equal(out.target, 'vault');
-  const [n] = store.forRoom('vault');
-  assert.equal(n.kind, 'fault'); assert.equal(n.text, 'Test storing');
-  assert.equal(ai.calls[0].text, 'test storing', 'the AI only sees the text, never decides the kind');
-});

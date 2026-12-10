@@ -48,11 +48,11 @@ test('reset: planned after the current game, then the only countdown; length fro
   assert.equal(resetFor(splitGames(rows, `${D}T10:00:00`), `${D}T10:00:00`), null, 'no reset before the first game');
   const during = renderMain(model(rows, '18:30'));
   assert.equal((during.match(/class="game reset-row/g) || []).length, 1, 'only the nearest reset');
-  assert.match(during, /40 min planned/);
+  assert.match(during, /<div class="tbar track"><i><\/i><\/div><div class="tleft" data-reset-label>40 min planned<\/div>/, 'before the start: faint track, nothing counting');
   assert.ok(during.indexOf('reset-row') > during.indexOf('data-bar-end="2026-12-12T19:20:00"'), 'after the current game');
   const after = renderMain(model(rows, '19:37'));
-  assert.match(after, /class="game reset-row active" data-reset-start="2026-12-12T19:20:00" data-reset-end="2026-12-12T20:00:00" data-reset-len="40"><div class="g-left"><div class="g-time">19:20<\/div>/);
-  assert.match(after, /<span class="r-until">until 20:00<\/span>/);
+  assert.match(after, /class="game reset-row active" data-reset-start="2026-12-12T19:20:00" data-reset-end="2026-12-12T20:00:00" data-reset-len="40"><div class="tbar"><i><\/i><\/div><div class="tleft" data-reset-label><\/div>/);
+  assert.match(after, /<div class="g-time">19:20<\/div><div class="g-end">until 20:00<\/div>/);
   assert.ok(after.indexOf('reset-row') < after.indexOf('>20:00<'), 'countdown above the next game');
   assert.equal((after.match(/data-bar-refresh/g) || []).length, 0, 'the next game has no second countdown bar');
   assert.doesNotMatch(after, /starts 20:00/, 'the big start time already says it');
@@ -66,7 +66,7 @@ test('reset: planned after the current game, then the only countdown; length fro
 test('reset shows the rostered resetter; turbo gap with a resetter counts down to the next start', () => {
   const shifts = [{ room: 'reset', firstName: 'Ahmed', employeeId: 9, date: D, start: `${D}T12:30:00`, end: `${D}T22:00:00` }];
   const normal = renderMain(model([g('vault', '18:00', '19:20'), g('vault', '20:00', '21:20')], '19:37', { shifts }));
-  assert.match(normal, /<span class="reset-title">Reset<\/span><span class="reset-who"> · Resetter: Ahmed<\/span>/);
+  assert.match(normal, /<div class="g-name">Reset<span class="reset-who"> · Resetter: Ahmed<\/span><\/div>/);
   const noResetter = renderMain(model([g('vault', '18:00', '19:20'), g('vault', '20:00', '21:20')], '19:37'));
   assert.doesNotMatch(noResetter, /Resetter:/);
   // Turbo: next group at 19:15 while the 18:00 Vault group runs until 19:20 (5 min overlap)
@@ -74,7 +74,7 @@ test('reset shows the rostered resetter; turbo gap with a resetter counts down t
   const r = resetFor(splitGames(turboRows, `${D}T18:40:00`), `${D}T18:40:00`, { turboDay: true, resetterAt: (t) => (t >= `${D}T12:30:00` && t < `${D}T22:00:00` ? { firstName: 'Ahmed' } : null) });
   assert.deepEqual(r, { turbo: true, from: `${D}T19:20:00`, start: `${D}T18:00:00`, end: `${D}T19:15:00`, minutes: -5, active: true, after: true, resetter: 'Ahmed' });
   const turbo = renderMain(model(turboRows, '18:40', { shifts }));
-  assert.match(turbo, /Turbo reset<\/span><span class="reset-who"> · Resetter: Ahmed · next game 19:15/);
+  assert.match(turbo, /<div class="g-name">Turbo reset<span class="reset-who"> · Resetter: Ahmed<\/span><span class="reset-who"> · next game 19:15<\/span>/);
   assert.doesNotMatch(turbo, /overlap/);
   assert.match(renderMain(model(turboRows, '18:40')), /5 min overlap/, 'no resetter: keep the warning');
   // Not a Turbo day (OS venue says standard): overlap warning even with a resetter rostered
