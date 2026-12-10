@@ -94,7 +94,7 @@ test('turbo day: label, turbo host and resetter on Vault and Architect only; gam
   assert.ok(vault.includes('<span class="turbo">Turbo</span>'));
   assert.ok(vault.includes('Turbo-host nu:') && vault.includes('Resetter:') && vault.includes('Rita'));
   const alch = buildModel({ ...base, view: resolveView({ room: 'alchemist' }) }).rooms.find((r) => r.id === 'alchemist');
-  assert.equal(alch.turbo, true); assert.equal(alch.resetter, null, 'no resetter on the Alchemist');
+  assert.equal(alch.turbo, false, 'the Alchemist is never Turbo (Rik, 2026-12-10)'); assert.equal(alch.resetter, null, 'no resetter on the Alchemist');
   const weekday = buildModel({ ...base, today: '2026-12-10', now: '2026-12-10T13:00:00', view: resolveView({ room: 'vault' }) }).rooms[0];
   assert.equal(weekday.turbo, false);
   // OS-pushed roster wins over the default

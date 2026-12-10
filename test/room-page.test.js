@@ -63,24 +63,16 @@ test('reset: planned after the current game, then the only countdown; length fro
   assert.match(overlap, /20 min overlap/);
 });
 
-test('reset shows the rostered resetter; turbo gap with a resetter counts down to the next start', () => {
+test('reset shows the rostered resetter; an overlap stays a warning', () => {
   const shifts = [{ room: 'reset', firstName: 'Ahmed', employeeId: 9, date: D, start: `${D}T12:30:00`, end: `${D}T22:00:00` }];
   const normal = renderMain(model([g('vault', '18:00', '19:20'), g('vault', '20:00', '21:20')], '19:37', { shifts }));
-  assert.match(normal, /<div class="g-name">Reset<span class="reset-who"> · Resetter: Ahmed<\/span><\/div>/);
+  assert.match(normal, /<div class="g-name">Turbo reset<span class="reset-who"> · Resetter: Ahmed<\/span><\/div>/, "12 Dec is a Saturday, a Turbo day for the Vault");
   const noResetter = renderMain(model([g('vault', '18:00', '19:20'), g('vault', '20:00', '21:20')], '19:37'));
   assert.doesNotMatch(noResetter, /Resetter:/);
-  // Turbo: next group at 19:15 while the 18:00 Vault group runs until 19:20 (5 min overlap)
-  const turboRows = [g('vault', '18:00', '19:20'), g('vault', '19:15', '20:35')];
-  const r = resetFor(splitGames(turboRows, `${D}T18:40:00`), `${D}T18:40:00`, { turboDay: true, resetterAt: (t) => (t >= `${D}T12:30:00` && t < `${D}T22:00:00` ? { firstName: 'Ahmed' } : null) });
-  assert.deepEqual(r, { turbo: true, from: `${D}T19:20:00`, start: `${D}T18:00:00`, end: `${D}T19:15:00`, minutes: -5, active: true, after: true, resetter: 'Ahmed' });
-  const turbo = renderMain(model(turboRows, '18:40', { shifts }));
-  assert.match(turbo, /<div class="g-name">Turbo reset<span class="reset-who"> · Resetter: Ahmed<\/span><span class="reset-who"> · next game 19:15<\/span>/);
-  assert.doesNotMatch(turbo, /overlap/);
-  assert.match(renderMain(model(turboRows, '18:40')), /5 min overlap/, 'no resetter: keep the warning');
-  // Not a Turbo day (OS venue says standard): overlap warning even with a resetter rostered
-  const venue = { shiftProfiles: [{ id: 'standard', starts: ['10:00'] }], roster: { 12770: { days: Array(7).fill('standard') } } };
-  const weekday = renderMain(model(turboRows, '18:40', { shifts, settings: { settings: { venue } } }));
-  assert.doesNotMatch(weekday, /Turbo reset/); assert.match(weekday, /5 min overlap/);
+  // An overlap is a warning on any day, also with a resetter on a Turbo day
+  const overlapRows = [g('vault', '18:00', '19:20'), g('vault', '19:15', '20:35')];
+  assert.match(renderMain(model(overlapRows, '18:40', { shifts })), /5 min overlap/);
+  assert.doesNotMatch(renderMain(model(overlapRows, '18:40', { shifts })), /Turbo reset/);
   // Brain Fog has no reset layer: its reset never names the resetter
   const bf = resetFor(splitGames([g('brain-fog', '18:00', '19:15'), g('brain-fog', '19:20', '20:35')], `${D}T19:17:00`), `${D}T19:17:00`);
   assert.equal(bf.resetter, null);
@@ -196,4 +188,35 @@ test('OS venue push (production shape, 2026-12-10): index 0 = Monday, turbo land
   assert.equal(isTurbo('architect', '2026-12-13', venue), true, 'Sunday');
   assert.equal(isTurbo('vault', '2026-12-14', venue), false, 'Monday');
   assert.equal(isTurbo('brain-fog', '2026-12-12', venue), false, 'Brain Fog single');
+});
+
+test('Turbo reset (Rik, 2026-12-10): the normal row with the real gap, Vault and Architect only, with a resetter', () => {
+  const shifts = [{ room: 'reset', firstName: 'Ahmed', employeeId: 9, date: D, start: `${D}T12:30:00`, end: `${D}T22:00:00` }];
+  // Vault Turbo day (Saturday): 18:00 game of 80 min, next slot 19:30, at 19:25 -> reset 19:20-19:30, 5 min left
+  const vault = renderMain(model([g('vault', '18:00', '19:20'), g('vault', '19:30', '20:50')], '19:25', { shifts }));
+  assert.match(vault, /class="game reset-row active is-turbo" data-reset-start="2026-12-12T19:20:00" data-reset-end="2026-12-12T19:30:00" data-reset-len="10"/);
+  assert.match(vault, /<div class="g-time">19:20<\/div><div class="g-end">until 19:30<\/div>/);
+  assert.match(vault, /<div class="g-name">Turbo reset<span class="reset-who"> · Resetter: Ahmed<\/span><\/div>/);
+  assert.doesNotMatch(vault, /next game/);
+  // Architect Turbo day: 18:00 game of 60 min, next 19:30 -> 30 min reset
+  const arch = buildModel({ view: resolveView({ room: 'architect' }), now: `${D}T18:30:00`, today: D, tomorrowDate: '2026-12-13', hour: 18, bookings: [g('architect', '18:00', '19:00'), g('architect', '19:30', '20:30')], tomorrow: [], shifts, notices: [], settings: null });
+  const ar = arch.rooms.find((r) => r.id === 'architect').reset;
+  assert.equal(ar.turbo, true); assert.equal(ar.minutes, 30); assert.equal(ar.start, `${D}T19:00:00`); assert.equal(ar.end, `${D}T19:30:00`);
+  // The Alchemist on a Saturday with the venue saying turbo: no badge, plain reset
+  const ST = ['standard', 'standard', 'standard', 'standard', 'standard', 'turbo', 'turbo'];
+  const venue = { shiftProfiles: [{ id: 'standard', starts: ['10:00'] }, { id: 'turbo', starts: ['09:00'] }], roster: { 14287: { days: ST }, 12770: { days: ST } } };
+  const alch = buildModel({ view: resolveView({ room: 'alchemist' }), now: `${D}T19:35:00`, today: D, tomorrowDate: '2026-12-13', hour: 19, bookings: [g('alchemist', '18:00', '19:30'), g('alchemist', '20:00', '21:30')], tomorrow: [], shifts, notices: [], settings: { settings: { venue } } });
+  const al = alch.rooms.find((r) => r.id === 'alchemist');
+  assert.equal(al.turbo, false); assert.equal(al.reset.turbo, false); assert.equal(al.reset.resetter, null);
+  assert.doesNotMatch(renderMain(alch), /data-room="alchemist"[^>]*>[\s\S]{0,200}<span class="turbo">/);
+  // A Turbo day without a resetter: plain "Reset"
+  const plain = renderMain(model([g('vault', '18:00', '19:20'), g('vault', '19:30', '20:50')], '19:25'));
+  assert.match(plain, /<div class="g-name">Reset<\/div>/);
+});
+
+test('not a Turbo day (OS venue: standard): plain "Reset" with the resetter name', () => {
+  const shifts = [{ room: 'reset', firstName: 'Ahmed', employeeId: 9, date: D, start: `${D}T12:30:00`, end: `${D}T22:00:00` }];
+  const venue = { shiftProfiles: [{ id: 'standard', starts: ['10:00'] }], roster: { 12770: { days: Array(7).fill('standard') } } };
+  const html = renderMain(model([g('vault', '18:00', '19:20'), g('vault', '20:00', '21:20')], '19:37', { shifts, settings: { settings: { venue } } }));
+  assert.match(html, /<div class="g-name">Reset<span class="reset-who"> · Resetter: Ahmed<\/span><\/div>/);
 });
