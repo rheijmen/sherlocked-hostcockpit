@@ -189,3 +189,46 @@ test('A.14 staticTexts: noticeRules merged per key, returned after PUT, unknown 
   const g = await handleAdmin(req('GET', '/api/admin/v1/settings'), 'settings', empty.deps);
   assert.deepEqual((await g.json()).settings.staticTexts, empty.getDoc().staticTexts || {});
 });
+
+test('admin: every non-2xx logs one line; an Edge Config write failure is a 503 with Retry-After', async () => {
+  const { deps } = setup();
+  const lines = [];
+  const orig = console.error;
+  console.error = (l) => lines.push(l);
+  try {
+    deps.writeSettings = async () => { throw Object.assign(new Error('Edge Config write HTTP 429'), { code: 'edge_config_write', status: 429 }); };
+    const body = JSON.stringify({ version: 7, settings: { ipWhitelist: [{ ip: '203.0.113.10', label: 'Beurs' }], posters: [] } });
+    const r = await handleAdmin(req('PUT', '/api/admin/v1/settings', { body, idem: randomUUID() }), 'settings', deps);
+    assert.equal(r.status, 503); assert.equal(r.headers.get('retry-after'), '5');
+    assert.equal(await code(r), 'settings_write_failed');
+    const bad = await handleAdmin(req('GET', '/api/admin/v1/settings', { secret: 'e'.repeat(64) }), 'settings', deps);
+    assert.equal(bad.status, 401);
+  } finally { console.error = orig; }
+  const logged = lines.map((l) => JSON.parse(l));
+  assert.deepEqual(logged.map((l) => [l.integration, l.path, l.status]), [['admin', '/api/admin/v1/settings', 503], ['admin', '/api/admin/v1/settings', 401]]);
+  assert.match(logged[0].reason, /^settings_write_failed: Settings could not be saved \(Edge Config 429\)/);
+  assert.ok(logged.every((l) => l.reason.length <= 100 && !JSON.stringify(l).includes(SECRET)));
+});
+
+test('settings write: one retry on 429/5xx, none on other 4xx; a fresh read prefers the version just written', async () => {
+  const { writeSettingsDoc, readSettings, clearSettingsCache } = await import('../lib/settings.js');
+  const env = { EDGE_CONFIG_ID: 'ecfg_test', VERCEL_API_TOKEN: 'fake-token' };
+  const kv = createMemoryKv();
+  let calls = 0;
+  const flaky = async () => { calls++; return calls === 1 ? new Response('', { status: 429 }) : new Response('{}', { status: 200 }); };
+  await writeSettingsDoc({ version: 9, settings: { ipWhitelist: [], posters: [] } }, { env, kv, fetchImpl: flaky, waitMs: 1 });
+  assert.equal(calls, 2);
+  calls = 0;
+  const always500 = async () => { calls++; return new Response('', { status: 500 }); };
+  await assert.rejects(writeSettingsDoc({ version: 10 }, { env, kv, fetchImpl: always500, waitMs: 1 }), (e) => e.code === 'edge_config_write' && e.status === 500);
+  assert.equal(calls, 2);
+  calls = 0;
+  const bad = async () => { calls++; return new Response('', { status: 400 }); };
+  await assert.rejects(writeSettingsDoc({ version: 10 }, { env, kv, fetchImpl: bad, waitMs: 1 }));
+  assert.equal(calls, 1);
+  // Edge Config still serves version 8 right after version 9 was written: the fresh read returns 9
+  clearSettingsCache();
+  const stale = async () => new Response(JSON.stringify({ version: 8, settings: { ipWhitelist: [], posters: [] } }), { status: 200 });
+  const doc = await readSettings({ env: { EDGE_CONFIG: 'https://edge-config.vercel.com/ecfg_test?token=fake' }, fetchImpl: stale, maxAgeMs: 0, kv });
+  assert.equal(doc.version, 9);
+});

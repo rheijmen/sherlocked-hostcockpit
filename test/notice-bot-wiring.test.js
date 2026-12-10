@@ -127,3 +127,18 @@ test('/help and /regels send the house rules from OS, else the built-in text', a
   assert.deepEqual((await processUpdate(msg(CAPTAIN, '/help'), { config, store, ai: down })).replies, [HELP_TEXT]);
   assert.equal(noticeBotConfig({ settings: { posters: [] }, staticTexts: { noticeRules: { version: 1, text: 'R' } } }, {}).helpText, 'R');
 });
+
+test('unbound group: one log line with chat id and type only, nothing sent', async () => {
+  const lines = [];
+  const orig = console.log;
+  console.log = (l) => lines.push(l);
+  const sent = [];
+  try {
+    const u = msg(CAPTAIN, '/vault Lamp kapot');
+    const r = await handleTelegramUpdate(u, { env: {}, send: async (c, t) => sent.push(t), deps: { kv: createMemoryKv(), ai: down, settings: { settings: { posters: [] } } } });
+    assert.equal(r, null);
+  } finally { console.log = orig; }
+  assert.equal(sent.length, 0);
+  const l = JSON.parse(lines.find((x) => x.includes('unbound-chat')));
+  assert.deepEqual(l, { integration: 'telegram', step: 'unbound-chat', chatId: CHAT, chatType: 'supergroup' });
+});
