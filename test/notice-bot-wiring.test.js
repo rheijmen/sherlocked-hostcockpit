@@ -142,3 +142,19 @@ test('unbound group: one log line with chat id and type only, nothing sent', asy
   const l = JSON.parse(lines.find((x) => x.includes('unbound-chat')));
   assert.deepEqual(l, { integration: 'telegram', step: 'unbound-chat', chatId: CHAT, chatType: 'supergroup' });
 });
+
+test('bound bot: a message from another group logs its id; /help with an empty poster list is answered', async () => {
+  const lines = [];
+  const orig = console.log;
+  console.log = (l) => lines.push(l);
+  const sent = [];
+  const empty = { allowedChatId: CHAT, captainRooms: {}, csIds: [], adminIds: [] };
+  try {
+    const u = msg(99, '/help'); u.message.chat = { id: -1009876543210, type: 'supergroup' };
+    await handleTelegramUpdate(u, { env: {}, send: async (c, t) => sent.push({ c, t }), deps: { kv: createMemoryKv(), ai: down, config: empty } });
+    await handleTelegramUpdate(msg(99, '/help'), { env: {}, send: async (c, t) => sent.push({ c, t }), deps: { kv: createMemoryKv(), ai: down, config: empty } });
+  } finally { console.log = orig; }
+  assert.deepEqual(JSON.parse(lines.find((x) => x.includes('unbound-chat'))), { integration: 'telegram', step: 'unbound-chat', chatId: -1009876543210, chatType: 'supergroup' });
+  assert.equal(sent.length, 1, 'only the allowed group gets an answer');
+  assert.equal(sent[0].c, CHAT); assert.match(sent[0].t, /house rules/);
+});

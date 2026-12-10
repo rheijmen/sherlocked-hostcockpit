@@ -70,10 +70,12 @@ test('plain chat gets the redirect once per hour, a typo gets help', async () =>
   assert.notEqual(typo.silent, true); assert.match(typo.reason, /help/);
 });
 
-test('/help gives the house rules, strangers get nothing', async () => {
+test('/help gives the house rules to anyone in the allowed group; other chats get nothing', async () => {
   const h = (await check(as(CAPTAIN, '/help')));
   assert.equal(h.help, true); assert.equal(h.reason, HELP_TEXT);
-  assert.equal((await check(as(STRANGER, '/help'))).silent, true);
+  assert.equal((await check(as(STRANGER, '/help'))).reason, HELP_TEXT, 'not on a poster list yet: still gets the rules');
+  const other = as(STRANGER, '/help'); other.message.chat.id = 42;
+  assert.equal((await check(other)).silent, true);
 });
 
 test('customer service may use /alle but not clear all faults', async () => {
