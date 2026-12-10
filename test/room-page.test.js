@@ -41,20 +41,54 @@ test('a game is "now" until start + game length, even after the Quinbook slot ha
   assert.ok(html.indexOf('data-bar-end="2026-12-12T19:20:00"') < html.indexOf('>20:00<'), 'current game is the first card');
 });
 
-test('reset: thin line between current and next; countdown once the current game is over', () => {
+test('reset: planned after the current game, then the only countdown; length from the real gap', () => {
   const rows = [g('vault', '18:00', '19:20'), g('vault', '20:00', '21:20'), g('vault', '22:00', '23:20')];
-  assert.deepEqual(resetFor(splitGames(rows, `${D}T18:30:00`), `${D}T18:30:00`), { start: `${D}T19:20:00`, end: `${D}T20:00:00`, minutes: 40, active: false });
-  assert.deepEqual(resetFor(splitGames(rows, `${D}T19:37:00`), `${D}T19:37:00`), { start: `${D}T19:20:00`, end: `${D}T20:00:00`, minutes: 40, active: true });
+  assert.deepEqual(resetFor(splitGames(rows, `${D}T18:30:00`), `${D}T18:30:00`), { turbo: false, start: `${D}T19:20:00`, end: `${D}T20:00:00`, minutes: 40, active: false, after: true, resetter: null });
+  assert.deepEqual(resetFor(splitGames(rows, `${D}T19:37:00`), `${D}T19:37:00`), { turbo: false, start: `${D}T19:20:00`, end: `${D}T20:00:00`, minutes: 40, active: true, after: false, resetter: null });
   assert.equal(resetFor(splitGames(rows, `${D}T10:00:00`), `${D}T10:00:00`), null, 'no reset before the first game');
   const during = renderMain(model(rows, '18:30'));
-  assert.equal((during.match(/class="reset/g) || []).length, 1, 'only the nearest reset');
-  assert.match(during, /Reset 40 min/);
+  assert.equal((during.match(/class="reset[ "]/g) || []).length, 1, 'only the nearest reset');
+  assert.match(during, /40 min planned/);
   assert.ok(during.indexOf('class="reset') > during.indexOf('data-bar-end="2026-12-12T19:20:00"'), 'after the current game');
   const after = renderMain(model(rows, '19:37'));
-  assert.match(after, /class="reset active"/);
+  assert.match(after, /class="reset active" data-reset-start="2026-12-12T19:20:00" data-reset-end="2026-12-12T20:00:00" data-reset-len="40"/);
   assert.ok(after.indexOf('class="reset') < after.indexOf('>20:00<'), 'countdown above the next game');
+  assert.equal((after.match(/data-bar-refresh/g) || []).length, 0, 'the next game has no second countdown bar');
+  assert.match(after, /class="g-rel">starts 20:00</);
+  // a different gap gives a different length: no fixed 30 or 40 anywhere
+  const archReset = resetFor(splitGames([g('architect', '18:00', '19:00'), g('architect', '19:25', '20:25')], `${D}T19:10:00`), `${D}T19:10:00`);
+  assert.equal(archReset.minutes, 25);
   const overlap = renderMain(model([g('vault', '18:00', '19:20'), g('vault', '19:00', '20:20')], '18:30'));
   assert.match(overlap, /20 min overlap/);
+});
+
+test('reset shows the rostered resetter; turbo gap with a resetter counts down to the next start', () => {
+  const shifts = [{ room: 'reset', firstName: 'Ahmed', employeeId: 9, date: D, start: `${D}T12:30:00`, end: `${D}T22:00:00` }];
+  const normal = renderMain(model([g('vault', '18:00', '19:20'), g('vault', '20:00', '21:20')], '19:37', { shifts }));
+  assert.match(normal, /<span class="reset-title">Reset<\/span><span class="reset-who"> · Resetter: Ahmed<\/span>/);
+  const noResetter = renderMain(model([g('vault', '18:00', '19:20'), g('vault', '20:00', '21:20')], '19:37'));
+  assert.doesNotMatch(noResetter, /Resetter:/);
+  // Turbo: next group at 19:15 while the 18:00 Vault group runs until 19:20 (5 min overlap)
+  const turboRows = [g('vault', '18:00', '19:20'), g('vault', '19:15', '20:35')];
+  const r = resetFor(splitGames(turboRows, `${D}T18:40:00`), `${D}T18:40:00`, { resetterAt: (t) => (t >= `${D}T12:30:00` && t < `${D}T22:00:00` ? { firstName: 'Ahmed' } : null) });
+  assert.deepEqual(r, { turbo: true, start: `${D}T18:00:00`, end: `${D}T19:15:00`, minutes: -5, active: true, after: true, resetter: 'Ahmed' });
+  const turbo = renderMain(model(turboRows, '18:40', { shifts }));
+  assert.match(turbo, /Turbo reset<\/span><span class="reset-who"> · Resetter: Ahmed · next game 19:15/);
+  assert.doesNotMatch(turbo, /overlap/);
+  assert.match(renderMain(model(turboRows, '18:40')), /5 min overlap/, 'no resetter: keep the warning');
+  // Brain Fog has no reset layer: its reset never names the resetter
+  const bf = resetFor(splitGames([g('brain-fog', '18:00', '19:15'), g('brain-fog', '19:20', '20:35')], `${D}T19:17:00`), `${D}T19:17:00`);
+  assert.equal(bf.resetter, null);
+  assert.equal(model([g('brain-fog', '18:00', '19:15')], '18:30', { shifts }).rooms.find((x) => x.id === 'brain-fog').resetter, null);
+});
+
+test('turbo profile comes from the OS venue push once it exists', async () => {
+  const { isTurbo } = await import('../lib/rooms.js');
+  assert.equal(isTurbo('vault', '2026-12-12', null), true, 'default: Saturday turbo');
+  const venue = { shiftProfiles: [{ id: 'standard', starts: ['10:00'] }, { id: 'turbo', starts: ['10:00'] }], roster: { 12770: { days: ['standard', 'standard', 'standard', 'standard', 'standard', 'standard', 'standard'] } } };
+  assert.equal(isTurbo('vault', '2026-12-12', venue), false, 'OS says standard on Saturday: no turbo');
+  const m = model([g('vault', '18:00', '19:20')], '18:30', { settings: { settings: { venue } } });
+  assert.equal(m.rooms.find((x) => x.id === 'vault').turbo, false);
 });
 
 test('free slots: read from the slots calendar, shown quietly, link to Quinbook; booked times dropped', () => {

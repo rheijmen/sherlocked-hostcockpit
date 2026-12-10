@@ -50,6 +50,13 @@ Run tests: `npm test` (fake data only).
 - Free slots: Quinbook 26 has `GET /v1/slots/calendar/{date}?iEvent={id}` (proven read-only in spike test 1; type `mask` = free slot). One call per room, cached 2 min, never blocks bookings. **The field names of a slot were not recorded in spike 1**, so the reader tries several names and the first call logs only the key names (`step: slots-shape`). Until checked in the Vercel logs, free slots may not appear. Shown as a dashed "Available"/"Vrij" row that opens the slot (or the day calendar) in Quinbook.
 - "Open today's calendar in Quinbook" link under the games: `https://quinbook.com/seller/bookings/DD-MM-YYYY` (the day link already used).
 
+## Reset, fourth pass 2026-12-10 (Rik via orchestrator)
+- One countdown: while a reset runs, the reset bar is the only timeline; the next game card shows a static track and "starts 16:00". On a turbo reset the next card also gets "starts …".
+- The reset looks like a game bar: brown top bar shrinking from the right, right-aligned "0 h 19 left (40)" where 40 = next start minus (previous start + game length). Before it starts: static track and "40 min planned". "Reset" in white, larger.
+- Resetter: whenever the L1nda "Reset Shifts" layer has someone for Vault/Architect at that time, "Reset · Resetter: Ahmed". Otherwise nothing extra. No longer limited to turbo days.
+- No fixed reset length anywhere. Two thresholds remain: a gap over 120 min is not shown as a reset (quiet spell), and TURBO_GAP_MIN = 10.
+- Turbo: gap under 10 min (or negative) and a resetter rostered gives "Turbo reset · Resetter: X · next game 16:00", counting down from the current group's start to the next start. Without a resetter the overlap warning stays. The turbo label in the header still comes from settings.venue (A.12) via isTurbo, falling back to the default only until OS pushes.
+
 ## Room page, third pass 2026-12-09 (Rik, direct)
 - OS logo (from sherlocked-crm-portal `public/sherlocked-os-logo@288.png`) replaces the Sherlocked logo, on the room page and the chooser. Clicking it opens the room chooser (`/?kies`).
 - Shared Vault & Architect desk view removed: no tile on the chooser, `/desk/vault-architect` lands on the chooser, and a device that remembered it forgets it.
