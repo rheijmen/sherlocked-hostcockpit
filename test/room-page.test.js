@@ -136,3 +136,10 @@ test('settings null clears to the cockpit default (contract A.12 venue, A.13 gam
   assert.equal('venue' in validateSettings({ ipWhitelist: [], posters: [] }).value, false, 'omitted keeps the current value');
   assert.equal(isTurbo('vault', '2026-12-12', null), true, 'null venue uses the default roster (Saturday turbo)');
 });
+
+test('phone: other rooms and hosts behind the menu button; side-card time sits in the title row', () => {
+  const html = renderMain(model([g('vault', '18:00', '19:20'), g('architect', '18:00', '19:00')], '18:30'));
+  assert.match(html, /<button type="button" class="menu-btn mobile-only" data-menu/);
+  assert.match(html, /<aside class="side">[\s\S]*class="panel card hosts-deck mobile-only"/, 'hosts deck lives in the menu panel');
+  assert.match(html, /<div class="rc-head"><h3>The Architect<\/h3><span class="tleft side" data-bar-label><\/span><\/div>/);
+});
