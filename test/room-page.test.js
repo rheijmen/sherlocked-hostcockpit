@@ -43,18 +43,19 @@ test('a game is "now" until start + game length, even after the Quinbook slot ha
 
 test('reset: planned after the current game, then the only countdown; length from the real gap', () => {
   const rows = [g('vault', '18:00', '19:20'), g('vault', '20:00', '21:20'), g('vault', '22:00', '23:20')];
-  assert.deepEqual(resetFor(splitGames(rows, `${D}T18:30:00`), `${D}T18:30:00`), { turbo: false, start: `${D}T19:20:00`, end: `${D}T20:00:00`, minutes: 40, active: false, after: true, resetter: null });
-  assert.deepEqual(resetFor(splitGames(rows, `${D}T19:37:00`), `${D}T19:37:00`), { turbo: false, start: `${D}T19:20:00`, end: `${D}T20:00:00`, minutes: 40, active: true, after: false, resetter: null });
+  assert.deepEqual(resetFor(splitGames(rows, `${D}T18:30:00`), `${D}T18:30:00`), { turbo: false, from: `${D}T19:20:00`, start: `${D}T19:20:00`, end: `${D}T20:00:00`, minutes: 40, active: false, after: true, resetter: null });
+  assert.deepEqual(resetFor(splitGames(rows, `${D}T19:37:00`), `${D}T19:37:00`), { turbo: false, from: `${D}T19:20:00`, start: `${D}T19:20:00`, end: `${D}T20:00:00`, minutes: 40, active: true, after: false, resetter: null });
   assert.equal(resetFor(splitGames(rows, `${D}T10:00:00`), `${D}T10:00:00`), null, 'no reset before the first game');
   const during = renderMain(model(rows, '18:30'));
-  assert.equal((during.match(/class="reset[ "]/g) || []).length, 1, 'only the nearest reset');
+  assert.equal((during.match(/class="game reset-row/g) || []).length, 1, 'only the nearest reset');
   assert.match(during, /40 min planned/);
-  assert.ok(during.indexOf('class="reset') > during.indexOf('data-bar-end="2026-12-12T19:20:00"'), 'after the current game');
+  assert.ok(during.indexOf('reset-row') > during.indexOf('data-bar-end="2026-12-12T19:20:00"'), 'after the current game');
   const after = renderMain(model(rows, '19:37'));
-  assert.match(after, /class="reset active" data-reset-start="2026-12-12T19:20:00" data-reset-end="2026-12-12T20:00:00" data-reset-len="40"/);
-  assert.ok(after.indexOf('class="reset') < after.indexOf('>20:00<'), 'countdown above the next game');
+  assert.match(after, /class="game reset-row active" data-reset-start="2026-12-12T19:20:00" data-reset-end="2026-12-12T20:00:00" data-reset-len="40"><div class="g-left"><div class="g-time">19:20<\/div>/);
+  assert.match(after, /<span class="r-until">until 20:00<\/span>/);
+  assert.ok(after.indexOf('reset-row') < after.indexOf('>20:00<'), 'countdown above the next game');
   assert.equal((after.match(/data-bar-refresh/g) || []).length, 0, 'the next game has no second countdown bar');
-  assert.match(after, /class="g-rel">starts 20:00</);
+  assert.doesNotMatch(after, /starts 20:00/, 'the big start time already says it');
   // a different gap gives a different length: no fixed 30 or 40 anywhere
   const archReset = resetFor(splitGames([g('architect', '18:00', '19:00'), g('architect', '19:25', '20:25')], `${D}T19:10:00`), `${D}T19:10:00`);
   assert.equal(archReset.minutes, 25);
@@ -71,7 +72,7 @@ test('reset shows the rostered resetter; turbo gap with a resetter counts down t
   // Turbo: next group at 19:15 while the 18:00 Vault group runs until 19:20 (5 min overlap)
   const turboRows = [g('vault', '18:00', '19:20'), g('vault', '19:15', '20:35')];
   const r = resetFor(splitGames(turboRows, `${D}T18:40:00`), `${D}T18:40:00`, { turboDay: true, resetterAt: (t) => (t >= `${D}T12:30:00` && t < `${D}T22:00:00` ? { firstName: 'Ahmed' } : null) });
-  assert.deepEqual(r, { turbo: true, start: `${D}T18:00:00`, end: `${D}T19:15:00`, minutes: -5, active: true, after: true, resetter: 'Ahmed' });
+  assert.deepEqual(r, { turbo: true, from: `${D}T19:20:00`, start: `${D}T18:00:00`, end: `${D}T19:15:00`, minutes: -5, active: true, after: true, resetter: 'Ahmed' });
   const turbo = renderMain(model(turboRows, '18:40', { shifts }));
   assert.match(turbo, /Turbo reset<\/span><span class="reset-who"> · Resetter: Ahmed · next game 19:15/);
   assert.doesNotMatch(turbo, /overlap/);
