@@ -121,10 +121,11 @@ test('calendar link for today; room colours per Rik; main card uses the room col
   assert.match(html, /data-room="architect"[^>]*style="--accent:#e8c21a"/);
 });
 
-test('small cards carry a relative time; tomorrow cards say tomorrow', () => {
+test('game cards carry no relative countdown (the big time says it); tomorrow cards say tomorrow', () => {
   const rows = [g('vault', '18:00', '19:20'), g('vault', '20:00', '21:20')];
   const html = renderMain(model(rows, '17:00', { tomorrow: [g('vault', '11:00', '12:20')] }));
-  assert.match(html, /data-rel-start="2026-12-12T20:00:00"/);
+  assert.doesNotMatch(html, /data-rel-start/);
+  assert.match(html, /class="tleft side" data-bar-label/, 'side cards keep their "in 0 h 30" label');
   assert.match(html, /class="g-day">Tomorrow</);
 });
 

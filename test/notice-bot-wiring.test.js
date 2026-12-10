@@ -171,3 +171,22 @@ test('unknown sender in the allowed group: user id logged once per hour, nothing
   const hits = lines.filter((l) => l.includes('unknown-sender')).map((l) => JSON.parse(l));
   assert.deepEqual(hits, [{ integration: 'telegram', step: 'unknown-sender', userId: 777 }]);
 });
+
+test('accepted notice: one log line with via, kind and target, no text', async () => {
+  const lines = [];
+  const orig = console.log;
+  console.log = (l) => lines.push(l);
+  try {
+    await handleTelegramUpdate(msg(CAPTAIN, '/fault vault Deur 2 klemt'), { env: {}, send: async () => {}, deps: { kv: createMemoryKv(), ai: down, config } });
+  } finally { console.log = orig; }
+  const l = JSON.parse(lines.find((x) => x.includes('"accepted"')));
+  assert.deepEqual(l, { integration: 'telegram', step: 'accepted', via: 'fallback', kind: 'fault', target: 'vault' });
+});
+
+test('a Telegram fault renders with the Fault label, like an OS fault', async () => {
+  const { renderNotices } = await import('../lib/render.js');
+  const kv = createMemoryKv();
+  await processUpdate(msg(CAPTAIN, '/fault vault Deur 2 klemt'), { config, store: createKvNoticeStore({ kv }), ai: down });
+  const html = renderNotices(await noticesForRooms(['vault'], { kv }), 'en');
+  assert.match(html, /<div class="notice fault on"><b>Fault:<\/b> Deur 2 klemt<\/div>/);
+});
