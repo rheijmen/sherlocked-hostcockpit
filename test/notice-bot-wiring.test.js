@@ -158,3 +158,16 @@ test('bound bot: a message from another group logs its id; /help with an empty p
   assert.equal(sent.length, 1, 'only the allowed group gets an answer');
   assert.equal(sent[0].c, CHAT); assert.match(sent[0].t, /house rules/);
 });
+
+test('unknown sender in the allowed group: user id logged once per hour, nothing else', async () => {
+  const lines = [];
+  const orig = console.log;
+  console.log = (l) => lines.push(l);
+  const store = createKvNoticeStore({ kv: createMemoryKv() });
+  try {
+    await processUpdate(msg(777, '/vault Lamp kapot'), { config, store, ai: down });
+    await processUpdate(msg(777, 'nog iets'), { config, store, ai: down });
+  } finally { console.log = orig; }
+  const hits = lines.filter((l) => l.includes('unknown-sender')).map((l) => JSON.parse(l));
+  assert.deepEqual(hits, [{ integration: 'telegram', step: 'unknown-sender', userId: 777 }]);
+});
