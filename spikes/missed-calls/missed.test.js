@@ -32,5 +32,11 @@ assert.strictEqual(t.ingest(ev('i', 'ended', { reason: 'failed' })).uncertain, t
 // 9. answered then transferred and the transfer not answered: still answered once -> not missed
 t.ingest(ev('j', 'in-progress')); t.ingest(ev('j', 'cold-transfer'));
 assert.strictEqual(t.ingest(ev('j', 'ended', { reason: 'no-answer' })), null);
+// 10. live pattern: created -> ringing -> ended completed, never in-progress = voicemail/closed message -> missed
+t.ingest(ev('k', 'created')); t.ingest(ev('k', 'ringing'));
+const k = t.ingest(ev('k', 'ended', { reason: 'completed', destination: { number: DESK, target: null } }));
+assert.ok(k && k.likelyVoicemail);
+// 11. recording_created event (no direction, no destination) is ignored
+assert.strictEqual(t.ingest({ status: 'recording_created', call_id: 'b' }), null);
 assert.strictEqual(classify({ status: 'ringing' }), 'event:ringing');
 console.log('missed.test.js: all checks passed');

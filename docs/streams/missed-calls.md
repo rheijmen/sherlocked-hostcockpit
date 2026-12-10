@@ -1,6 +1,6 @@
 # Stream: Missed calls (spike test 4)
 
-Branch: `stream/missed-calls`. Status: **partly proven. The matching half passes; the Voys half waits on Rik** (an admin setting plus test calls). Run 2026-12-07.
+Branch: `stream/missed-calls`. Status (2026-12-10): **Voys notifications proven live; missed-call rule corrected from real data.** Earlier status: **partly proven. The matching half passes; the Voys half waits on Rik** (an admin setting plus test calls). Run 2026-12-07.
 
 ## Goal
 Pass if a missed call to the host desk number arrives at our endpoint with enough data to show it (caller number, name if known, reason, time), and we can match it to today's Quinbook bookings.
@@ -48,6 +48,31 @@ Not built (later, optional): drop a missed call from the card once the same numb
 - **IP whitelist conflict.** Voys posts from its own servers, so the webhook route (`/api/voys/<secret>`) must be exempt from the Beurs-IP whitelist. It is protected by the secret instead, plus the Voys IP ranges once confirmed. The route only accepts POSTs and never returns data.
 - **Storage.** This is the one feature that must keep state (up to 48 h). On Vercel that means a small store with a time-to-live (for example Upstash Redis/Vercel KV with TTL 48 h). Keep only missed desk calls: call id, time, number, name and reason. Drop every other call on arrival.
 - **Matching happens at display time** against the live Quinbook orders list the cockpit already fetches, so we store no booking data.
+
+## Live result (2026-12-10): Voys notifications PASS
+The notification was switched on by Rik on 2026-12-09 (about 22:15 UTC). Real calls were logged, masked, until 2026-12-10 16:15 UTC: 10 calls, 28 events. No test calls were made.
+
+| Question | Result | Evidence |
+|---|---|---|
+| Does Voys deliver to our URL? | **Yes.** POST, `application/json`, User-Agent `Voys Callstate-notifier` | 28 events in Vercel runtime logs |
+| Sender IPs | Call events come from `195.35.114.x` / `195.35.115.x`, inside the documented range 195.35.114.0/23. `recording_created` comes from a different sender (`Python aiohttp`, an AWS IP) | `x-real-ip` header |
+| Signing / auth | **None.** No auth or signature header. The Freedom form has no token field for "Aangepast" | header names, Rik's screenshot |
+| Field names | As documented: `call_id`, `timestamp` (ISO 8601 with offset), `status`, `reason` (only on ended), `version`, `direction`, `caller{number,name,account_number,user_numbers,user_emails}`, `destination{number, targets[] (on ringing), target (on in-progress/ended)}` | masked bodies |
+| Status strings | `created`, `ringing`, `in-progress` (hyphen), `ended`, plus `recording_created` (has only `call_id` and `recording_url`; **call recording is on** for at least some lines) | |
+| Reason strings seen | `completed`, `cancelled` (others not yet seen) | |
+| Number format | `caller.number` and `destination.number` arrive as `+` plus 11 digits (E.164); matches `normalise()` | masked shape `+99999999999` |
+| Caller name | Sometimes filled (about 19 characters, probably a Voys contact or caller ID name), often `null` | |
+| Answered call pattern | created, ringing, **in-progress**, ended `completed` with `target` set | 2 calls |
+| **Not answered but "completed"** | created, (ringing), ended `completed` with `target: null` and **no in-progress**. Seen at 23:15 local time (desk closed) and at 10:06 and 14:15. This is almost certainly voicemail or a closed-hours message | 4 calls |
+| Caller hung up while ringing | created, ended `cancelled` | 1 call |
+
+**Correction to the rule:** reason `no-answer` is not the main signal. Calls that go to voicemail or a closed message end with reason `completed`. The rule is now: **inbound, to the desk number, ended, and no `in-progress` event for that `call_id`** = missed, whatever the reason. `completed` without pickup is flagged `likelyVoicemail`. Updated in `missed.js`, with tests.
+
+**Not yet proven:** whether all these calls went to the desk number (masked; receiver v2 now logs `isDesk`), how a withheld caller looks, busy/no-answer/abandon strings, and retries and ordering (all events arrived in order, but that's a small sample).
+
+**Privacy fix:** v1 logged staff e-mail addresses (`user_emails` on ring targets). v2 masks every string containing `@`. The v1 logs expire with Vercel log retention (well within 48 h).
+
+**Receiver v2** (deployed 2026-12-10 20:05 UTC): same secret path, now on the stable alias `sherlocked-hostcockpit-voys-spike.vercel.app`, so later fixes keep the URL. Rik must change the URL in Freedom once (same path, new host). It logs `info.isDesk`, `callerKind` and `hasTarget`.
 
 ## Voicemail route via Make (Rik, 2026-12-08)
 Rik: voicemails matter most, and about 40% (his guess) are empty. Plan: Voys voicemail email goes to a Make mailhook; Make drops empty ones and sends the rest to the cockpit.

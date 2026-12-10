@@ -39,8 +39,11 @@ function createTracker({ deskNumbers, normalise, retentionMs = 48 * 3600e3 }) {
       if (norm(p.direction) !== 'inbound') return null;
       const dialled = normalise(p.destination && p.destination.number);
       if (desk.size && !desk.has(dialled)) return null; // notifications cover the whole account
+      // Live data 2026-12-10: calls that end in voicemail / a closed-hours message end with
+      // reason "completed" but never had an in-progress event (target null). So the deciding
+      // signal is "no in-progress seen", not the reason.
+      if (c.answered) return null;
       const v = classify(p);
-      if (c.answered || !v.startsWith('missed')) return null;
       return {
         callId: p.call_id,
         at: c.first || p.timestamp,
@@ -48,6 +51,7 @@ function createTracker({ deskNumbers, normalise, retentionMs = 48 * 3600e3 }) {
         name: (p.caller && p.caller.name) || null,
         reason: norm(p.reason),
         uncertain: v.startsWith('missed?'),
+        likelyVoicemail: norm(p.reason) === 'completed', // ended "completed" without pickup
       };
     },
     prune(now = Date.now()) {
