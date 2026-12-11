@@ -197,3 +197,34 @@ test('Quinbook range: after a 429 the next lookup runs 11 at a time', async () =
     assert.ok(peak <= 11, `capped at 11 (peak ${peak})`);
   } finally { console.log = orig; }
 });
+
+test('near step: 2 h ago to 24 h ahead from the day lists only; wide step fills in; card says it is still searching', async () => {
+  const { nearBookings } = await import('../lib/person.js');
+  const date = new Date('2026-12-12T15:00:00Z'); // 16:00 in Amsterdam
+  const day = (d, list) => list.map(([time, name, phone]) => ({ room: 'vault', start: `${d}T${time}:00`, firstName: name, lastName: 'L', phone, orderUrl: 'https://quinbook.com/seller/bookings/order/1' }));
+  const calls = [];
+  const quinbook = {
+    bookingsForDate: async (d) => { calls.push(`day ${d}`); return { rows: d === '2026-12-12' ? day(d, [['13:00', 'Early', '+31 6 00000001'], ['14:30', 'Now', '+31 6 00000001'], ['20:00', 'Later', '+31 6 00000002']]) : day(d, [['15:00', 'Tomorrow', '+31 6 00000001'], ['18:00', 'TooLate', '+31 6 00000001']]) }; },
+    bookingsForPhone: async () => { calls.push('wide'); return [{ room: 'architect', start: '2026-12-20T19:00:00', firstName: 'Now', lastName: 'L', orderUrl: 'https://quinbook.com/seller/bookings/order/9' }]; },
+  };
+  const near = await nearBookings(quinbook, date);
+  assert.deepEqual(near.map((r) => r.firstName), ['Now', 'Later', 'Tomorrow'], '14:00 to 16:00 next day');
+  assert.deepEqual(calls, ['day 2026-12-12', 'day 2026-12-13'], 'only the day lists, no range lookup');
+  const kv = createMemoryKv({ now: () => date.getTime() });
+  await addVoicemail({ number: CALLER, transcript: 'hi' }, { kv, now: date, id: 'v' });
+  const history = (n) => historyFor(n, { kv, now: date.getTime() });
+  const orig = console.log; const logs = []; console.log = (s) => logs.push(String(s));
+  let p1, p2;
+  try {
+    p1 = await loadPerson(CALLER, { date, quinbook, history, scope: 'near' });
+    p2 = await loadPerson(CALLER, { date, quinbook, history, scope: 'wide' });
+  } finally { console.log = orig; }
+  assert.deepEqual(p1.bookings.map((b) => b.firstName), ['Tomorrow L', 'Now L'], 'upcoming first, full name');
+  assert.equal(p1.searching, true);
+  assert.match(renderPerson(p1, 'en').info, /Searching other dates\.\.\./);
+  assert.equal(p2.searching, false);
+  assert.doesNotMatch(renderPerson(p2, 'en').info, /Searching other dates/);
+  assert.ok(logs.some((l) => l.includes('"step":"person-near"')) && logs.some((l) => l.includes('"step":"person-wide"')), 'both steps log their ms');
+  const none = renderPerson({ ...p1, bookings: [] }, 'nl').info;
+  assert.match(none, /Geen boekingen gekoppeld aan dit telefoonnummer\.[\s\S]*Andere datums worden gezocht/);
+});

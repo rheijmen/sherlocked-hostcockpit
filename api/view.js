@@ -18,7 +18,7 @@ export async function GET(request) {
     return json({ notices: renderNotices(notices, pickLang(q.get('lang'), settings?.staticTexts?.language, process.env.COCKPIT_LANG)) });
   }
   if (q.get('part') === 'hotline') {
-    const m = await loadHotline(view, { lang: q.get('lang') }).catch(() => null);
+    const m = await loadHotline(view, { lang: q.get('lang'), scope: q.get('scope') === 'near' ? 'near' : 'wide' }).catch(() => null);
     return json({ hotline: m ? renderHotline(m) : null });
   }
   const model = await loadModel(view, { lang: q.get('lang') });
