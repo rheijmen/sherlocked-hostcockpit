@@ -69,7 +69,7 @@ test('page: live bar and ringing slot only with a hotline; polling pauses when h
   const on = renderPage(buildModel({ ...base, missed: [], hotline: DESK }), 'room=vault');
   assert.match(on, /id="live-call"[^>]*hidden/);
   assert.match(on, /id="mc-live" hidden/);
-  assert.match(on, /fetch\('\/api\/live'/);
+  assert.match(on, /fetch\('\/api\/live\?room='/);
   assert.match(on, /visibilitychange/);
   assert.match(on, /prefers-reduced-motion:reduce\)\{\.live-call/);
 });
@@ -85,4 +85,22 @@ test('demo ringing: fake call, no polling; page flag decides', () => {
 test('demo flag is refused in production', async () => {
   const src = (await import('node:fs')).readFileSync(new URL('../api/page.js', import.meta.url), 'utf8');
   assert.match(src, /q\.get\('demo'\) === 'ringing' && process\.env\.VERCEL_ENV !== 'production'/);
+});
+
+import { phoneTargets, phoneRooms } from '../lib/live.js';
+test('a call lights up only in the room whose phone rings', async () => {
+  const kv = createMemoryKv();
+  const tgt = (acc, name) => ({ destination: { number: DESK, targets: [{ account_number: acc, name, number: '+31600000555' }] } });
+  await run(kv, ev('v', 'ringing', tgt('201', 'Vault toestel')), ev('a', 'ringing', tgt('202', 'Architect')));
+  const r = await listRinging({ kv });
+  assert.deepEqual(r.find((x) => x.number === CALLER && x.targets.includes('201')).targets, ['201', 'Vault toestel'], 'no phone numbers kept');
+  const map = phoneRooms({ HOST_DESK_PHONES: 'vault=201,architect=architect' });
+  assert.equal(liveView(r, null, { room: 'vault', map }).length, 1);
+  assert.equal(liveView(r, null, { room: 'architect', map }).length, 1);
+  assert.equal(liveView(r, null, { room: 'alchemist', map }).length, 0, 'other rooms stay quiet');
+  assert.equal(liveView(r, null, { room: 'alchemist' }).length, 2, 'no map yet: every room shows it');
+});
+test('phoneTargets reads target or targets, never numbers', () => {
+  assert.deepEqual(phoneTargets({ target: { account_number: 12, name: 'Brain Fog', number: '+31611111111' } }), ['12', 'Brain Fog']);
+  assert.deepEqual(phoneTargets({ target: null }), []);
 });
