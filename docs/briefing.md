@@ -115,6 +115,19 @@ Estimate: December path (spike, MVP, rollout) 9-15 working days; with phase 2 an
 - Big TV screen: later, once the page proves useful.
 - Video doorbell and walk-in booking: separate track.
 
+## Backlog: calls and guidance (Rik, 2026-12-11)
+
+Not in the MVP. Nothing is built until Rik says go.
+
+| # | Idea | Where it lives | Status and constraints |
+|---|---|---|---|
+| B1 | Guest changes their own phone number (and similar small changes) instead of calling | Booking Portal / Miss Adler, not the cockpit | The cockpit stays read-only toward Quinbook. A correct number also makes later guest messages easier. |
+| B2 | Incoming-call bar: the top bar flashes with "06... is calling", or "Anna is calling, Vault 19:30" when the number matches a booking of today | Cockpit, fed by Voys call notifications | Feasible: Voys notifications proven live on 2026-12-10 (ringing event). Match only against today's live bookings, store nothing. Voys does not sign its posts; accept only Voys IPs (195.35.114.0/23). |
+| B3 | Voicemail inbox from the transcript e-mails | Make parses the mail, cockpit shows it | Customer data: needs Rik's decision to keep it up to 48 hours like missed calls. Unclear callers are shown as "Unknown, number, text" for customer service; they expire after 48 hours. |
+| B4 | Call guidance after a host answers: 4-6 buttons (late, cancel, move, phone/number problem, other), each with a short script: what to say, what the host may do, what goes to customer service | Cockpit UI; scripts in Mrs. Hudson (Beurs SSoT) | First input: Rik's tally of call reasons from listening back to calls (top 5 becomes the buttons). |
+
+Suggested order: Rik's call tally, then B2, then B4, then B3 (after the storage decision). B1 runs separately via the portal.
+
 ## Changes since this snapshot
 
 - Voys call notifications (POST on created, ringing, in progress, transfer, ended; reasons completed, busy, no answer, failed, cancelled, abandoned) can replace the voicemail-email route for missed calls. Only a Freedom admin can enable them (Beheer, Integratie, Gespreksnotificaties, custom URL). Delivery and retry guarantees are unknown. Voicemail transcript may need Voys Intelligence and could cost extra.
