@@ -101,6 +101,23 @@ Unknowns (need one real voicemail email): where the transcript sits in the email
 - **Rik's call 2026-12-11 10:31 UTC:** created, then **two** `ringing` events (one per ring round), then `in-progress` after about 67 s, then ended `completed` with target set. The rule says not missed, which is correct. A slow pickup with several ring rounds is handled because the tracker keys on `call_id` and only looks for `in-progress`.
 - **Cleanup after the test:** delete the preview deployment and switch off the Voys notification.
 
+## Voicemail to cockpit via Make: draft design (2026-12-11, not built)
+Decision (Rik, 2026-12-11): voicemail transcripts go into the cockpit, kept 48 h. The MVP stream builds the cockpit endpoint: a secret-path POST taking `{at, number|null, transcript}`. This stream designs the Make route. Nothing gets built in Make until we have one real sample mail and Rik's go.
+
+Draft scenario (module names checked earlier in the Sherlocked Make account, eu2):
+1. **Webhooks > Custom mailhook** (trigger). Voys voicemail mails go to its address: set in Freedom on the voicemail box, or via a mail-client forward rule.
+2. **Text parser > Match pattern** (regex) on the mail text:
+   - caller number: first `\+?\d[\d\s-]{7,}` in subject or body (exact pattern from the sample)
+   - transcript: the text between the sample's markers (to be confirmed)
+   - time: mail `Date` header, or a time in the body if Voys includes one
+3. **Filter:** continue only if the transcript has 3 or more words. This drops empty voicemails (Rik estimates about 40%) without AI cost. Optional later: Make AI Toolkit "Categorize text" for borderline cases.
+4. **HTTP > Make a request:** POST JSON `{at, number, transcript}` to the cockpit voicemail endpoint (secret path from the MVP stream, stored as a Make variable/connection, not in plain text in docs).
+5. **Error handling:** "Break" with retries on HTTP failure, so a cockpit outage doesn't lose a voicemail.
+
+Scenario settings: **Data is confidential: on** (no run data kept in Make). The .wav attachment is never read or stored. Number formatting is left to the cockpit's `normalise()`.
+
+To learn from the sample: where the transcript sits (body text or HTML), where the caller number is (subject or body, which format), whether "anonymous" is shown, whether Voys sends a mail for empty or very short voicemails, and the mail sender address (for the forward rule).
+
 ## Spike code (`spikes/missed-calls/`, throwaway)
 - `phone.js`: `normalise()` to E.164, last-9 fallback, `buildIndex()` (one row per room item, voucher items skipped), `match()`.
 - `missed.js`: `classify()` per payload; `createTracker()` holds events per `call_id` in memory, applies the rule and prunes after 48 h.
