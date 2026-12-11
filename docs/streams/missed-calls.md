@@ -119,6 +119,27 @@ Scenario settings: **Data is confidential: on** (no run data kept in Make). The 
 
 To learn from the sample: where the transcript sits (body text or HTML), where the caller number is (subject or body, which format), whether "anonymous" is shown, whether Voys sends a mail for empty or very short voicemails, and the mail sender address (for the forward rule).
 
+### Voicemail mail format (from Rik's screenshot of a real mail, 2026-12-11; no customer content recorded here)
+- **Route today:** Voys sends to the Google Group `keys@sherlocked.nl`. The sender shows as "'Voys' via Keys" and the subject gets a `[keys]` prefix.
+- **Voicemail box:** `205/Helpline Outside Beurs opening hours/...`. So these are voicemails left **outside opening hours**, and the cockpit shows them the next morning, within the 48 h window.
+- **Subject:** `[keys] [Voys] Nieuw voicemailbericht van <+316...> via 205/Helpline Outside Beurs opening hours/...`
+- **Body (plain lines):**
+  - `Er is een nieuw voicemailbericht voor: <box name>`
+  - `Beller: <+31...>` (E.164 with plus)
+  - `Datum: 21 november 2026 09:54` (Dutch month name, local time)
+  - `Tijdsduur: 00:33` (mm:ss)
+  - `Omgezet naar tekst:`, then the transcript, ending with `***`
+  - a fixed disclaimer starting `Ons systeem zet de spraak automatisch om...`
+  - the .wav attachment, named `YYYY-MM-DD_HH-MM...`
+- **Parse rules for Make:**
+  - number: `Beller:\s*(\+?[\d ]+)`; withheld format still unknown, so send null if absent
+  - transcript: text between `Omgezet naar tekst:` and `***` (fallback: up to `Ons systeem zet`)
+  - time: the mail's received date from the mailhook (simplest); `Datum:` is the fallback
+  - duration: `Tijdsduur:\s*(\d{2}):(\d{2})`
+- **Empty-voicemail filter, no AI:** drop if duration is under 4 s OR the transcript has fewer than 3 words.
+- **Getting mail into Make:** add the Make mailhook address as a member of the `keys` Google Group (Workspace admin; the group must allow external members). Alternatives: a Gmail filter forward, or changing the voicemail box e-mail in Freedom, which would stop keys@ getting it.
+- **Not yet known:** how an empty, very short or anonymous voicemail mail looks.
+
 ## Spike code (`spikes/missed-calls/`, throwaway)
 - `phone.js`: `normalise()` to E.164, last-9 fallback, `buildIndex()` (one row per room item, voucher items skipped), `match()`.
 - `missed.js`: `classify()` per payload; `createTracker()` holds events per `call_id` in memory, applies the rule and prunes after 48 h.
