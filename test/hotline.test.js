@@ -144,7 +144,7 @@ test('number match: +31, 0031 and 06 both ways; other countries 00 <-> +', async
   assert.equal(bookingsForCaller([{ phone: '0031612345678', room: 'vault' }], '+31612345678').length, 1, 'Quinbook 0031 matches Voys +31');
 });
 
-test('Quinbook range: one call per day (7 at a time), cached 10 min, one fetch at a time', async () => {
+test('Quinbook range: one call per day, all at once (11 after a 429), cached 10 min, one fetch at a time', async () => {
   let t = 0; const calls = []; let open = 0, peak = 0;
   const fetchImpl = async (url) => {
     if (url.endsWith('/v1/auth/token')) return new Response(JSON.stringify({ access_token: 't', expires_in: 1800 }));
@@ -157,7 +157,7 @@ test('Quinbook range: one call per day (7 at a time), cached 10 min, one fetch a
     const qb = createQuinbook({ env, fetchImpl, nowMs: () => t });
     const [a, b] = await Promise.all([qb.bookingsInRange('2026-12-05', '2026-12-26'), qb.bookingsInRange('2026-12-05', '2026-12-26')]);
     assert.equal(a.length, 22); assert.equal(a, b, 'one fetch shared');
-    assert.equal(calls.length, 22); assert.ok(peak <= 7, `at most 7 at a time (peak ${peak})`);
+    assert.equal(calls.length, 22); assert.equal(peak, 22, 'all days at once');
     t = 9 * 60e3; await qb.bookingsInRange('2026-12-05', '2026-12-26'); assert.equal(calls.length, 22, 'cached for 10 min');
     t = 11 * 60e3; await qb.bookingsInRange('2026-12-05', '2026-12-26'); assert.equal(calls.length, 44, 'fetched again after 10 min');
   } finally { console.log = orig; }
@@ -178,4 +178,22 @@ test('page render never runs the range lookup; the hotline part does', async () 
     assert.equal(ranged, 1);
     assert.equal(m.missed[0].firstName, 'Bo J');
   } finally { if (prev === undefined) delete process.env.HOST_DESK_NUMBERS; else process.env.HOST_DESK_NUMBERS = prev; }
+});
+
+test('Quinbook range: after a 429 the next lookup runs 11 at a time', async () => {
+  let t = 0; let open = 0, peak = 0, first429 = true;
+  const fetchImpl = async (url) => {
+    if (url.endsWith('/v1/auth/token')) return new Response(JSON.stringify({ access_token: 't', expires_in: 1800 }));
+    if (first429) { first429 = false; return new Response('', { status: 429 }); }
+    open++; peak = Math.max(peak, open); await new Promise((r) => setTimeout(r, 2)); open--;
+    return new Response(JSON.stringify({ items: [] }));
+  };
+  const orig = console.log; console.log = () => {};
+  try {
+    const qb = createQuinbook({ env, fetchImpl, nowMs: () => t });
+    await qb.bookingsInRange('2026-12-05', '2026-12-26');
+    peak = 0; t = 11 * 60e3;
+    await qb.bookingsInRange('2026-12-05', '2026-12-26');
+    assert.ok(peak <= 11, `capped at 11 (peak ${peak})`);
+  } finally { console.log = orig; }
 });
