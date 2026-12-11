@@ -220,3 +220,16 @@ test('not a Turbo day (OS venue: standard): plain "Reset" with the resetter name
   const html = renderMain(model([g('vault', '18:00', '19:20'), g('vault', '20:00', '21:20')], '19:37', { shifts, settings: { settings: { venue } } }));
   assert.match(html, /<div class="g-name">Reset<span class="reset-who"> · Resetter: Ahmed<\/span><\/div>/);
 });
+
+test('tooltips: phone chip says contact, only Quinbook links say Open in Quinbook', async () => {
+  const { buildModel } = await import('../lib/view.js');
+  const { renderMain } = await import('../lib/render.js');
+  const { resolveView } = await import('../lib/rooms.js');
+  const D = '2026-12-12';
+  const row = { id: 'v1', room: 'vault', start: `${D}T18:00:00`, end: `${D}T19:20:00`, firstName: 'Testa', phone: '+31 6 00000001', players: 5, language: 'en', note: 'Line one\nCall +31 6 00000002 if late\nLine three\nLine four', orderUrl: 'https://quinbook.com/seller/bookings/order/1' };
+  const html = (lang) => renderMain(buildModel({ view: resolveView({ room: 'vault' }), now: `${D}T17:00:00`, today: D, tomorrowDate: '2026-12-13', hour: 17, bookings: [row], tomorrow: [], shifts: [], notices: [], settings: null, lang, free: [{ room: 'vault', start: `${D}T21:00:00`, url: 'https://quinbook.com/seller/bookings/x' }] }));
+  const en = html('en');
+  for (const b of en.match(/<button type="button" class="phone"[^>]*>/g)) assert.match(b, /title="Contact this person"/);
+  for (const el of en.match(/<[^>]*title="Open in Quinbook"[^>]*>/g)) assert.match(el, /data-href="https:\/\/quinbook\.com\//, 'every Open in Quinbook element links to Quinbook');
+  assert.match(html('nl'), /class="phone" title="Neem contact op met deze persoon"/);
+});

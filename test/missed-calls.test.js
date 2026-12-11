@@ -142,7 +142,7 @@ test('missed-calls card on the page', () => {
     { callId: 'b', at: '2026-12-11T21:15:00+00:00', number: null, reason: 'completed' },
   ]);
   assert.match(page, /13:41/);
-  assert.match(page, /class="phone" data-phone="\+31 6 00000001" data-name="Testa"[^>]*>\+31 6 00000001</);
+  assert.match(page, /class="phone" title="[^"]*" data-phone="\+31 6 00000001" data-name="Testa"[^>]*>\+31 6 00000001</);
   assert.match(page, /Testa · Vault 18:00/);
   assert.match(page, /yesterday<\/span>22:15/);
   assert.match(page, /Unknown number/);

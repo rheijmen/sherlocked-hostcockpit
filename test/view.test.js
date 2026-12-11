@@ -46,7 +46,7 @@ test('render: own room as main card, other rooms as cards; escaping, note, unpai
   assert.ok(page.includes('Spelers toegevoegd<br>let op'));
   assert.ok(page.includes('Nog afrekenen bij binnenkomst: € 10,00'));
   assert.ok(page.includes('data-href="https://quinbook.com/seller/bookings/order/1"'));
-  assert.ok(page.includes('class="phone" data-phone="+31 6 00000001"'), 'phone number is its own button');
+  assert.ok(/class="phone" title="[^"]*" data-phone="\+31 6 00000001"/.test(page), 'phone number is its own button');
   assert.ok(page.includes('data-tpl-nl="Hoi {naam}!'), 'opening message templates reach the page');
   assert.ok(page.includes('deur &lt;klemt&gt;'));
   assert.ok(page.includes('room-full is-main is-home" data-room="vault"'), 'vault is the main card');
