@@ -146,7 +146,7 @@ test('missed-calls card on the page', () => {
   assert.match(page, /Testa · Vault 18:00/);
   assert.match(page, /yesterday<\/span>22:15/);
   assert.match(page, /Unknown number/);
-  assert.match(html([{ callId: 'b', at: '2026-12-12T09:00:00+00:00', number: null, reason: 'completed' }], 'nl'), /Gemiste oproepen[\s\S]*Onbekend nummer/);
+  assert.match(html([{ callId: 'b', at: '2026-12-12T09:00:00+00:00', number: null, reason: 'completed' }], 'nl'), /Hostdesk-hotline<\/h3>[\s\S]*Onbekend nummer/);
 });
 
 test('call tab: tel: QR content is E.164 without spaces', async () => {
@@ -167,4 +167,21 @@ test('call tab: tel: QR content is E.164 without spaces', async () => {
   const nl = renderPage(buildModel({ view, now: `${D}T14:00:00`, today: D, tomorrowDate: '2026-12-13', hour: 14, bookings: [], tomorrow: [], shifts: [], notices: [], settings: null, lang: 'nl' }), 'room=vault');
   assert.match(nl, />Bericht<\/button>.*>Bellen</s);
   assert.match(nl, /Scan met de desktelefoon: het belscherm opent met het nummer van \{name\}/);
+});
+
+test('hotline card: title with the desk number in Dutch format, above On call', async () => {
+  const { formatNlNational } = await import('../lib/phone.js');
+  assert.equal(formatNlNational('+31202616433'), '020 261 6433');
+  assert.equal(formatNlNational('0031101234567'), '010 123 4567');
+  assert.equal(formatNlNational('+31612345678'), '06 1234 5678');
+  assert.equal(formatNlNational('+31223123456'), '0223 123 456');
+  assert.equal(formatNlNational('+4915112345678'), '+4915112345678');
+  const view = resolveView({ room: 'vault' });
+  const base = { view, now: `${D}T14:00:00`, today: D, tomorrowDate: '2026-12-13', hour: 14, bookings: [], tomorrow: [], shifts: [], notices: [], settings: null, missed: [] };
+  const en = renderMain(buildModel({ ...base, hotline: '+31200000000' }));
+  assert.match(en, /<h3>Host desk hotline <span class="hotline-num">· 020 000 0000<\/span><\/h3>/);
+  assert.ok(en.indexOf('id="missed-calls"') < en.indexOf('>On call<'), 'card sits above On call');
+  assert.ok(en.lastIndexOf('class="panel room-card') < en.indexOf('id="missed-calls"'), 'card sits under the room cards');
+  assert.match(renderMain(buildModel({ ...base, hotline: null })), /<h3>Host desk hotline<\/h3>/);
+  assert.match(renderMain(buildModel({ ...base, hotline: '+31200000000', lang: 'nl' })), /<h3>Hostdesk-hotline <span class="hotline-num">· 020 000 0000/);
 });
