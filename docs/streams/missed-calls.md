@@ -141,6 +141,13 @@ To learn from the sample: where the transcript sits (body text or HTML), where t
 - **Cockpit endpoint (from the orchestrator):** POST `https://cockpit.sherlocked.nl/api/voicemail/<VOICEMAIL_WEBHOOK_SECRET>`, body `{at?, number?, transcript}`, max 20 kB, transcript capped at 2000 chars. Rik sets the secret in Vercel and pastes the same value into the Make HTTP module himself; it never goes in chat or git.
 - **Not yet known:** how an empty, very short or anonymous voicemail mail looks.
 
+### Built in Make (2026-12-11, after Rik's go): inactive until Rik pastes the secret
+- Scenario **"Host cockpit - voicemail naar cockpit"** (id 10330695, team Sherlocked, eu2). It is **inactive**, and "Data is confidential" is on, with incomplete executions stored for retries.
+- Flow: Custom mailhook (hook 4583135, "Host cockpit - Voys voicemail"; the address is kept out of git), then Text parser regex (number / min / sec / transcript), then filter (duration 4 s or more AND 3 or more words), then Create JSON (data structure 674224: at, number, transcript), then HTTP POST raw JSON to `https://cockpit.sherlocked.nl/api/voicemail/<secret>`, with a Break error handler (3 retries, 15 min apart).
+- The HTTP URL holds the placeholder `PLAK_HIER_DE_GEHEIME_CODE`. Rik replaces it with VOICEMAIL_WEBHOOK_SECRET himself (never in chat or git), then switches the scenario on.
+- Regex tested locally on a synthetic mail: it extracts number, duration and a multi-line transcript, and gives an empty number for "anoniem" and an empty transcript for an empty voicemail. Leading/trailing `*` (bold in the plain-text version) are stripped.
+- Not yet tested: a real mail through the mailhook (needs Rik's Freedom change plus one test voicemail outside opening hours).
+
 ## Spike code (`spikes/missed-calls/`, throwaway)
 - `phone.js`: `normalise()` to E.164, last-9 fallback, `buildIndex()` (one row per room item, voucher items skipped), `match()`.
 - `missed.js`: `classify()` per payload; `createTracker()` holds events per `call_id` in memory, applies the rule and prunes after 48 h.
