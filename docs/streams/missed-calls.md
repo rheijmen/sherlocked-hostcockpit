@@ -1,6 +1,6 @@
 # Stream: Missed calls (spike test 4)
 
-Branch: `stream/missed-calls`. Status (2026-12-10): **Voys notifications proven live; missed-call rule corrected from real data.** Earlier status: **partly proven. The matching half passes; the Voys half waits on Rik** (an admin setting plus test calls). Run 2026-12-07.
+Branch: `stream/missed-calls`. Status (2026-12-11): **Spike test 4 PASS** (Rik agreed 2026-12-11). Voys notifications live on receiver v2 with the desk filter, missed-call rule confirmed on real calls, and Quinbook phone matching proven. Earlier status: **partly proven. The matching half passes; the Voys half waits on Rik** (an admin setting plus test calls). Run 2026-12-07.
 
 ## Goal
 Pass if a missed call to the host desk number arrives at our endpoint with enough data to show it (caller number, name if known, reason, time), and we can match it to today's Quinbook bookings.
