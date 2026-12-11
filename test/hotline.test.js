@@ -93,7 +93,7 @@ test('person card: only for hotline callers; bookings marked past; Quinbook fail
   assert.equal(await loadPerson('+31600000099', { date, quinbook, history }), null, 'unknown caller: no lookup');
   assert.equal(asked, null);
   const p = await loadPerson('06 00000001', { date, quinbook, history });
-  assert.deepEqual(asked, [CALLER, '2026-12-05', '2027-02-10']);
+  assert.deepEqual(asked, [CALLER, '2026-12-05', '2026-12-26'], '7 days back, 14 ahead');
   assert.equal(p.firstName, 'Testa');
   assert.deepEqual(p.bookings.map((b) => b.past), [false, true], 'upcoming first');
   assert.deepEqual(p.history.map((h) => h.status), ['voicemail', 'missed']);
@@ -103,11 +103,12 @@ test('person card: only for hotline callers; bookings marked past; Quinbook fail
   assert.match(html, /chip known">Known in Quinbook/);
   assert.match(html, /<li class="pg-item past"><a href="https:\/\/quinbook\.com\/seller\/bookings\/order\/701"[^>]*><span class="pc-when">08-12 18:00<\/span> Testa · Vault <span class="dim">\(past\)/);
   assert.match(html, /20-12 19:00<\/span> Testa · Architect/);
-  assert.match(html, /st-ic st-voicemail" title="Read voicemail"[^>]*><svg[\s\S]*?<\/svg><\/span><div class="mc-vm pc-vm">We are 10 minutes late/);
+  assert.match(html, /st-ic st-voicemail" title="Read voicemail"[^>]*><svg[\s\S]*?<\/svg><\/span> <span class="pc-st">Voicemail<\/span><div class="mc-vm pc-vm">We are 10 minutes late/);
+  assert.match(parts.history, /<span class="pc-st">Missed call<\/span>/, 'history rows: icon plus label');
   assert.doesNotMatch(html, /@|surname|total|€/i);
   const none = renderPerson({ ...p, bookings: [], firstName: null }, 'nl').info;
-  assert.match(none, /Niet in Quinbook/);
-  assert.match(none, /Dit nummer staat niet in Quinbook \(afgelopen 7 dagen en komend\)/);
+  assert.doesNotMatch(none, /Niet in Quinbook|<h4>/, 'no badge and no heading without bookings');
+  assert.match(none, /Geen boekingen gekoppeld aan dit telefoonnummer\./);
   const down = await loadPerson(CALLER, { date, quinbook: { bookingsForPhone: async () => { throw new Error('x'); } }, history });
   assert.equal(down.qbError, true);
   const d2 = renderPerson(down, 'en');
@@ -128,4 +129,50 @@ test('hotline and person card: booker first and last name when known (Rik, 2026-
     assert.equal(r.lastName, 'Jansen');
     assert.equal(r.phone, undefined, 'phone not returned to the card');
   } finally { console.log = orig; }
+});
+
+test('number match: +31, 0031 and 06 both ways; other countries 00 <-> +', async () => {
+  const { samePhone, bookingsForCaller } = await import('../lib/phone.js');
+  const pairs = [['+31612345678', '0031612345678'], ['0612345678', '+31 6 12345678'], ['0031612345678', '06-12345678'], ['+31 (0)6 1234 5678', '0612345678'],
+    ['+4915112345678', '004915112345678'], ['0032470123456', '+32 470 12 34 56'], ['+31202616433', '020 261 6433']];
+  for (const [a, b] of pairs) { assert.ok(samePhone(a, b), `${a} = ${b}`); assert.ok(samePhone(b, a), `${b} = ${a}`); }
+  assert.equal(samePhone('+31612345678', '+31612345679'), false);
+  assert.equal(samePhone('+4915112345678', '+31612345678'), false);
+  assert.equal(bookingsForCaller([{ phone: '0031612345678', room: 'vault' }], '+31612345678').length, 1, 'Quinbook 0031 matches Voys +31');
+});
+
+test('Quinbook list: pages after the first run in parallel when a total is given; range cached 10 min, one fetch at a time', async () => {
+  let t = 0; const calls = [];
+  const mk = (n, off) => Array.from({ length: n }, (_, i) => ({ iOrder: off + i, serviceAt: '2026-12-20 19:00:00', customer: { firstName: 'X', phone1: `00316000${String(off + i).padStart(5, '0')}` }, orderItems: [{ iEvent: 12770 }] }));
+  const fetchImpl = async (url) => {
+    if (url.endsWith('/v1/auth/token')) return new Response(JSON.stringify({ access_token: 't', expires_in: 1800 }));
+    calls.push(url); const off = Number(new URL(url).searchParams.get('offset'));
+    return new Response(JSON.stringify({ items: mk(off < 200 ? 100 : 50, off), total: 250 }));
+  };
+  const orig = console.log; console.log = () => {};
+  try {
+    const qb = createQuinbook({ env, fetchImpl, nowMs: () => t });
+    const [a, b] = await Promise.all([qb.bookingsInRange('2026-12-05', '2026-12-26'), qb.bookingsInRange('2026-12-05', '2026-12-26')]);
+    assert.equal(a.length, 250); assert.equal(a, b, 'one fetch shared');
+    assert.equal(calls.length, 3, 'offsets 0, 100, 200');
+    t = 9 * 60e3; await qb.bookingsInRange('2026-12-05', '2026-12-26'); assert.equal(calls.length, 3, 'cached for 10 min');
+    t = 11 * 60e3; await qb.bookingsInRange('2026-12-05', '2026-12-26'); assert.equal(calls.length, 6, 'fetched again after 10 min');
+  } finally { console.log = orig; }
+});
+
+test('page render never runs the range lookup; the hotline part does', async () => {
+  const { loadModel, loadHotline } = await import('../lib/load.js');
+  const { resolveView } = await import('../lib/rooms.js');
+  let ranged = 0;
+  const quinbook = { bookingsForDate: async () => ({ rows: [], fetchedAt: 0 }), freeSlotsForDate: async () => [], bookingsInRange: async () => { ranged++; return [{ room: 'vault', start: '2026-12-20T19:00:00', firstName: 'Bo', lastName: 'J', phone: '0031600000001' }]; } };
+  const missed = async () => [{ kind: 'call', id: 'a', at: new Date().toISOString(), number: CALLER, status: 'missed' }];
+  const prev = process.env.HOST_DESK_NUMBERS; process.env.HOST_DESK_NUMBERS = '+31200000000';
+  try {
+    const deps = { quinbook, l1nda: { shiftsFor: async () => [] }, notices: async () => [], settings: async () => null, missed };
+    await loadModel(resolveView({ room: 'vault' }), { deps });
+    assert.equal(ranged, 0, 'no range lookup in the page or /api/view');
+    const m = await loadHotline(resolveView({ room: 'vault' }), { deps });
+    assert.equal(ranged, 1);
+    assert.equal(m.missed[0].firstName, 'Bo J');
+  } finally { if (prev === undefined) delete process.env.HOST_DESK_NUMBERS; else process.env.HOST_DESK_NUMBERS = prev; }
 });
