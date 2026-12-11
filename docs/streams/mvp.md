@@ -110,3 +110,10 @@ Run tests: `npm test` (fake data only).
 - Element 7 (open shift requests): not in the L1nda public API. Phase 2 or out.
 - Brain Fog needs its own location IP on the whitelist (added in OS, not by this stream).
 - Whitelist is one flat list for all rooms; per-location lists would need a contract change.
+
+## Missed calls (element 14), built 2026-12-11
+- Webhook `POST /api/voys/<VOYS_WEBHOOK_SECRET>` (`api/voys/[secret].js`, `lib/missed-calls.js`). Exempt from the IP whitelist; guarded by the secret path (min. 24 characters, constant-time compare, wrong secret = 404) and the Voys source range 195.35.114.0/23 (403 otherwise). POST only. Every non-2xx is logged with a reason, never a number or e-mail. Accepted events update the Voys integration status.
+- Rule from spike test 4: inbound, dialled to a number in `HOST_DESK_NUMBERS`, ended, and no in-progress for that call_id = missed, whatever the reason. Other numbers, outbound calls and other events (recording_created, transfers) are dropped unstored.
+- KV, 48 h TTL: `vcall:<id>` {answered, first time} while a desk call runs; `missed:<id>` {callId, at, number or null, reason}; `missed:index`. No names, targets or recordings.
+- Callback: when the same number calls the desk again and is answered, its missed calls are removed.
+- Page: "Missed calls" card in the side column of every room page (rooms are often unknown): last 24 h, newest first, max 8. Time, number (opens the phone dialog) or "Unknown number", and every booking of today with that number (first name, room, start), matched at render time from live Quinbook data. Calls from yesterday are marked. Card hidden while `HOST_DESK_NUMBERS` is empty; "not available" when KV fails.

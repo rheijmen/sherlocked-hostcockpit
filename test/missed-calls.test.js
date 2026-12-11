@@ -1,0 +1,150 @@
+// Missed calls (element 14). Fake numbers only.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createMemoryKv } from '../lib/kv.js';
+import { ingestVoysEvent, listMissed, handleVoysWebhook, ipInCidrs, safeEqual } from '../lib/missed-calls.js';
+import { normalisePhone, bookingsForCaller } from '../lib/phone.js';
+import { buildModel, missedCalls } from '../lib/view.js';
+import { renderMain } from '../lib/render.js';
+import { resolveView } from '../lib/rooms.js';
+
+const DESK = '+31200000000';
+const CALLER = '+31600000001';
+const NOW = Date.parse('2026-12-12T13:00:00Z');
+const ev = (id, status, extra = {}) => ({
+  call_id: id, timestamp: '2026-12-12T12:41:25+00:00', status, direction: 'inbound',
+  caller: { number: CALLER, name: 'Some Name' }, destination: { number: DESK }, ...extra,
+});
+async function run(kv, ...events) { const out = []; for (const e of events) out.push(await ingestVoysEvent(e, { kv, desks: [DESK] })); return out; }
+
+test('normalisePhone handles Quinbook, Voys and local formats', () => {
+  assert.equal(normalisePhone('0031600000001'), CALLER);
+  assert.equal(normalisePhone('+31 6 00000001'), CALLER);
+  assert.equal(normalisePhone('0600000001'), CALLER);
+  assert.equal(normalisePhone('600000001'), CALLER);
+  assert.equal(normalisePhone(''), null);
+  assert.equal(normalisePhone('anonymous'), null);
+});
+
+test('rule: no in-progress = missed, whatever the reason', async () => {
+  const kv = createMemoryKv({ now: () => NOW });
+  await run(kv, ev('a', 'created'), ev('a', 'ringing'), ev('a', 'ringing'), ev('a', 'ended', { reason: 'completed' })); // voicemail / closed message
+  await run(kv, ev('b', 'ended', { reason: 'Cancelled', caller: { number: '+31600000002' } })); // hung up while ringing
+  await run(kv, ev('c', 'ended', { reason: 'no answer', caller: { number: '+31600000003' } }));
+  const list = await listMissed({ kv, now: NOW });
+  assert.deepEqual(list.map((m) => m.callId).sort(), ['a', 'b', 'c']);
+  assert.deepEqual(Object.keys(list[0]).sort(), ['at', 'callId', 'number', 'reason'], 'minimal record: no name, no target');
+  assert.equal(list.find((m) => m.callId === 'b').reason, 'cancelled');
+});
+
+test('answered calls, slow pickups and transfers are not missed', async () => {
+  const kv = createMemoryKv({ now: () => NOW });
+  const v = await run(kv, ev('a', 'created'), ev('a', 'ringing'), ev('a', 'ringing'), ev('a', 'in-progress'), ev('a', 'cold-transfer'), ev('a', 'ended', { reason: 'no-answer' }));
+  assert.equal(v.at(-1), 'ended:answered');
+  assert.deepEqual(await listMissed({ kv, now: NOW }), []);
+  assert.equal(await kv.get('vcall:a'), null, 'call state removed once ended');
+});
+
+test('other numbers, outbound and other events are dropped unstored', async () => {
+  const kv = createMemoryKv({ now: () => NOW });
+  const v = await run(kv,
+    ev('x', 'ringing', { destination: { number: '+31209999999' } }),
+    ev('x', 'ended', { reason: 'busy', destination: { number: '+31209999999' } }),
+    ev('y', 'ended', { reason: 'no-answer', direction: 'outbound' }),
+    { call_id: 'z', status: 'recording_created', recording_url: 'https://example.invalid/r' },
+    null);
+  assert.deepEqual(v, ['ignored:not-desk', 'ignored:not-desk', 'ignored:direction', 'ignored:recording-created', 'ignored:shape']);
+  assert.equal(await kv.get('vcall:x'), null);
+  assert.deepEqual(await listMissed({ kv, now: NOW }), []);
+});
+
+test('withheld caller is stored without a number', async () => {
+  const kv = createMemoryKv({ now: () => NOW });
+  await run(kv, ev('w', 'ended', { reason: 'cancelled', caller: { number: null, name: null } }));
+  const [m] = await listMissed({ kv, now: NOW });
+  assert.equal(m.number, null);
+});
+
+test('a callback from the same number that is answered clears its missed calls', async () => {
+  const kv = createMemoryKv({ now: () => NOW });
+  await run(kv, ev('m1', 'ended', { reason: 'cancelled' }), ev('o', 'ended', { reason: 'cancelled', caller: { number: '+31600000009' } }));
+  assert.equal((await listMissed({ kv, now: NOW })).length, 2);
+  const v = await run(kv, ev('m2', 'ringing', { caller: { number: '0600000001' } }), ev('m2', 'in-progress', { caller: { number: '0600000001' } }));
+  assert.equal(v[1], 'answered:cleared-1');
+  assert.deepEqual((await listMissed({ kv, now: NOW })).map((m) => m.callId), ['o']);
+});
+
+test('records expire after 48 h; the list shows the last 24 h', async () => {
+  let t = NOW;
+  const kv = createMemoryKv({ now: () => t });
+  await run(kv, ev('old', 'ended', { reason: 'cancelled' }));
+  t = NOW + 30 * 3600e3;
+  assert.deepEqual(await listMissed({ kv, now: t }), [], 'older than 24 h is not shown');
+  t = NOW + 49 * 3600e3;
+  assert.equal(await kv.get('missed:old'), null, 'gone after 48 h');
+  await listMissed({ kv, now: t });
+  assert.deepEqual(await kv.zrange('missed:index'), [], 'index cleaned up');
+});
+
+test('source range and secret checks', () => {
+  assert.equal(ipInCidrs('195.35.114.7', ['195.35.114.0/23']), true);
+  assert.equal(ipInCidrs('195.35.115.250', ['195.35.114.0/23']), true);
+  assert.equal(ipInCidrs('195.35.116.1', ['195.35.114.0/23']), false);
+  assert.equal(ipInCidrs('::ffff:195.35.114.9', ['195.35.114.0/23']), true);
+  assert.equal(ipInCidrs('', ['195.35.114.0/23']), false);
+  assert.equal(safeEqual('abc', 'abc'), true);
+  assert.equal(safeEqual('abc', 'abd'), false);
+  assert.equal(safeEqual('', ''), false);
+});
+
+test('webhook: secret path, Voys source IP, POST only; logs carry no numbers', async () => {
+  const secret = 'x'.repeat(32);
+  const env = { VOYS_WEBHOOK_SECRET: secret, HOST_DESK_NUMBERS: '020 000 0000' };
+  const kv = createMemoryKv({ now: () => NOW });
+  const req = (path, body, method = 'POST') => new Request(`https://cockpit.test/api/voys/${path}`, { method, body: method === 'POST' ? JSON.stringify(body) : undefined, headers: { 'content-type': 'application/json' } });
+  const logs = []; const orig = console.log; console.log = (s) => logs.push(String(s));
+  try {
+    assert.equal((await handleVoysWebhook(req('wrong', ev('a', 'ended')), { env, ip: '195.35.114.7', kv })).status, 404);
+    assert.equal((await handleVoysWebhook(req(secret, ev('a', 'ended')), { env, ip: '203.0.113.5', kv })).status, 403);
+    assert.equal((await handleVoysWebhook(req(secret, null, 'GET'), { env, ip: '195.35.114.7', kv })).status, 405);
+    assert.equal((await handleVoysWebhook(req(secret, ev('a', 'ended')), { env: { HOST_DESK_NUMBERS: DESK }, ip: '195.35.114.7', kv })).status, 503);
+    const ok = await handleVoysWebhook(req(secret, ev('a', 'ended', { reason: 'cancelled' })), { env, ip: '195.35.114.7', kv });
+    assert.equal(ok.status, 200);
+  } finally { console.log = orig; }
+  assert.equal((await listMissed({ kv, now: NOW })).length, 1, 'desk number from env, spaces allowed');
+  assert.ok(logs.some((l) => l.includes('"bad_secret"')) && logs.some((l) => l.includes('"source_ip"')));
+  assert.ok(logs.every((l) => !/\d{6,}/.test(l) && !l.includes('@')), 'no numbers or e-mails in logs');
+});
+
+const D = '2026-12-12';
+const g = (room, s, extra = {}) => ({ id: `${room}${s}`, room, start: `${D}T${s}:00`, end: `${D}T${s}:00`, firstName: 'Testa', phone: '+31 6 00000001', players: 4, language: 'nl', note: null, ...extra });
+
+test('matching: all of today\'s bookings for the number, several rooms allowed', () => {
+  const rows = [g('vault', '18:00'), g('alchemist', '20:00'), g('architect', '19:00', { phone: '+31 6 00000002' })];
+  assert.deepEqual(bookingsForCaller(rows, CALLER).map((r) => r.room), ['vault', 'alchemist']);
+  const [m] = missedCalls([{ callId: 'a', at: '2026-12-12T12:41:25+00:00', number: CALLER, reason: 'cancelled' }], rows, D);
+  assert.equal(m.at, '2026-12-12T13:41:25', 'Amsterdam local time');
+  assert.equal(m.today, true);
+  assert.deepEqual(m.matches.map((x) => `${x.firstName} ${x.roomShort}`), ['Testa Vault', 'Testa Alchemist']);
+  assert.equal(missedCalls(undefined, rows, D), undefined);
+  assert.equal(missedCalls(null, rows, D), null);
+});
+
+test('missed-calls card on the page', () => {
+  const view = resolveView({ room: 'vault' });
+  const base = { view, now: `${D}T14:00:00`, today: D, tomorrowDate: '2026-12-13', hour: 14, bookings: [g('vault', '18:00')], tomorrow: [], shifts: [], notices: [], settings: null };
+  const html = (missed, lang) => renderMain(buildModel({ ...base, missed, lang }));
+  assert.doesNotMatch(html(undefined), /id="missed-calls"/, 'feature off without desk numbers');
+  assert.match(html([]), /No missed calls in the last 24 hours/);
+  assert.match(html(null), /Missed calls not available/);
+  const page = html([
+    { callId: 'a', at: '2026-12-12T12:41:25+00:00', number: CALLER, reason: 'cancelled' },
+    { callId: 'b', at: '2026-12-11T21:15:00+00:00', number: null, reason: 'completed' },
+  ]);
+  assert.match(page, /13:41/);
+  assert.match(page, /class="phone" data-phone="\+31 6 00000001" data-name="Testa"[^>]*>\+31 6 00000001</);
+  assert.match(page, /Testa · Vault 18:00/);
+  assert.match(page, /yesterday<\/span>22:15/);
+  assert.match(page, /Unknown number/);
+  assert.match(html([{ callId: 'b', at: '2026-12-12T09:00:00+00:00', number: null, reason: 'completed' }], 'nl'), /Gemiste oproepen[\s\S]*Onbekend nummer/);
+});
