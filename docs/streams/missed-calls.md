@@ -72,7 +72,7 @@ The notification was switched on by Rik on 2026-12-09 (about 22:15 UTC). Real ca
 
 **Privacy fix:** v1 logged staff e-mail addresses (`user_emails` on ring targets). v2 masks every string containing `@`. The v1 logs expire with Vercel log retention (well within 48 h).
 
-**Receiver v2** (deployed 2026-12-10 20:05 UTC): same secret path, now on the stable alias `sherlocked-hostcockpit-voys-spike.vercel.app`, so later fixes keep the URL. Rik must change the URL in Freedom once (same path, new host). It logs `info.isDesk`, `callerKind` and `hasTarget`.
+**Receiver v2** (deployed 2026-12-10 20:05 UTC): same secret path, now on the stable alias `sherlocked-hostcockpit-voys-spike.vercel.app`, so later fixes keep the URL. Rik changed the URL in Freedom to the alias on 2026-12-10 (confirmed by Rik). It logs `info.isDesk`, `callerKind` and `hasTarget`.
 
 ## Voicemail route via Make (Rik, 2026-12-08)
 Rik: voicemails matter most, and about 40% (his guess) are empty. Plan: Voys voicemail email goes to a Make mailhook; Make drops empty ones and sends the rest to the cockpit.
@@ -95,7 +95,7 @@ Unknowns (need one real voicemail email): where the transcript sits in the email
 - **Receiver:** throwaway Vercel **preview** deployment in project `sherlocked-hostcockpit` (production left untouched), function `api/voys/<secret>.js`. It accepts POST only and logs one masked line per event (`VOYS {...}`, digits replaced by 9, names replaced by their length), plus the header names, to Vercel runtime logs. The URL is a secret and not stored in git. GET returns 405, which proves the deployment is live. A POST from this sandbox was not possible (vercel.app is blocked by the session proxy); the first Voys event proves the POST path.
 - **Log retention:** Vercel runtime logs. On a Hobby plan they last about 1 hour, so read them right after the test calls. Either way, it is well under 48 h.
 - **Host desk number** (business number, from Rik 2026-12-09): `+31202616433`. In the build this goes in an env var (`HOST_DESK_NUMBERS`), not in code. Receiver logs checked 2026-12-09: no Voys events yet.
-- **Beurs phones in Voys** (Rik's screenshot, 2026-12-10): 202 "Beurs - VAULT/ARCH" and 203 "Beurs - ALCHEMIST", both Yealink W70B, both registered from public IP `146.85.188.9`. This is a strong candidate for one of the two fixed Beurs IPs for the cockpit's IP whitelist (decision 1). Confirm with Rik or the ISP. Both accounts show "Geen gebruikers" (no users), so `destination.target` will likely name the phone account, not a person.
+- **Beurs phones in Voys** (Rik's screenshot, 2026-12-10): 202 "Beurs - VAULT/ARCH" and 203 "Beurs - ALCHEMIST", both Yealink W70B, both registered from public IP `146.85.188.9`. Candidate fixed Beurs IP, added to the cockpit whitelist in OS by Rik on 2026-12-11. Still to confirm with the ISP that it is fixed. Both accounts show "Geen gebruikers" (no users), so `destination.target` will likely name the phone account, not a person.
 - **Cleanup after the test:** delete the preview deployment and switch off the Voys notification.
 
 ## Spike code (`spikes/missed-calls/`, throwaway)
