@@ -1,0 +1,112 @@
+// Host desk hotline step 2 (decision 17): voicemail intake, person card, Quinbook phone lookup. Fake data only.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createMemoryKv } from '../lib/kv.js';
+import { addVoicemail, handleVoicemailWebhook, historyFor, listHotline, ingestVoysEvent } from '../lib/missed-calls.js';
+import { loadPerson } from '../lib/person.js';
+import { renderPerson } from '../lib/render.js';
+import { createQuinbook } from '../lib/quinbook.js';
+import { isExemptPath } from '../lib/access.js';
+
+const NOW = Date.parse('2026-12-12T13:00:00Z');
+const CALLER = '+31600000001';
+
+test('voicemail entries: stored 48 h, number optional, transcript required and capped', async () => {
+  const kv = createMemoryKv({ now: () => NOW });
+  const now = new Date(NOW);
+  await addVoicemail({ number: '0600000001', transcript: '  Hi, running late.\r\nBye ' }, { kv, now, id: 'v1' });
+  await addVoicemail({ transcript: 'x'.repeat(5000), at: '2020-01-01T00:00:00Z' }, { kv, now, id: 'v2' });
+  await assert.rejects(addVoicemail({ transcript: '   ' }, { kv, now }), /transcript required/);
+  const list = await listHotline({ kv, now: NOW });
+  const v1 = list.find((e) => e.id === 'v1');
+  assert.deepEqual(v1, { kind: 'voicemail', id: 'v1', at: now.toISOString(), number: CALLER, transcript: 'Hi, running late.\nBye' });
+  const v2 = list.find((e) => e.id === 'v2');
+  assert.equal(v2.number, null);
+  assert.equal(v2.transcript.length, 2000);
+  assert.equal(v2.at, now.toISOString(), 'an implausible time falls back to now');
+});
+
+test('voicemail webhook: secret path, POST, JSON; logs carry no number or text', async () => {
+  const secret = 'v'.repeat(32);
+  const env = { VOICEMAIL_WEBHOOK_SECRET: secret };
+  const kv = createMemoryKv({ now: () => NOW });
+  const req = (path, body, method = 'POST') => new Request(`https://cockpit.test/api/voicemail/${path}`, { method, body: method === 'POST' ? (typeof body === 'string' ? body : JSON.stringify(body)) : undefined });
+  const logs = []; const orig = console.log; console.log = (s) => logs.push(String(s));
+  try {
+    assert.equal((await handleVoicemailWebhook(req('nope', { transcript: 'a' }), { env, kv })).status, 404);
+    assert.equal((await handleVoicemailWebhook(req(secret, { transcript: 'a' }), { env: {}, kv })).status, 503);
+    assert.equal((await handleVoicemailWebhook(req(secret, null, 'GET'), { env, kv })).status, 405);
+    assert.equal((await handleVoicemailWebhook(req(secret, 'not json'), { env, kv })).status, 400);
+    assert.equal((await handleVoicemailWebhook(req(secret, { number: CALLER }), { env, kv })).status, 400);
+    assert.equal((await handleVoicemailWebhook(req(secret, { transcript: 'y'.repeat(30000) }), { env, kv })).status, 413);
+    const ok = await handleVoicemailWebhook(req(secret, { number: CALLER, transcript: 'Secret words here' }), { env, kv });
+    assert.equal(ok.status, 200);
+  } finally { console.log = orig; }
+  assert.equal((await historyFor(CALLER, { kv, now: Date.now() })).length, 1);
+  assert.ok(logs.every((l) => !/\d{6,}/.test(l) && !l.includes('Secret words')), 'no number or text in logs');
+  assert.equal(isExemptPath('/api/voicemail/abc'), true);
+  assert.equal(isExemptPath('/api/person'), false, 'person card stays behind the IP whitelist');
+});
+
+const D = '2026-12-12';
+const env = { QUINBOOK_BASE_URL: 'https://quinbook.test', QUINBOOK_CLIENT_ID: 'id', QUINBOOK_CLIENT_SECRET: 'secret' };
+const orders = [
+  { iOrder: 701, serviceAt: '2026-12-08 18:00:00', cancelled: false, customer: { firstName: 'Testa', phone1: '0031600000001' }, orderItems: [{ iEvent: 12770, quantity: 4 }] },
+  { iOrder: 702, serviceAt: '2026-12-20 19:00:00', cancelled: false, customer: { firstName: 'Testa', phone1: '0031600000001' }, orderItems: [{ iEvent: 12943, quantity: 3 }, { iEvent: 14287, quantity: 3, slotStart: '2026-12-20 20:30:00' }, { iEvent: null }] },
+  { iOrder: 703, serviceAt: '2026-12-21 19:00:00', cancelled: true, customer: { firstName: 'Testa', phone1: '0031600000001' }, orderItems: [{ iEvent: 12770 }] },
+  { iOrder: 704, serviceAt: '2026-12-21 19:00:00', cancelled: false, customer: { firstName: 'Other', phone1: '0031600000002' }, orderItems: [{ iEvent: 12770 }] },
+];
+
+test('Quinbook phone lookup: one range list call, matches all rooms of the number, no detail calls', async () => {
+  const calls = [];
+  const fetchImpl = async (url, opts = {}) => {
+    calls.push(`${opts.method || 'GET'} ${url}`);
+    if (url.endsWith('/v1/auth/token')) return new Response(JSON.stringify({ access_token: 't', expires_in: 1800 }));
+    if (url.includes('/v2/order?')) return new Response(JSON.stringify({ items: orders }));
+    return new Response('', { status: 404 });
+  };
+  const logs = []; const orig = console.log; console.log = (s) => logs.push(String(s));
+  let rows;
+  try { rows = await createQuinbook({ env, fetchImpl }).bookingsForPhone('+31 6 00000001', '2026-12-05', '2027-02-10'); } finally { console.log = orig; }
+  assert.deepEqual(rows.map((r) => [r.iOrder, r.room, r.start, r.firstName]), [
+    [701, 'vault', '2026-12-08T18:00:00', 'Testa'],
+    [702, 'architect', '2026-12-20T19:00:00', 'Testa'],
+    [702, 'alchemist', '2026-12-20T20:30:00', 'Testa'],
+  ]);
+  assert.equal(rows[0].orderUrl, 'https://quinbook.com/seller/bookings/order/701');
+  assert.ok(calls.some((c) => c.includes('datefrom=2026-12-05&dateto=2027-02-10')));
+  assert.equal(calls.filter((c) => c.includes('/v2/order/')).length, 0, 'no detail calls');
+  assert.ok(logs.every((l) => !/\d{9,}/.test(l)), 'lookup log has counts only');
+});
+
+test('person card: only for hotline callers; bookings marked past; Quinbook failure still shows history', async () => {
+  const kv = createMemoryKv({ now: () => NOW });
+  await ingestVoysEvent({ call_id: 'c1', timestamp: '2026-12-12T12:00:00+00:00', status: 'ended', direction: 'inbound', caller: { number: CALLER }, destination: { number: '+31200000000' }, reason: 'cancelled' }, { kv, desks: ['+31200000000'] });
+  await addVoicemail({ number: CALLER, transcript: 'We are 10 minutes late' }, { kv, now: new Date(NOW), id: 'v1' });
+  const history = (n) => historyFor(n, { kv, now: NOW });
+  const date = new Date(NOW);
+  let asked = null;
+  const quinbook = { bookingsForPhone: async (n, from, to) => { asked = [n, from, to]; return [
+    { iOrder: 701, room: 'vault', start: '2026-12-08T18:00:00', firstName: 'Testa', orderUrl: 'https://quinbook.com/seller/bookings/order/701' },
+    { iOrder: 702, room: 'architect', start: '2026-12-20T19:00:00', firstName: 'Testa', orderUrl: 'https://quinbook.com/seller/bookings/order/702' },
+  ]; } };
+  assert.equal(await loadPerson('+31600000099', { date, quinbook, history }), null, 'unknown caller: no lookup');
+  assert.equal(asked, null);
+  const p = await loadPerson('06 00000001', { date, quinbook, history });
+  assert.deepEqual(asked, [CALLER, '2026-12-05', '2027-02-10']);
+  assert.equal(p.firstName, 'Testa');
+  assert.deepEqual(p.bookings.map((b) => b.past), [true, false]);
+  assert.deepEqual(p.history.map((h) => h.status), ['voicemail', 'missed']);
+  const html = renderPerson(p, 'en');
+  assert.match(html, /chip known">Known in Quinbook/);
+  assert.match(html, /<li class="past"><a href="https:\/\/quinbook\.com\/seller\/bookings\/order\/701"[^>]*><span class="pc-when">08-12 18:00<\/span> Testa · Vault <span class="dim">\(past\)/);
+  assert.match(html, /20-12 19:00<\/span> Testa · Architect/);
+  assert.match(html, /chip st-voicemail">Voicemail<\/span><div class="mc-vm pc-vm">We are 10 minutes late/);
+  assert.doesNotMatch(html, /@|surname|total|€/i);
+  const none = renderPerson({ ...p, bookings: [], firstName: null }, 'nl');
+  assert.match(none, /Niet in Quinbook/);
+  assert.match(none, /Dit nummer staat niet in Quinbook \(afgelopen 7 dagen en komend\)/);
+  const down = await loadPerson(CALLER, { date, quinbook: { bookingsForPhone: async () => { throw new Error('x'); } }, history });
+  assert.equal(down.qbError, true);
+  assert.match(renderPerson(down, 'en'), /Could not check Quinbook right now[\s\S]*We are 10 minutes late/);
+});

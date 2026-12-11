@@ -1,0 +1,17 @@
+// Person card for a hotline caller (decision 17). Behind the IP whitelist like the page itself.
+// GET /api/person?number=+31...&lang=nl -> { html, firstName }. 404 when the number did not call in the last 48 h.
+import { json } from '../lib/http.js';
+import { loadPerson } from '../lib/person.js';
+import { renderPerson } from '../lib/render.js';
+import { readSettings } from '../lib/settings.js';
+import { pickLang } from '../lib/i18n.js';
+
+export async function GET(request) {
+  const q = new URL(request.url).searchParams;
+  const p = await loadPerson(q.get('number')).catch(() => undefined);
+  if (p === undefined) return json({ error: 'unavailable' }, 503);
+  if (!p) return json({ error: 'not found' }, 404);
+  const settings = await readSettings().catch(() => null);
+  const lang = pickLang(q.get('lang'), settings?.staticTexts?.language, process.env.COCKPIT_LANG);
+  return json({ html: renderPerson(p, lang), firstName: p.firstName });
+}
