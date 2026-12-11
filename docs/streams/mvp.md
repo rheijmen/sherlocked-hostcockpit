@@ -132,3 +132,4 @@ Run tests: `npm test` (fake data only).
 - Webhook secrets are trimmed before comparing (a pasted env value may carry a space or newline).
 - Status icons instead of labels (Rik, 2026-12-11): gold voicemail ("Read voicemail"), red missed ("We missed this call"; dimmed when called back), green incoming ("We answered"), green outgoing ("We called back"). Inline SVG, tooltip and aria-label.
 - Outgoing desk calls: an outbound call whose caller is a desk number is stored as status "outgoing" (48 h, number only) and marks that number's earlier missed calls as called back. Not yet seen live whether Voys reports the desk number as caller on calls from the Beurs phones.
+- Booker's first and last name in the hotline list and person card when known (Rik, 2026-12-11). Quinbook field assumed lastName (fallback surname); not yet seen in a live list row.

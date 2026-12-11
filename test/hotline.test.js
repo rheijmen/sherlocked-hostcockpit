@@ -114,3 +114,18 @@ test('person card: only for hotline callers; bookings marked past; Quinbook fail
   assert.match(d2.info, /Could not check Quinbook right now/);
   assert.match(d2.history, /We are 10 minutes late/);
 });
+
+test('hotline and person card: booker first and last name when known (Rik, 2026-12-11)', async () => {
+  const { missedCalls } = await import('../lib/view.js');
+  const known = [{ room: 'vault', start: '2026-12-20T19:00:00', firstName: 'Bo', lastName: 'Jansen', phone: '0031600000001' }];
+  const [m] = missedCalls([{ kind: 'call', id: 'a', at: '2026-12-12T12:00:00Z', number: CALLER, status: 'missed' }], [], '2026-12-12', known);
+  assert.equal(m.firstName, 'Bo Jansen');
+  const fetchImpl = async (url) => url.endsWith('/v1/auth/token') ? new Response(JSON.stringify({ access_token: 't' }))
+    : new Response(JSON.stringify({ items: [{ iOrder: 1, serviceAt: '2026-12-20 19:00:00', customer: { firstName: 'Bo', lastName: 'Jansen', phone1: '0031600000001' }, orderItems: [{ iEvent: 12770 }] }] }));
+  const orig = console.log; console.log = () => {};
+  try {
+    const [r] = await createQuinbook({ env, fetchImpl }).bookingsForPhone(CALLER, '2026-12-05', '2027-02-10');
+    assert.equal(r.lastName, 'Jansen');
+    assert.equal(r.phone, undefined, 'phone not returned to the card');
+  } finally { console.log = orig; }
+});
