@@ -137,7 +137,8 @@ To learn from the sample: where the transcript sits (body text or HTML), where t
   - time: the mail's received date from the mailhook (simplest); `Datum:` is the fallback
   - duration: `Tijdsduur:\s*(\d{2}):(\d{2})`
 - **Empty-voicemail filter, no AI:** drop if duration is under 4 s OR the transcript has fewer than 3 words.
-- **Getting mail into Make:** add the Make mailhook address as a member of the `keys` Google Group (Workspace admin; the group must allow external members). Alternatives: a Gmail filter forward, or changing the voicemail box e-mail in Freedom, which would stop keys@ getting it.
+- **Getting mail into Make (revised 2026-12-11):** do NOT add the mailhook to the keys@ group: every group mail would flow through Make (orchestrator's point). Instead, Voys voicemail modules accept **several e-mail addresses, comma-separated** (help.voys.nl/voicemail, read verbatim). Add the mailhook address next to keys@sherlocked.nl on voicemail module "205/Helpline Outside Beurs opening hours". Only voicemail mails reach Make, and keys@ keeps getting them as now. Fallbacks, if ever needed: a Gmail filter forward, or a Workspace routing rule.
+- **Cockpit endpoint (from the orchestrator):** POST `https://cockpit.sherlocked.nl/api/voicemail/<VOICEMAIL_WEBHOOK_SECRET>`, body `{at?, number?, transcript}`, max 20 kB, transcript capped at 2000 chars. Rik sets the secret in Vercel and pastes the same value into the Make HTTP module himself; it never goes in chat or git.
 - **Not yet known:** how an empty, very short or anonymous voicemail mail looks.
 
 ## Spike code (`spikes/missed-calls/`, throwaway)
