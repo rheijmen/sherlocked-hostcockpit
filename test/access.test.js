@@ -41,3 +41,24 @@ test('Edge Config read: connection string, 404 as null, error throws', async () 
   await assert.rejects(readEdgeConfigItem('x', { env, fetchImpl: async () => new Response('', { status: 500 }) }));
   await assert.rejects(readEdgeConfigItem('x', { env: {} }));
 });
+
+test('refresh from the blocked page: safe return path, cache-only clear, rate limit', async () => {
+  const { safeReturnPath, createRefreshLimiter, refreshResponse, isExemptPath } = await import('../lib/access.js');
+  const { renderBlockedPage } = await import('../lib/blocked.js');
+  assert.equal(safeReturnPath('/vault?lang=nl'), '/vault?lang=nl');
+  for (const bad of ['//evil.test', 'https://evil.test', '/\\evil', '', null, '/refresh?to=/']) assert.equal(safeReturnPath(bad), '/');
+  const r = refreshResponse(new URL('https://c.test/refresh?to=%2Fvault'), true);
+  assert.equal(r.status, 303);
+  assert.equal(r.headers.get('location'), '/vault');
+  assert.equal(r.headers.get('clear-site-data'), '"cache"', 'only the cache: the admin cookie survives');
+  assert.equal(refreshResponse(new URL('https://c.test/refresh'), false).status, 429);
+  let t = 0; const ok = createRefreshLimiter({ now: () => t });
+  const res = Array.from({ length: 7 }, () => ok('1.2.3.4'));
+  assert.deepEqual(res, [true, true, true, true, true, true, false]);
+  assert.equal(ok('5.6.7.8'), true, 'per IP');
+  t = 61_000; assert.equal(ok('1.2.3.4'), true, 'window passes');
+  assert.equal(isExemptPath('/refresh'), true);
+  const html = await renderBlockedPage({ ip: '203.0.113.7', path: '/vault' }).text();
+  assert.match(html, /<a class="retry" href="\/refresh\?to=%2Fvault">Opnieuw proberen<\/a>/);
+  assert.match(html, /Jouw IP: <code>203\.0\.113\.7<\/code>/);
+});
