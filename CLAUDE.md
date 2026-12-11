@@ -9,8 +9,8 @@ A read-only start page on each Sherlocked Beurs room computer. Read `README.md` 
 ## Hard constraints
 
 - Read-only toward every source system (Quinbook, L1nda, Voys). Never write, cancel, edit or send anything in them.
-- Store nothing about customers beyond about 48 hours, and only for the notices bar and missed calls. Bookings are read live; keep no copy.
-- Show minimal customer data: first name and phone for today's bookings only. No revenue, no counts across days.
+- Store nothing about customers beyond about 48 hours, and only for the notices bar, host desk hotline calls (missed and answered) and voicemail transcripts. Bookings are read live; keep no copy. (Rik, 2026-12-11)
+- Show minimal customer data: first name and phone for today's bookings. Exception: the person card of a caller may show that number's bookings from 7 days back to upcoming (first name, room, date/time, Quinbook link). No revenue, no counts across days. (Rik, 2026-12-11)
 - Access: IP whitelist of the two fixed Beurs IPs plus an admin login from elsewhere. Do not ship an open URL.
 - Polling about every 5 minutes. Quinbook webhooks are not enabled on our account.
 - Target Quinbook 26 now; keep the Quinbook client in one module so the January move to 27 touches one place.
