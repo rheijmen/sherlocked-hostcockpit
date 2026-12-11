@@ -29,8 +29,8 @@ test('normalisePhone handles Quinbook, Voys and local formats', () => {
 test('rule: no in-progress = missed, whatever the reason', async () => {
   const kv = createMemoryKv({ now: () => NOW });
   await run(kv, ev('a', 'created'), ev('a', 'ringing'), ev('a', 'ringing'), ev('a', 'ended', { reason: 'completed' })); // voicemail / closed message
-  await run(kv, ev('b', 'ended', { reason: 'Cancelled', caller: { number: '+31600000002' } })); // hung up while ringing
-  await run(kv, ev('c', 'ended', { reason: 'no answer', caller: { number: '+31600000003' } }));
+  await run(kv, ev('b', 'ringing', { caller: { number: '+31600000002' } }), ev('b', 'ended', { reason: 'Cancelled', caller: { number: '+31600000002' } })); // hung up while ringing
+  await run(kv, ev('c', 'ringing', { caller: { number: '+31600000003' } }), ev('c', 'ended', { reason: 'no answer', caller: { number: '+31600000003' } }));
   const list = await listMissed({ kv, now: NOW });
   assert.deepEqual(list.map((m) => m.id).sort(), ['a', 'b', 'c']);
   assert.ok(list.every((m) => m.status === 'missed'));
@@ -63,14 +63,14 @@ test('other numbers, outbound and other events are dropped unstored', async () =
 
 test('withheld caller is stored without a number', async () => {
   const kv = createMemoryKv({ now: () => NOW });
-  await run(kv, ev('w', 'ended', { reason: 'cancelled', caller: { number: null, name: null } }));
+  await run(kv, ev('w', 'ringing', { caller: { number: null, name: null } }), ev('w', 'ended', { reason: 'cancelled', caller: { number: null, name: null } }));
   const [m] = await listMissed({ kv, now: NOW });
   assert.equal(m.number, null);
 });
 
 test('a callback from the same number that is answered keeps both rows and marks the missed one', async () => {
   const kv = createMemoryKv({ now: () => NOW });
-  await run(kv, ev('m1', 'ended', { reason: 'cancelled', timestamp: '2026-12-12T12:00:00+00:00' }), ev('o', 'ended', { reason: 'cancelled', caller: { number: '+31600000009' } }));
+  await run(kv, ev('m1', 'ringing', { timestamp: '2026-12-12T12:00:00+00:00' }), ev('m1', 'ended', { reason: 'cancelled', timestamp: '2026-12-12T12:00:00+00:00' }), ev('o', 'ringing', { caller: { number: '+31600000009' } }), ev('o', 'ended', { reason: 'cancelled', caller: { number: '+31600000009' } }));
   const v = await run(kv, ev('m2', 'ringing', { caller: { number: '0600000001' } }), ev('m2', 'in-progress', { caller: { number: '0600000001' } }), ev('m2', 'ended', { reason: 'completed', caller: { number: '0600000001' } }));
   assert.equal(v[2], 'answered:called-back-1');
   const list = await listMissed({ kv, now: NOW });
@@ -82,7 +82,7 @@ test('a callback from the same number that is answered keeps both rows and marks
 test('records expire after 48 h; the list shows the last 24 h', async () => {
   let t = NOW;
   const kv = createMemoryKv({ now: () => t });
-  await run(kv, ev('old', 'ended', { reason: 'cancelled' }));
+  await run(kv, ev('old', 'ringing'), ev('old', 'ended', { reason: 'cancelled' }));
   t = NOW + 30 * 3600e3;
   assert.deepEqual(await listMissed({ kv, now: t }), [], 'older than 24 h is not shown');
   t = NOW + 49 * 3600e3;
@@ -113,6 +113,7 @@ test('webhook: secret path, Voys source IP, POST only; logs carry no numbers', a
     assert.equal((await handleVoysWebhook(req(secret, ev('a', 'ended')), { env, ip: '203.0.113.5', kv })).status, 403);
     assert.equal((await handleVoysWebhook(req(secret, null, 'GET'), { env, ip: '195.35.114.7', kv })).status, 405);
     assert.equal((await handleVoysWebhook(req(secret, ev('a', 'ended')), { env: { HOST_DESK_NUMBERS: DESK }, ip: '195.35.114.7', kv })).status, 503);
+    await handleVoysWebhook(req(secret, ev('a', 'ringing')), { env, ip: '195.35.114.7', kv });
     const ok = await handleVoysWebhook(req(secret, ev('a', 'ended', { reason: 'cancelled' })), { env, ip: '195.35.114.7', kv });
     assert.equal(ok.status, 200);
   } finally { console.log = orig; }
@@ -211,7 +212,7 @@ test('hotline card: title with the desk number in Dutch format, above On call', 
 
 test('outgoing call from the desk: stored as "we called back" and marks the earlier missed call', async () => {
   const kv = createMemoryKv({ now: () => NOW });
-  await run(kv, ev('m1', 'ended', { reason: 'cancelled', timestamp: '2026-12-12T12:00:00+00:00' }));
+  await run(kv, ev('m1', 'ringing', { timestamp: '2026-12-12T12:00:00+00:00' }), ev('m1', 'ended', { reason: 'cancelled', timestamp: '2026-12-12T12:00:00+00:00' }));
   const out = (status, extra = {}) => ({ call_id: 'o1', timestamp: '2026-12-12T12:30:00+00:00', status, direction: 'outbound', caller: { number: DESK }, destination: { number: '0600000001' }, ...extra });
   const v = await run(kv, out('created'), out('in-progress'), out('ended', { reason: 'completed' }));
   assert.equal(v[2], 'outgoing:called-back-1');
@@ -224,4 +225,14 @@ test('outgoing call from the desk: stored as "we called back" and marks the earl
   assert.deepEqual(other, ['ignored:not-desk'], 'outbound calls from other numbers are dropped');
   const html = renderMain(buildModel({ view: resolveView({ room: 'vault' }), now: `${D}T14:00:00`, today: D, tomorrowDate: '2026-12-13', hour: 14, bookings: [], tomorrow: [], shifts: [], notices: [], settings: null, missed: list }));
   assert.match(html, /st-ic st-outgoing" title="We called back"/);
+});
+
+test('calls that never rang a phone (IVR announcement, out of hours) are not stored', async () => {
+  const kv = createMemoryKv({ now: () => NOW });
+  const v = await run(kv, ev('ivr', 'created'), ev('ivr', 'ended', { reason: 'completed' }));
+  assert.equal(v[1], 'ignored:never-rang');
+  assert.deepEqual(await listMissed({ kv, now: NOW }), []);
+  assert.equal(await kv.get('vcall:ivr'), null, 'call state removed too');
+  const w = await run(kv, ev('rang', 'created'), ev('rang', 'ringing'), ev('rang', 'ended', { reason: 'cancelled' }));
+  assert.equal(w[2], 'missed', 'rang at least once and nobody answered: missed');
 });

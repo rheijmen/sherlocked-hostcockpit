@@ -83,6 +83,7 @@ test('Quinbook phone lookup: one list call per day, matches all rooms of the num
 
 test('person card: only for hotline callers; bookings marked past; Quinbook failure still shows history', async () => {
   const kv = createMemoryKv({ now: () => NOW });
+  await ingestVoysEvent({ call_id: 'c1', timestamp: '2026-12-12T12:00:00+00:00', status: 'ringing', direction: 'inbound', caller: { number: CALLER }, destination: { number: '+31200000000' } }, { kv, desks: ['+31200000000'] });
   await ingestVoysEvent({ call_id: 'c1', timestamp: '2026-12-12T12:00:00+00:00', status: 'ended', direction: 'inbound', caller: { number: CALLER }, destination: { number: '+31200000000' }, reason: 'cancelled' }, { kv, desks: ['+31200000000'] });
   await addVoicemail({ number: CALLER, transcript: 'We are 10 minutes late' }, { kv, now: new Date(NOW), id: 'v1' });
   const history = (n) => historyFor(n, { kv, now: NOW });
