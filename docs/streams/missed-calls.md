@@ -148,6 +148,14 @@ To learn from the sample: where the transcript sits (body text or HTML), where t
 - Regex tested locally on a synthetic mail: it extracts number, duration and a multi-line transcript, and gives an empty number for "anoniem" and an empty transcript for an empty voicemail. Leading/trailing `*` (bold in the plain-text version) are stripped.
 - Not yet tested: a real mail through the mailhook (needs Rik's Freedom change plus one test voicemail outside opening hours).
 
+### Host desk dial plan (Rik's screenshot, 2026-12-11)
+- Opening hours "BEURS Game Master aanwezig". **During hours:** IVR "BEURS Menu".
+  - Options 1 and 2: announcement, call recording (starts on pickup), VoIP 202 for 20 s, then VoIP 203 for 20 s (option 2 the reverse), then **voicemail 205**. So daytime voicemail already exists, after about 40 s.
+  - Options 3, 4, 5 and "Overig/Mislukt": an announcement, then "Nog in te vullen stap" (no destination).
+- **Outside hours:** two announcements, then no destination. **No voicemail outside hours.** Holidays: empty.
+- **Consequence for the missed-call rule:** calls that only hear announcements (outside hours, options 3-5) end without `in-progress` and without any ring to a phone, so the current rule counts them as missed (e.g. the 2026-12-09 22:15 call: created then ended). **Proposed rule:** missed = at least one `ringing` event with targets for that call_id AND no `in-progress`. Sent to the orchestrator and the MVP stream.
+- Advice to Rik: add voicemail 205 at step 1.4 (outside hours) and possibly at options 3-5; rename 205.
+
 ## Spike code (`spikes/missed-calls/`, throwaway)
 - `phone.js`: `normalise()` to E.164, last-9 fallback, `buildIndex()` (one row per room item, voucher items skipped), `match()`.
 - `missed.js`: `classify()` per payload; `createTracker()` holds events per `call_id` in memory, applies the rule and prunes after 48 h.
