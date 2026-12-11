@@ -57,24 +57,26 @@ const orders = [
   { iOrder: 704, serviceAt: '2026-12-21 19:00:00', cancelled: false, customer: { firstName: 'Other', phone1: '0031600000002' }, orderItems: [{ iEvent: 12770 }] },
 ];
 
-test('Quinbook phone lookup: one range list call, matches all rooms of the number, no detail calls', async () => {
+test('Quinbook phone lookup: one list call per day, matches all rooms of the number, no detail calls', async () => {
   const calls = [];
   const fetchImpl = async (url, opts = {}) => {
     calls.push(`${opts.method || 'GET'} ${url}`);
     if (url.endsWith('/v1/auth/token')) return new Response(JSON.stringify({ access_token: 't', expires_in: 1800 }));
-    if (url.includes('/v2/order?')) return new Response(JSON.stringify({ items: orders }));
+    if (url.includes('/v2/order?')) { const d = new URL(url).searchParams.get('datefrom'); return new Response(JSON.stringify({ items: orders.filter((o) => o.serviceAt.startsWith(d)) })); }
     return new Response('', { status: 404 });
   };
   const logs = []; const orig = console.log; console.log = (s) => logs.push(String(s));
   let rows;
-  try { rows = await createQuinbook({ env, fetchImpl }).bookingsForPhone('+31 6 00000001', '2026-12-05', '2027-02-10'); } finally { console.log = orig; }
+  try { rows = await createQuinbook({ env, fetchImpl }).bookingsForPhone('+31 6 00000001', '2026-12-05', '2026-12-26'); } finally { console.log = orig; }
   assert.deepEqual(rows.map((r) => [r.iOrder, r.room, r.start, r.firstName]), [
     [701, 'vault', '2026-12-08T18:00:00', 'Testa'],
     [702, 'architect', '2026-12-20T19:00:00', 'Testa'],
     [702, 'alchemist', '2026-12-20T20:30:00', 'Testa'],
   ]);
   assert.equal(rows[0].orderUrl, 'https://quinbook.com/seller/bookings/order/701');
-  assert.ok(calls.some((c) => c.includes('datefrom=2026-12-05&dateto=2027-02-10')));
+  const listCalls = calls.filter((c) => c.includes('/v2/order?'));
+  assert.equal(listCalls.length, 22, 'one call per day, 5 to 26 Dec');
+  assert.ok(listCalls.every((c) => { const u = new URL(c.split(' ')[1]); return u.searchParams.get('datefrom') === u.searchParams.get('dateto'); }));
   assert.equal(calls.filter((c) => c.includes('/v2/order/')).length, 0, 'no detail calls');
   assert.ok(logs.every((l) => !/\d{9,}/.test(l)), 'lookup log has counts only');
 });
@@ -141,22 +143,22 @@ test('number match: +31, 0031 and 06 both ways; other countries 00 <-> +', async
   assert.equal(bookingsForCaller([{ phone: '0031612345678', room: 'vault' }], '+31612345678').length, 1, 'Quinbook 0031 matches Voys +31');
 });
 
-test('Quinbook list: pages after the first run in parallel when a total is given; range cached 10 min, one fetch at a time', async () => {
-  let t = 0; const calls = [];
-  const mk = (n, off) => Array.from({ length: n }, (_, i) => ({ iOrder: off + i, serviceAt: '2026-12-20 19:00:00', customer: { firstName: 'X', phone1: `00316000${String(off + i).padStart(5, '0')}` }, orderItems: [{ iEvent: 12770 }] }));
+test('Quinbook range: one call per day (7 at a time), cached 10 min, one fetch at a time', async () => {
+  let t = 0; const calls = []; let open = 0, peak = 0;
   const fetchImpl = async (url) => {
     if (url.endsWith('/v1/auth/token')) return new Response(JSON.stringify({ access_token: 't', expires_in: 1800 }));
-    calls.push(url); const off = Number(new URL(url).searchParams.get('offset'));
-    return new Response(JSON.stringify({ items: mk(off < 200 ? 100 : 50, off), total: 250 }));
+    calls.push(url); open++; peak = Math.max(peak, open); await new Promise((r) => setTimeout(r, 2)); open--;
+    const d = new URL(url).searchParams.get('datefrom');
+    return new Response(JSON.stringify({ items: [{ iOrder: d, serviceAt: `${d} 19:00:00`, customer: { firstName: 'X', phone1: '0031600000001' }, orderItems: [{ iEvent: 12770 }] }] }));
   };
   const orig = console.log; console.log = () => {};
   try {
     const qb = createQuinbook({ env, fetchImpl, nowMs: () => t });
     const [a, b] = await Promise.all([qb.bookingsInRange('2026-12-05', '2026-12-26'), qb.bookingsInRange('2026-12-05', '2026-12-26')]);
-    assert.equal(a.length, 250); assert.equal(a, b, 'one fetch shared');
-    assert.equal(calls.length, 3, 'offsets 0, 100, 200');
-    t = 9 * 60e3; await qb.bookingsInRange('2026-12-05', '2026-12-26'); assert.equal(calls.length, 3, 'cached for 10 min');
-    t = 11 * 60e3; await qb.bookingsInRange('2026-12-05', '2026-12-26'); assert.equal(calls.length, 6, 'fetched again after 10 min');
+    assert.equal(a.length, 22); assert.equal(a, b, 'one fetch shared');
+    assert.equal(calls.length, 22); assert.ok(peak <= 7, `at most 7 at a time (peak ${peak})`);
+    t = 9 * 60e3; await qb.bookingsInRange('2026-12-05', '2026-12-26'); assert.equal(calls.length, 22, 'cached for 10 min');
+    t = 11 * 60e3; await qb.bookingsInRange('2026-12-05', '2026-12-26'); assert.equal(calls.length, 44, 'fetched again after 10 min');
   } finally { console.log = orig; }
 });
 

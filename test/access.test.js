@@ -62,3 +62,17 @@ test('refresh from the blocked page: safe return path, cache-only clear, rate li
   assert.match(html, /<a class="retry" href="\/refresh\?to=%2Fvault">Opnieuw proberen<\/a>/);
   assert.match(html, /Jouw IP: <code>203\.0\.113\.7<\/code>/);
 });
+
+test('version label and refresh link at the foot of the page and the blocked page', async () => {
+  const { versionLabel } = await import('../lib/version.js');
+  assert.equal(versionLabel({ VERCEL_GIT_COMMIT_SHA: '0038e4a9dbc838c48ee68794e27a5be1b4d46d09', VERCEL_DEPLOYMENT_ID: 'dpl_7GqNpvoUoWksHt4qCNkufp482sGi' }), '0038e4a · 4fp482sGi'.replace('4fp482sGi', 'fp482sGi'));
+  assert.equal(versionLabel({}), 'dev');
+  const { renderBlockedPage } = await import('../lib/blocked.js');
+  const html = await renderBlockedPage({ ip: '203.0.113.7', path: '/vault' }).text();
+  assert.match(html, /<footer class="foot"><a href="\/refresh\?to=%2Fvault">Vernieuwen<\/a> · versie /);
+  const { buildModel } = await import('../lib/view.js');
+  const { renderPage } = await import('../lib/render.js');
+  const { resolveView } = await import('../lib/rooms.js');
+  const page = renderPage(buildModel({ view: resolveView({ room: 'vault' }), now: '2026-12-12T14:00:00', today: '2026-12-12', tomorrowDate: '2026-12-13', hour: 14, bookings: [], tomorrow: [], shifts: [], notices: [], settings: null }), 'room=vault');
+  assert.match(page, /<footer class="page-foot"><a href="\/refresh" data-refresh>Refresh<\/a> · version /);
+});
