@@ -1,0 +1,75 @@
+// Live desk calls (backlog B2): ringing state in KV, /api/live payload, and the page wiring.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createMemoryKv } from '../lib/kv.js';
+import { ingestVoysEvent } from '../lib/missed-calls.js';
+import { listRinging, liveView, RING_TTL_SEC } from '../lib/live.js';
+import { buildModel } from '../lib/view.js';
+import { resolveView } from '../lib/rooms.js';
+import { renderPage } from '../lib/render.js';
+
+const DESK = '+31200000000';
+const CALLER = '+31600000001';
+const ev = (id, status, extra = {}) => ({ call_id: id, timestamp: '2026-12-12T12:41:25+00:00', status, direction: 'inbound',
+  caller: { number: CALLER }, destination: { number: DESK }, ...extra });
+const run = async (kv, ...es) => { for (const e of es) await ingestVoysEvent(e, { kv, desks: [DESK] }); };
+
+test('ringing shows until answered', async () => {
+  const kv = createMemoryKv();
+  await run(kv, ev('a', 'created'));
+  assert.equal((await listRinging({ kv })).length, 0, 'created alone is not ringing');
+  await run(kv, ev('a', 'ringing'), ev('a', 'ringing'));
+  const r = await listRinging({ kv });
+  assert.equal(r.length, 1, 'two ringing events for one call give one entry');
+  assert.equal(r[0].number, CALLER);
+  await run(kv, ev('a', 'in-progress'));
+  assert.equal((await listRinging({ kv })).length, 0, 'answered stops ringing');
+});
+
+test('ringing stops when the call ends unanswered, and other numbers never ring', async () => {
+  const kv = createMemoryKv();
+  await run(kv, ev('b', 'ringing'), ev('c', 'ringing', { destination: { number: '+31209999999' } }));
+  assert.equal((await listRinging({ kv })).length, 1, 'only the desk number rings');
+  await run(kv, ev('b', 'ended', { reason: 'completed' }));
+  assert.equal((await listRinging({ kv })).length, 0);
+});
+
+test('a lost ended event cannot leave the page ringing (TTL)', async () => {
+  let t = Date.parse('2026-12-12T12:41:25Z');
+  const kv = createMemoryKv({ now: () => t });
+  await run(kv, ev('d', 'ringing'));
+  assert.equal((await listRinging({ kv })).length, 1);
+  t += (RING_TTL_SEC + 1) * 1000;
+  assert.equal((await listRinging({ kv })).length, 0, 'expired after the TTL');
+});
+
+test('withheld caller rings without a number; two calls ring in order', async () => {
+  const kv = createMemoryKv();
+  await run(kv, ev('e', 'ringing', { caller: { number: 'anonymous' } }), ev('f', 'ringing', { timestamp: '2026-12-12T12:42:00+00:00' }));
+  const r = await listRinging({ kv });
+  assert.equal(r.length, 2);
+  assert.equal(r[0].number, null);
+});
+
+test('live payload: display number, first name only from cached rows', () => {
+  const ringing = [{ number: CALLER, startedAt: '2026-12-12T12:41:25+00:00' }, { number: null, startedAt: '2026-12-12T12:42:00+00:00' }];
+  const plain = liveView(ringing, null);
+  assert.equal(plain[0].firstName, null, 'no cache: no name, no lookup');
+  assert.match(plain[0].number, /6/);
+  assert.equal(plain[1].number, null);
+  const named = liveView(ringing, [{ phone: '0600000001', firstName: 'Anna', lastName: 'X' }]);
+  assert.equal(named[0].firstName, 'Anna');
+  assert.equal(named[0].lastName, undefined, 'first name only');
+});
+
+test('page: live bar and ringing slot only with a hotline; polling pauses when hidden', () => {
+  const base = { view: resolveView({ room: 'vault' }), now: '2026-12-12T14:00:00', today: '2026-12-12', tomorrowDate: '2026-12-13', hour: 14, bookings: [], tomorrow: [], shifts: [], notices: [], settings: null };
+  const off = renderPage(buildModel(base), 'room=vault');
+  assert.doesNotMatch(off, /id="live-call"/);
+  const on = renderPage(buildModel({ ...base, missed: [], hotline: DESK }), 'room=vault');
+  assert.match(on, /id="live-call"[^>]*hidden/);
+  assert.match(on, /id="mc-live" hidden/);
+  assert.match(on, /fetch\('\/api\/live'/);
+  assert.match(on, /visibilitychange/);
+  assert.match(on, /prefers-reduced-motion:reduce\)\{\.live-call/);
+});

@@ -150,3 +150,11 @@ Run tests: `npm test` (fake data only).
 - Missed-call rule refined (2026-12-11, Rik's dial plan): missed = inbound to the desk number, at least one "ringing" event and no "in-progress". Calls that never rang a phone (IVR options 3/4/5/Overig, out-of-hours announcement) are not stored or shown.
 - Range lookup, third try (2026-12-11): live per-day with 7 at a time took 23 s (slowest day 8.2 s). Now all days at once; after any 429 from Quinbook, 11 at a time. Log line adds concurrency.
 - Two-step lookup (Rik, 2026-12-11): first the near window (2 h ago to 24 h ahead) from today's and tomorrow's day lists, which the page already loads (60 s dedupe), so usually no extra Quinbook call; then the wide window (7 back, 14 ahead). Hotline names and the person card show the near result at once; the card says "Searching other dates..." until the wide step is done. Log lines: {integration:'hotline', step:'names-near|names-wide|person-near|person-wide', ms}.
+
+## Live desk call (backlog B2, Rik 2026-12-11)
+
+- Voys "ringing" on a desk number sets `live:ring:<call_id>` (number, startedAt; TTL 2 min, refreshed per ringing event); "in-progress" or "ended" clears it.
+- GET /api/live (behind the whitelist, no-store): KV only, no Quinbook or L1nda calls. First name only when today's bookings are already in that instance's Quinbook cache.
+- Page polls every 3 s, paused while the tab is hidden. Ringing: orange centred "Incoming call" bar replaces the notices; hotline card glows with a pulsing orange handset row. prefers-reduced-motion stops all animation.
+- Hotline list no longer rotates by itself; paging by arrows and dots only.
+- Not yet seen live: whether Voys sends "ringing" before IVR options finish (an IVR choice that never rings a phone shows nothing, as intended).

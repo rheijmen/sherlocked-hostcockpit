@@ -166,7 +166,8 @@ test('hotline card: names instead of numbers, withheld without voicemail hidden,
   assert.match(page, /st-ic st-missed called-back"[\s\S]*?<\/svg><\/span> <span class="lang st-word">CALLED BACK<\/span>/, 'one-word chip like the EN label');
   assert.match(page, /<span class="lang st-word">MISSED<\/span>/);
   assert.match(page, /data-person="\+31600000001"/, 'name opens the person card');
-  assert.match(page, /class="mc-list" data-paged="4" data-auto="8000"/);
+  assert.match(page, /class="mc-list" data-paged="4">/, "hotline list is static: paging by the user only");
+  assert.doesNotMatch(page, /data-auto=/);
   assert.match(page, /data-pager hidden/);
   assert.match(page, /yesterday<\/span>22:00/);
   assert.match(html([{ kind: 'voicemail', id: 'b', at: '2026-12-12T09:00:00+00:00', number: null, transcript: 'x' }], 'nl'), /Hostdesk-hotline<\/h3>[\s\S]*Onbekend nummer/);
