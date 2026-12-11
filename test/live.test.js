@@ -73,3 +73,16 @@ test('page: live bar and ringing slot only with a hotline; polling pauses when h
   assert.match(on, /visibilitychange/);
   assert.match(on, /prefers-reduced-motion:reduce\)\{\.live-call/);
 });
+
+test('demo ringing: fake call, no polling; page flag decides', () => {
+  const base = { view: resolveView({ room: 'vault' }), now: '2026-12-12T14:00:00', today: '2026-12-12', tomorrowDate: '2026-12-13', hour: 14, bookings: [], tomorrow: [], shifts: [], notices: [], settings: null, missed: [], hotline: DESK };
+  const demo = renderPage(buildModel(base), 'room=vault', { demoRinging: true });
+  assert.match(demo, /const DEMO=true/);
+  assert.match(demo, /firstName:'Demo'/);
+  assert.match(renderPage(buildModel(base), 'room=vault'), /const DEMO=false/);
+});
+
+test('demo flag is refused in production', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../api/page.js', import.meta.url), 'utf8');
+  assert.match(src, /q\.get\('demo'\) === 'ringing' && process\.env\.VERCEL_ENV !== 'production'/);
+});

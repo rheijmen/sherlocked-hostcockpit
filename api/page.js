@@ -28,5 +28,8 @@ export async function GET(request) {
   const model = await loadModel(view, { lang: q.get('lang') });
   const viewQuery = (view.kind === 'room' ? `room=${encodeURIComponent(view.id)}` : `desk=${encodeURIComponent(view.id)}`) + (q.get('lang') ? `&lang=${encodeURIComponent(model.lang)}` : '');
   // Mrs. Hudson (Beta) chat: built by a separate stream; we only reserve the slot behind a flag.
-  return html(renderPage(model, viewQuery, { hudson: process.env.HUDSON_CHAT_ENABLED === '1' }));
+  // ?demo=ringing shows a fake ringing call, on previews only (never in production), so the live-call look can be
+  // checked without a real call. Nothing is stored; /api/live is not polled in demo mode.
+  const demoRinging = q.get('demo') === 'ringing' && process.env.VERCEL_ENV !== 'production';
+  return html(renderPage(model, viewQuery, { hudson: process.env.HUDSON_CHAT_ENABLED === '1', demoRinging }));
 }
