@@ -103,7 +103,7 @@ test('person card: only for hotline callers; bookings marked past; Quinbook fail
   assert.match(html, /chip known">Known in Quinbook/);
   assert.match(html, /<li class="pg-item past"><a href="https:\/\/quinbook\.com\/seller\/bookings\/order\/701"[^>]*><span class="pc-when">08-12 18:00<\/span> Testa · Vault <span class="dim">\(past\)/);
   assert.match(html, /20-12 19:00<\/span> Testa · Architect/);
-  assert.match(html, /chip st-voicemail">Voicemail<\/span><div class="mc-vm pc-vm">We are 10 minutes late/);
+  assert.match(html, /st-ic st-voicemail" title="Read voicemail"[^>]*><svg[\s\S]*?<\/svg><\/span><div class="mc-vm pc-vm">We are 10 minutes late/);
   assert.doesNotMatch(html, /@|surname|total|€/i);
   const none = renderPerson({ ...p, bookings: [], firstName: null }, 'nl').info;
   assert.match(none, /Niet in Quinbook/);

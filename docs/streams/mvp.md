@@ -130,3 +130,5 @@ Run tests: `npm test` (fake data only).
 - Names come from `bookingsInRange` (lib/quinbook.js): the order list from 7 days back to 60 days ahead, matched by phone, 60 s in-memory dedupe per instance, never stored. Fetched only when the hotline holds at least one number.
 - Person card is a wide dialog: left the person (name, number, copy, Known / Not in Quinbook, bookings with Quinbook links, upcoming first, 5 per page); right the tabs Message | Call | History (opens on History). Booking cards keep the narrow dialog without History.
 - Webhook secrets are trimmed before comparing (a pasted env value may carry a space or newline).
+- Status icons instead of labels (Rik, 2026-12-11): gold voicemail ("Read voicemail"), red missed ("We missed this call"; dimmed when called back), green incoming ("We answered"), green outgoing ("We called back"). Inline SVG, tooltip and aria-label.
+- Outgoing desk calls: an outbound call whose caller is a desk number is stored as status "outgoing" (48 h, number only) and marks that number's earlier missed calls as called back. Not yet seen live whether Voys reports the desk number as caller on calls from the Beurs phones.

@@ -56,7 +56,7 @@ test('other numbers, outbound and other events are dropped unstored', async () =
     ev('y', 'ended', { reason: 'no-answer', direction: 'outbound' }),
     { call_id: 'z', status: 'recording_created', recording_url: 'https://example.invalid/r' },
     null);
-  assert.deepEqual(v, ['ignored:not-desk', 'ignored:not-desk', 'ignored:direction', 'ignored:recording-created', 'ignored:shape']);
+  assert.deepEqual(v, ['ignored:not-desk', 'ignored:not-desk', 'ignored:not-desk', 'ignored:recording-created', 'ignored:shape']);
   assert.equal(await kv.get('vcall:x'), null);
   assert.deepEqual(await listMissed({ kv, now: NOW }), []);
 });
@@ -155,13 +155,13 @@ test('hotline card: names instead of numbers, withheld without voicemail hidden,
     { room: 'vault', start: '2026-12-05T20:00:00', firstName: 'Bo', phone: '0031600000007' },
   ];
   const page = html(calls, 'en', known);
-  assert.match(page, />Testa<\/button> <span class="chip st-missed">Missed</, 'known today: first name, not the number');
+  assert.match(page, />Testa<\/button> <span class="st-ic st-missed" title="We missed this call"/, 'known today: first name, not the number');
   assert.match(page, /<span class="mc-date">today<\/span> · Vault 18:00/);
-  assert.match(page, />Bo<\/button> <span class="chip st-missed called-back">Missed · called back</);
+  assert.match(page, />Bo<\/button> <span class="st-ic st-missed called-back" title="We missed this call · we called back"/);
   assert.match(page, /<span class="mc-date">20-12<\/span> · Architect 19:00 · Alchemist 20:30/, 'next booking day, rooms on one line');
-  assert.match(page, />\+31 6 00000005<\/button> <span class="chip st-answered">Answered</, 'unknown number stays a number');
+  assert.match(page, />\+31 6 00000005<\/button> <span class="st-ic st-answered" title="We answered"/, 'unknown number stays a number');
   assert.equal((page.match(/Unknown number/g) || []).length, 1, 'withheld without voicemail is hidden');
-  assert.match(page, /Unknown number<\/span> <span class="chip st-voicemail">Voicemail<\/span><\/div><div class="mc-vm">“Hi, we are running late.”/);
+  assert.match(page, /Unknown number<\/span> <span class="st-ic st-voicemail" title="Read voicemail"[^>]*><svg[\s\S]*?<\/svg><\/span><\/div><div class="mc-vm">“Hi, we are running late.”/);
   assert.match(page, /data-person="\+31600000001"/, 'name opens the person card');
   assert.match(page, /class="mc-list" data-paged="4" data-auto="8000"/);
   assert.match(page, /data-pager hidden/);
@@ -205,4 +205,21 @@ test('hotline card: title with the desk number in Dutch format, above On call', 
   assert.ok(en.lastIndexOf('class="panel room-card') < en.indexOf('id="missed-calls"'), 'card sits under the room cards');
   assert.match(renderMain(buildModel({ ...base, hotline: null })), /<h3>Host desk hotline<\/h3>/);
   assert.match(renderMain(buildModel({ ...base, hotline: '+31200000000', lang: 'nl' })), /<h3>Hostdesk-hotline <span class="hotline-num">· 020 000 0000/);
+});
+
+test('outgoing call from the desk: stored as "we called back" and marks the earlier missed call', async () => {
+  const kv = createMemoryKv({ now: () => NOW });
+  await run(kv, ev('m1', 'ended', { reason: 'cancelled', timestamp: '2026-12-12T12:00:00+00:00' }));
+  const out = (status, extra = {}) => ({ call_id: 'o1', timestamp: '2026-12-12T12:30:00+00:00', status, direction: 'outbound', caller: { number: DESK }, destination: { number: '0600000001' }, ...extra });
+  const v = await run(kv, out('created'), out('in-progress'), out('ended', { reason: 'completed' }));
+  assert.equal(v[2], 'outgoing:called-back-1');
+  const list = await listMissed({ kv, now: NOW });
+  const o = list.find((e) => e.id === 'o1');
+  assert.equal(o.status, 'outgoing');
+  assert.equal(o.number, CALLER);
+  assert.equal(list.find((e) => e.id === 'm1').calledBack, true);
+  const other = await run(kv, { ...out('ended'), call_id: 'o2', caller: { number: '+31209999999' } });
+  assert.deepEqual(other, ['ignored:not-desk'], 'outbound calls from other numbers are dropped');
+  const html = renderMain(buildModel({ view: resolveView({ room: 'vault' }), now: `${D}T14:00:00`, today: D, tomorrowDate: '2026-12-13', hour: 14, bookings: [], tomorrow: [], shifts: [], notices: [], settings: null, missed: list }));
+  assert.match(html, /st-ic st-outgoing" title="We called back"/);
 });
