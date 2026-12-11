@@ -135,30 +135,40 @@ test('matching: all of today\'s bookings for the number, several rooms allowed',
   assert.equal(missedCalls(null, rows, D), null);
 });
 
-test('missed-calls card on the page', () => {
+test('hotline card: names instead of numbers, withheld without voicemail hidden, rooms on one line, pages', () => {
   const view = resolveView({ room: 'vault' });
   const base = { view, now: `${D}T14:00:00`, today: D, tomorrowDate: '2026-12-13', hour: 14, bookings: [g('vault', '18:00')], tomorrow: [], shifts: [], notices: [], settings: null };
-  const html = (missed, lang) => renderMain(buildModel({ ...base, missed, lang }));
+  const html = (missed, lang, known = null) => renderMain(buildModel({ ...base, missed, lang, known }));
   assert.doesNotMatch(html(undefined), /id="missed-calls"/, 'feature off without desk numbers');
   assert.match(html([]), /No calls in the last 24 hours/);
   assert.match(html(null), /Hotline not available/);
-  const page = html([
+  const calls = [
     { kind: 'call', id: 'a', at: '2026-12-12T12:41:25+00:00', number: CALLER, status: 'missed', reason: 'cancelled' },
     { kind: 'call', id: 'b', at: '2026-12-11T21:15:00+00:00', number: null, status: 'missed', reason: 'completed' },
     { kind: 'call', id: 'c', at: '2026-12-12T11:00:00+00:00', number: '+31600000005', status: 'answered', reason: 'completed' },
-    { kind: 'voicemail', id: 'v', at: '2026-12-12T10:00:00+00:00', number: '+31600000006', transcript: 'Hi, we are running late.\nSee you soon' },
-  ]);
-  assert.match(page, /chip st-missed">Missed</);
-  assert.match(page, /chip st-answered">Answered</);
-  assert.match(page, /chip st-voicemail">Voicemail<\/span><\/div><div class="mc-vm">“Hi, we are running late.”/);
-  assert.match(page, /data-person="\+31600000001"/, 'number opens the person card');
-  assert.match(page, /13:41/);
-  assert.match(page, /class="phone" title="[^"]*" data-phone="\+31 6 00000001" data-name="Testa"[^>]*>\+31 6 00000001</);
-  assert.match(page, /Testa · Vault 18:00/);
-  assert.match(page, /yesterday<\/span>22:15/);
-  assert.match(page, /Unknown number/);
-  assert.match(html([{ callId: 'b', at: '2026-12-12T09:00:00+00:00', number: null, reason: 'completed' }], 'nl'), /Hostdesk-hotline<\/h3>[\s\S]*Onbekend nummer/);
+    { kind: 'voicemail', id: 'v', at: '2026-12-12T10:00:00+00:00', number: null, transcript: 'Hi, we are running late.\nSee you soon' },
+    { kind: 'call', id: 'd', at: '2026-12-11T21:00:00+00:00', number: '+31600000007', status: 'missed', reason: 'completed', calledBack: true },
+  ];
+  const known = [
+    { room: 'architect', start: '2026-12-20T19:00:00', firstName: 'Bo', phone: '0031600000007' },
+    { room: 'alchemist', start: '2026-12-20T20:30:00', firstName: 'Bo', phone: '0031600000007' },
+    { room: 'vault', start: '2026-12-05T20:00:00', firstName: 'Bo', phone: '0031600000007' },
+  ];
+  const page = html(calls, 'en', known);
+  assert.match(page, />Testa<\/button> <span class="chip st-missed">Missed</, 'known today: first name, not the number');
+  assert.match(page, /<span class="mc-date">today<\/span> · Vault 18:00/);
+  assert.match(page, />Bo<\/button> <span class="chip st-missed called-back">Missed · called back</);
+  assert.match(page, /<span class="mc-date">20-12<\/span> · Architect 19:00 · Alchemist 20:30/, 'next booking day, rooms on one line');
+  assert.match(page, />\+31 6 00000005<\/button> <span class="chip st-answered">Answered</, 'unknown number stays a number');
+  assert.equal((page.match(/Unknown number/g) || []).length, 1, 'withheld without voicemail is hidden');
+  assert.match(page, /Unknown number<\/span> <span class="chip st-voicemail">Voicemail<\/span><\/div><div class="mc-vm">“Hi, we are running late.”/);
+  assert.match(page, /data-person="\+31600000001"/, 'name opens the person card');
+  assert.match(page, /class="mc-list" data-paged="4" data-auto="8000"/);
+  assert.match(page, /data-pager hidden/);
+  assert.match(page, /yesterday<\/span>22:00/);
+  assert.match(html([{ kind: 'voicemail', id: 'b', at: '2026-12-12T09:00:00+00:00', number: null, transcript: 'x' }], 'nl'), /Hostdesk-hotline<\/h3>[\s\S]*Onbekend nummer/);
 });
+
 
 test('call tab: tel: QR content is E.164 without spaces', async () => {
   const { telUri } = await import('../lib/phone.js');

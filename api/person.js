@@ -13,5 +13,6 @@ export async function GET(request) {
   if (!p) return json({ error: 'not found' }, 404);
   const settings = await readSettings().catch(() => null);
   const lang = pickLang(q.get('lang'), settings?.staticTexts?.language, process.env.COCKPIT_LANG);
-  return json({ html: renderPerson(p, lang), firstName: p.firstName });
+  const { info, history } = renderPerson(p, lang);
+  return json({ info, history, firstName: p.firstName });
 }
