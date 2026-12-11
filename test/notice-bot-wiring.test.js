@@ -85,15 +85,18 @@ test('config: OS posters win over env, brain-fog maps to the bot key', () => {
   assert.equal(noticeBotConfig(doc, {}).allowedChatId, null);
 });
 
-test('routing: link commands first, group messages to the notices bot, inactive without a chat id', async () => {
+test('routing: everything goes to the notices bot (no link commands any more), inactive without a chat id', async () => {
   const kv = createMemoryKv();
   const sent = [];
   const send = async (chatId, text) => { sent.push({ chatId, text }); };
   const env = { TELEGRAM_ALLOWED_CHAT_ID: String(CHAT) };
   const deps = { kv, config, ai: down, store: createKvNoticeStore({ kv }) };
-  // private /koppel goes to the link flow, not the notices bot
+  // private /koppel no longer links anything (host messaging removed, Rik 2026-12-11)
   const dm = msg(CAPTAIN, '/koppel'); dm.message.chat = { id: CAPTAIN, type: 'private' };
-  assert.match(await handleTelegramUpdate(dm, { env, send, deps }), /QR code/);
+  const linked = await handleTelegramUpdate(dm, { env, send, deps });
+  assert.doesNotMatch(JSON.stringify(linked ?? ''), /QR code/);
+  assert.ok(sent.every((x) => !/QR code/.test(x.text)));
+  assert.match(sent.at(-1).text, /hostdesk bot/, 'a private message gets the redirect instead');
   // group notice command reaches the notices bot and gets one reply in the group
   const out = await handleTelegramUpdate(msg(CAPTAIN, '/vault Lamp 3 flikkert'), { env, send, deps });
   assert.equal(out.accepted, true);
@@ -102,7 +105,7 @@ test('routing: link commands first, group messages to the notices bot, inactive 
   // a private non-link message gets the redirect, nothing stored
   const dm2 = msg(CAPTAIN, 'hoi'); dm2.message.chat = { id: CAPTAIN, type: 'private' };
   const r = await handleTelegramUpdate(dm2, { env, send, deps });
-  assert.equal(r.accepted, false); assert.match(sent.at(-1).text, /hostdesk bot/);
+  assert.equal(r.accepted, false); // redirect already sent once this hour
   // without TELEGRAM_ALLOWED_CHAT_ID the pipeline stays off
   const before = sent.length;
   const off = await handleTelegramUpdate(msg(CAPTAIN, '/vault Iets anders'), { env: {}, send, deps: { kv, ai: down, settings: { settings: { posters: [] } } } });

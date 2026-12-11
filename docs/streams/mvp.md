@@ -133,3 +133,7 @@ Run tests: `npm test` (fake data only).
 - Status icons instead of labels (Rik, 2026-12-11): gold voicemail ("Read voicemail"), red missed ("We missed this call"; dimmed when called back), green incoming ("We answered"), green outgoing ("We called back"). Inline SVG, tooltip and aria-label.
 - Outgoing desk calls: an outbound call whose caller is a desk number is stored as status "outgoing" (48 h, number only) and marks that number's earlier missed calls as called back. Not yet seen live whether Voys reports the desk number as caller on calls from the Beurs phones.
 - Booker's first and last name in the hotline list and person card when known (Rik, 2026-12-11). Quinbook field assumed lastName (fallback surname); not yet seen in a live list row.
+
+## Removed for good (Rik, 2026-12-11)
+- Host-to-host messages via Telegram: clicking a host name no longer opens a message or link dialog; names are plain text. Removed api/message.js, api/link.js, lib/messages.js, lib/hostlink.js and the bot's /start <code>, /link, /unlink (/koppel, /ontkoppel) commands. Private messages to the bot now get the normal notices-bot redirect. The admin API still accepts settings.hostContacts from OS but nothing uses it. Old self-link records (KV keys hl:emp:*, hl:tg:*, no expiry) should be deleted by hand in Upstash.
+- "Open on this computer" in the contact dialog: hidden on computers; on phones the button stays as "Open SMS" / "Open WhatsApp" because there the QR code is hidden and it is the only way to send.

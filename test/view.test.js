@@ -38,8 +38,7 @@ test('render: own room as main card, other rooms as cards; escaping, note, unpai
   const shifts = [{ room: 'vault', firstName: 'Anna', employeeId: 11, date: D, start: `${D}T09:00:00`, end: `${D}T15:00:00` },
     { room: 'architect', firstName: 'Cas', employeeId: 12, date: D, start: `${D}T09:00:00`, end: `${D}T15:00:00` }];
   const m = buildModel({ view: resolveView({ room: 'vault' }), now: `${D}T11:00:00`, today: D, tomorrowDate: '2026-12-13', hour: 11, bookings: rows, tomorrow: [], shifts,
-    notices: [{ text: 'Vault: deur <klemt>', priority: 'normal', rooms: ['vault'] }], settings: { staticTexts: { onCall: 'Bel Gunnar', captains: { vault: 'Sanne' } } }, lang: 'nl',
-    contacts: new Map([[11, { telegramUserId: 99 }]]) });
+    notices: [{ text: 'Vault: deur <klemt>', priority: 'normal', rooms: ['vault'] }], settings: { staticTexts: { onCall: 'Bel Gunnar', captains: { vault: 'Sanne' } } }, lang: 'nl' });
   assert.deepEqual(m.rooms.map((r) => r.id), ['vault', 'architect', 'alchemist', 'brain-fog']);
   const page = renderPage(m, 'room=vault');
   assert.ok(!page.includes('<img src=x>')); assert.ok(page.includes('&lt;img src=x&gt;'));
@@ -52,8 +51,7 @@ test('render: own room as main card, other rooms as cards; escaping, note, unpai
   assert.ok(page.includes('room-full is-main is-home" data-room="vault"'), 'vault is the main card');
   assert.ok(page.includes('room-card is-main" data-card="vault"'), 'vault card hidden while main');
   assert.equal((page.match(/data-card="/g) || []).length, 4);
-  assert.ok(page.includes('data-msg-employee="11"'), 'host with a Telegram contact is clickable');
-  assert.ok(!page.includes('data-msg-employee="12"'), 'host without a contact is plain text');
+  assert.ok(!/data-msg-employee|data-link-employee|id="msg"|id="lnk"/.test(page), 'host messaging removed: names are plain text');
   assert.ok(page.includes('Bel Gunnar')); assert.ok(page.includes('Captain: <span class="h">Sanne</span>'));
 });
 
