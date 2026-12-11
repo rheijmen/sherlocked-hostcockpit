@@ -148,3 +148,23 @@ test('missed-calls card on the page', () => {
   assert.match(page, /Unknown number/);
   assert.match(html([{ callId: 'b', at: '2026-12-12T09:00:00+00:00', number: null, reason: 'completed' }], 'nl'), /Gemiste oproepen[\s\S]*Onbekend nummer/);
 });
+
+test('call tab: tel: QR content is E.164 without spaces', async () => {
+  const { telUri } = await import('../lib/phone.js');
+  assert.equal(telUri('+31 6 12345678'), 'tel:+31612345678');
+  assert.equal(telUri('+31 (0)6 1234 5678'), 'tel:+31612345678');
+  assert.equal(telUri('0031612345678'), 'tel:+31612345678');
+  assert.equal(telUri('06-12345678'), 'tel:+31612345678');
+  assert.equal(telUri('+49 151 2345678'), 'tel:+491512345678');
+  assert.equal(telUri(''), '');
+  const view = resolveView({ room: 'vault' });
+  const { renderPage } = await import('../lib/render.js');
+  const page = renderPage(buildModel({ view, now: `${D}T14:00:00`, today: D, tomorrowDate: '2026-12-13', hour: 14, bookings: [g('vault', '18:00')], tomorrow: [], shifts: [], notices: [], settings: null }), 'room=vault');
+  assert.match(page, /role="tab" id="tel-tab-msg"[^>]*aria-selected="true"/);
+  assert.match(page, /role="tab" id="tel-tab-call"[^>]*>Call</);
+  assert.match(page, /id="tel-pane-call" role="tabpanel"[^>]*hidden/);
+  assert.match(page, /function telUri\(p\)/, 'same function inlined in the page script');
+  const nl = renderPage(buildModel({ view, now: `${D}T14:00:00`, today: D, tomorrowDate: '2026-12-13', hour: 14, bookings: [], tomorrow: [], shifts: [], notices: [], settings: null, lang: 'nl' }), 'room=vault');
+  assert.match(nl, />Bericht<\/button>.*>Bellen</s);
+  assert.match(nl, /Scan met de desktelefoon: het belscherm opent met het nummer van \{name\}/);
+});
