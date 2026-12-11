@@ -161,7 +161,9 @@ test('hotline card: names instead of numbers, withheld without voicemail hidden,
   assert.match(page, /<span class="mc-date">20-12<\/span> · Architect 19:00 · Alchemist 20:30/, 'next booking day, rooms on one line');
   assert.match(page, />\+31 6 00000005<\/button> <span class="st-ic st-answered" title="We answered"/, 'unknown number stays a number');
   assert.equal((page.match(/Unknown number/g) || []).length, 1, 'withheld without voicemail is hidden');
-  assert.match(page, /Unknown number<\/span> <span class="st-ic st-voicemail" title="Read voicemail"[^>]*><svg[\s\S]*?<\/svg><\/span><\/div><div class="mc-vm">“Hi, we are running late.”/);
+  assert.match(page, /Unknown number<\/span> <span class="st-ic st-voicemail" title="Read voicemail"[^>]*><svg[\s\S]*?<\/svg><\/span> <span class="lang st-word">VOICEMAIL<\/span><\/div><div class="mc-vm">“Hi, we are running late.”/);
+  assert.match(page, /st-ic st-missed called-back"[\s\S]*?<\/svg><\/span> <span class="lang st-word">CALLED BACK<\/span>/, 'one-word chip like the EN label');
+  assert.match(page, /<span class="lang st-word">MISSED<\/span>/);
   assert.match(page, /data-person="\+31600000001"/, 'name opens the person card');
   assert.match(page, /class="mc-list" data-paged="4" data-auto="8000"/);
   assert.match(page, /data-pager hidden/);
