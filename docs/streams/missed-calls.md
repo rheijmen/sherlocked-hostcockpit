@@ -96,6 +96,7 @@ Unknowns (need one real voicemail email): where the transcript sits in the email
 - **Log retention:** Vercel runtime logs. On a Hobby plan they last about 1 hour, so read them right after the test calls. Either way, it is well under 48 h.
 - **Host desk number** (business number, from Rik 2026-12-09): `+31202616433`. In the build this goes in an env var (`HOST_DESK_NUMBERS`), not in code. Receiver logs checked 2026-12-09: no Voys events yet.
 - **Beurs phones in Voys** (Rik's screenshot, 2026-12-10): 202 "Beurs - VAULT/ARCH" and 203 "Beurs - ALCHEMIST", both Yealink W70B, both registered from public IP `146.85.188.9`. Candidate fixed Beurs IP, to be added by Rik to the cockpit whitelist in OS (steps from the orchestrator, 2026-12-11; not yet confirmed saved). Still to confirm with the ISP that it is fixed. Both accounts show "Geen gebruikers" (no users), so `destination.target` will likely name the phone account, not a person.
+- **Check 2026-12-11 10:07 UTC:** no events on v1 or v2 since 2026-12-10 16:15 UTC, so the switch to v2 is **not yet confirmed**. It could be a quiet morning or a URL that was not saved. Re-check scheduled for 15:07 UTC.
 - **Cleanup after the test:** delete the preview deployment and switch off the Voys notification.
 
 ## Spike code (`spikes/missed-calls/`, throwaway)
