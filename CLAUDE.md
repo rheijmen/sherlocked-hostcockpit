@@ -30,6 +30,10 @@ A read-only start page on each Sherlocked Beurs room computer. Read `README.md` 
 - When Rik has to do something himself (Vercel, OS, GitHub, Quinbook, Telegram), give click-by-click steps: which site, which project (name it, and say which one it is NOT when two look alike), which menu, which field, the exact key and value in a table, which boxes to tick, what he does not need to do, and what to tell you afterwards. (Rik, 2026-12-10)
 - Do not add features beyond the MVP list in `docs/briefing.md` (elements 1-8, plus 13 and 14, pulled forward on 2026-12-08; 10 is parked) without asking.
 
+## Deploys
+
+- One deploy owner per project (Rik, 2026-12-11). Cockpit production deploys and promotions: only the hostcockpit orchestrator session. Streams build previews and hand over sha, preview id, tests, env steps and Rik's quoted OK. Sherlocked OS (`sherlocked-crm-portal`): only the OS orchestrator merges to main, runs migrations and deploys.
+
 ## Commits
 
 Short imperative subject. Add the attribution lines Claude Code adds by default.
