@@ -5,11 +5,15 @@ import { loadPerson } from '../lib/person.js';
 import { renderPerson } from '../lib/render.js';
 import { readSettings } from '../lib/settings.js';
 import { pickLang } from '../lib/i18n.js';
+import { DEMO_NUMBER, demoAllowed, demoVoicemail } from '../lib/demo.js';
+import { normalisePhone } from '../lib/phone.js';
 
 export async function GET(request) {
   const q = new URL(request.url).searchParams;
   const scope = q.get('scope') === 'near' ? 'near' : 'wide';
-  const p = await loadPerson(q.get('number'), { scope }).catch(() => undefined);
+  // Preview-only demo voicemail: its person card shows the fake voicemail in Call history.
+  const demo = demoAllowed() && normalisePhone(q.get('number')) === DEMO_NUMBER;
+  const p = await loadPerson(q.get('number'), demo ? { scope, history: async () => [demoVoicemail()] } : { scope }).catch(() => undefined);
   if (p === undefined) return json({ error: 'unavailable' }, 503);
   if (!p) return json({ error: 'not found' }, 404);
   const settings = await readSettings().catch(() => null);

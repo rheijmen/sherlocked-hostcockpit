@@ -4,6 +4,8 @@ import { html, esc } from '../lib/http.js';
 import { loadModel } from '../lib/load.js';
 import { renderPage } from '../lib/render.js';
 import { FONT_LINK, ICON_LINKS } from '../lib/theme.js';
+import { listMissed } from '../lib/missed-calls.js';
+import { demoAllowed, demoVoicemail } from '../lib/demo.js';
 
 // Room chooser order (Rik, 2026-12-12).
 export const SPLASH_ORDER = ['architect', 'vault', 'alchemist', 'brain-fog'];
@@ -28,11 +30,14 @@ export async function GET(request) {
   const desk = q.get('desk');
   const view = resolveView({ room, desk });
   if (!view) return room ? html('<!doctype html><meta charset="utf-8"><p>Onbekende kamer.</p>', 404) : index(); // old desk links land on the chooser
-  const model = await loadModel(view, { lang: q.get('lang') });
+  const demo = demoAllowed() ? q.get('demo') : null;
+  // ?demo=voicemail adds one fake voicemail on top of the real hotline list (previews only).
+  const deps = demo === 'voicemail' ? { missed: async () => [demoVoicemail(), ...((await listMissed().catch(() => [])) || [])] } : {};
+  const model = await loadModel(view, { lang: q.get('lang'), deps });
   const viewQuery = (view.kind === 'room' ? `room=${encodeURIComponent(view.id)}` : `desk=${encodeURIComponent(view.id)}`) + (q.get('lang') ? `&lang=${encodeURIComponent(model.lang)}` : '');
   // Mrs. Hudson (Beta) chat: built by a separate stream; we only reserve the slot behind a flag.
   // ?demo=ringing shows a fake ringing call, on previews only (never in production), so the live-call look can be
   // checked without a real call. Nothing is stored; /api/live is not polled in demo mode.
   const demoRinging = q.get('demo') === 'ringing' && process.env.VERCEL_ENV !== 'production';
-  return html(renderPage(model, viewQuery, { hudson: process.env.HUDSON_CHAT_ENABLED === '1', demoRinging }));
+  return html(renderPage(model, viewQuery, { hudson: process.env.HUDSON_CHAT_ENABLED === '1', demoRinging, demoVoicemail: demo === 'voicemail' }));
 }

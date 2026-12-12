@@ -167,3 +167,4 @@ Run tests: `npm test` (fake data only).
 - Privacy guard kept: the wide lookup (7 days back, 14 ahead) runs only for numbers that called the hotline in the last 48 h. Other numbers get the near window only (2 h ago to 24 h ahead, what the page already shows); the API answers complete at once.
 - Room chooser order: Architect, Vault, Alchemist, Brain Fog.
 - Tab icon from the OS logo, gold on black: favicon.ico (16/32/48), favicon-16/32.png, apple-touch-icon.png (180). No SVG: the logo exists only as PNG. Icons are exempt from the IP whitelist (also on the blocked/login page). Page title already per room ("The Vault · Host cockpit").
+- Voicemail look (Rik, 2026-12-12): one muted snippet line under the number (click or Enter opens the person modal); full transcript in Call history as a gold-edged quote block. Preview-only ?demo=voicemail adds one fake voicemail (number +31600000000) to the hotline list and its person card.
