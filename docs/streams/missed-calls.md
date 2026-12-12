@@ -148,6 +148,12 @@ To learn from the sample: where the transcript sits (body text or HTML), where t
 - Regex tested locally on a synthetic mail: it extracts number, duration and a multi-line transcript, and gives an empty number for "anoniem" and an empty transcript for an empty voicemail. Leading/trailing `*` (bold in the plain-text version) are stripped.
 - Not yet tested: a real mail through the mailhook (needs Rik's Freedom change plus one test voicemail outside opening hours).
 
+### First live run (2026-12-12)
+- Rik's voicemail at 09:04 local went through Make at 08:23 UTC, and the cockpit answered 200. The transcript showed, but the number was **unknown**. The old pattern `Beller:[ \t]*(\+?[\d ]{8,})?` cannot skip a newline or markup between `Beller:` and the number, and the real mail text evidently has some.
+- Fix (08:31 UTC): `Beller:[^\d+]{0,40}(?<number>\+?\d[\d \-]{7,}\d)?`, tested locally on plain, newline, `<...>`, markdown-link, `tel:`, spaced and `06` variants, and on "anoniem" (gives empty).
+- Also restored: scheduling "immediately" (a UI save had set it to on-demand), storing of incomplete executions, and Break retry (3x, 15 min).
+- Not yet verified on a real mail; needs one more test voicemail.
+
 ### Host desk dial plan (Rik's screenshot, 2026-12-11)
 - Opening hours "BEURS Game Master aanwezig". **During hours:** IVR "BEURS Menu".
   - Options 1 and 2: announcement, call recording (starts on pickup), VoIP 202 for 20 s, then VoIP 203 for 20 s (option 2 the reverse), then **voicemail 205**. So daytime voicemail already exists, after about 40 s.
