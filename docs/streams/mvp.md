@@ -155,7 +155,7 @@ Run tests: `npm test` (fake data only).
 
 - Voys "ringing" on a desk number sets `live:ring:<call_id>` (number, startedAt; TTL 2 min, refreshed per ringing event); "in-progress" or "ended" clears it.
 - GET /api/live (behind the whitelist, no-store): KV only, no Quinbook or L1nda calls. First name only when today's bookings are already in that instance's Quinbook cache.
-- Page polls every 3 s, paused while the tab is hidden. Ringing: orange centred "Incoming call" bar replaces the notices; hotline card glows with a pulsing orange handset row. prefers-reduced-motion stops all animation.
+- Page polls every 3 s, paused while the tab is hidden. Ringing: the notices bar never changes (Rik, 2026-12-12); hotline card glows with a pulsing orange handset row. prefers-reduced-motion stops all animation.
 - Hotline list no longer rotates by itself; paging by arrows and dots only.
 - Not yet seen live: whether Voys sends "ringing" before IVR options finish (an IVR choice that never rings a phone shows nothing, as intended).
 - Per room (Rik, 2026-12-11): a ringing call shows only in the room whose phone rings. Voys `destination.target(s)` on ringing gives our phone's account number and name (never its number is kept). env HOST_DESK_PHONES maps them: `vault=<id>|<id>,architect=<id>`. Not set: every room shows the call. Each ringing event logs `{step:'ringing-targets', targets}` (own devices only) so the map can be filled from one test call per room.

@@ -62,16 +62,16 @@ test('live payload: display number, first name only from cached rows', () => {
   assert.equal(named[0].lastName, undefined, 'first name only');
 });
 
-test('page: live bar and ringing slot only with a hotline; polling pauses when hidden', () => {
+test('page: ringing slot only on the hotline card; polling pauses when hidden', () => {
   const base = { view: resolveView({ room: 'vault' }), now: '2026-12-12T14:00:00', today: '2026-12-12', tomorrowDate: '2026-12-13', hour: 14, bookings: [], tomorrow: [], shifts: [], notices: [], settings: null };
   const off = renderPage(buildModel(base), 'room=vault');
-  assert.doesNotMatch(off, /id="live-call"/);
+  assert.doesNotMatch(off, /id="mc-live"/, 'no hotline card, no live slot');
   const on = renderPage(buildModel({ ...base, missed: [], hotline: DESK }), 'room=vault');
-  assert.match(on, /id="live-call"[^>]*hidden/);
-  assert.match(on, /id="mc-live" hidden/);
+  assert.doesNotMatch(on, /live-call|Incoming call/, 'the notices bar never changes (Rik, 2026-12-12)');
+  assert.match(on, /id="mc-live"[^>]*hidden/);
   assert.match(on, /fetch\('\/api\/live\?room='/);
   assert.match(on, /visibilitychange/);
-  assert.match(on, /prefers-reduced-motion:reduce\)\{\.live-call/);
+  assert.match(on, /prefers-reduced-motion:reduce\)\{\.missed\.ringing/);
 });
 
 test('demo ringing: fake call, no polling; page flag decides', () => {
