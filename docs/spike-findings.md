@@ -25,7 +25,7 @@ Read-only calls only. Run 2026-12-07 against the live Quinbook 26 API (api3.quin
 5. **Language and internal note live in different places.** Language is in the slot `attributes` JSON (slot route); the note shows up as `internalInfo` on slot and customer. The orders list does not show the note. Test 2 must settle which call gives the note (probably `GET /v2/order/{id}`).
 
 ### Not proven yet
-- Cancelled orders: only status 9 (completed) appeared in 8 days. Not known whether cancelled orders are excluded by default or there were none. Check with an explicit `status` filter before relying on it.
+- ~~Cancelled orders~~ Settled in test 2: excluded by default.
 - An order whose items are on different days or times: `serviceAt` is one value per order. Not seen in this data.
 - Day boundary and time zone: slot times are local Amsterdam time without offset; the date I passed was Amsterdam local. Check a booking after 22:00.
 - More than 100 orders in one day: `limit` max is 100, so paginate with `offset` (Saturday was 25).
@@ -36,14 +36,37 @@ Use the **orders route as the main source** (one call per refresh, includes phon
 
 ## Test 2: Quinbook row contents
 
-**Result: NOT RUN (blocked).** Second session, 2026-12-07 about 22:45 UTC.
+**Result: PASS.** (The order link gap was closed the same night, see below.) Run 2026-12-07 about 23:10 UTC, GET only. An earlier attempt the same evening failed on auth (HTTP 400 "Invalid Credentials / Inactive user"); on this run the same credentials authenticated fine (HTTP 200), so that was temporary. Sample: the 25 orders for 7 and 8 Dec in detail, plus 200 orders (Nov and Dec) from the list call for payment state. Raw responses stayed in `spike-output/` (gitignored) and were deleted afterwards.
 
-| Question | What was tried | Result | Evidence |
+| Field | Where it is | Result | Evidence |
 |---|---|---|---|
-| Can we reach the API? | GET/POST to `api3.quinbook.com` | First blocked by the cloud environment's network policy (only `quinbook.com` was allowed, not the `api3` subdomain). `api3.quinbook.com` is now added to the environment. | proxy 403, then reachable |
-| Can we auth? | `POST /v1/auth/token`, client_credentials, form body; also JSON body and HTTP basic | Rejected on all three. The same call worked at 21:18 UTC the same day. Values in the environment have no stray characters. | HTTP 400 `"Invalid Credentials / Inactive user"` |
+| First name | list and detail: `customer.firstName` | Present on 25 of 25 | |
+| Phone | list and detail: `customer.phone1` | Present on 25 of 25 | |
+| Players | `orderItems[].quantity` (list) / `items[].quantity` (detail), per room item | Works; per item, so a two-room order gives each room its own count | |
+| Game language | detail: `items[].attributes` (a JSON string) key `language`; also in the slot route | Present on every room item. `customer.language` is a different thing (the customer's site language, 23 en / 2 nl) | 28 of 28 items |
+| Internal note | detail: `internalInfo`; the same text is on the slot as `internalInfo` | Not in the list call. 3 of 25 orders had one | `GET /v2/order/{id}`, about 0.5 s each |
+| Payment state | list: `unpaid` flag; detail: `total` minus `totalPayed` | Works, see below | |
+| Order link | built from `iOrder` | Works. Backoffice URL `https://quinbook.com/seller/bookings/order/{iOrder}` (pattern from Rik; the number in his example is the `iOrder`, not the `orderNumber`, which has the form `99999999.99999999`). A link straight to the booking in the day calendar is also possible: `https://quinbook.com/seller/bookings/{DD-MM-YYYY}?slot={iEventSlot}`. `iEventSlot` is in the order detail (`items[].iEventSlot`) and the slot route. | `GET /v2/order/{id}` 200; slot number in Rik's example matched a booking slot's `iEventSlot` |
 
-Likely cause: the service account was deactivated or its secret rotated after test 1, or the environment holds a different secret than the one used for test 1. Needs Rik or the Quinbook admin to check the service account. No other call was made.
+### What the internal note looks like
+All 3 notes in the sample are lines written by the booking site, not by staff: "players added by the customer", "booking rescheduled by the customer", and a per-room message. Each ends with a timestamp and "via booking.sherlocked.nl". On the order the text is HTML-encoded (for example `&#183;` instead of a middle dot); on the slot it is already decoded. So the cockpit must decode HTML entities before showing, and should show the note as plain text, not parse it. Showing the raw note always works as the fallback. Not seen yet: a note typed by staff; ask Marcello whether hosts write notes there and what they look like.
+
+### Payment deviation
+- **Do not use `totalPayed` from the list call.** It is 0 on all 200 orders, paid or not. The detail call gives the real amount (24 of 25 differed from the list).
+- The `unpaid` flag in the list is reliable and cheap. In 200 orders exactly one had `unpaid: true` (status 4). Its detail showed total 458.00, paid 448.00: EUR 10 still open, which is exactly the "small amount to pay on site" case (most likely players added after booking).
+- The `payments[]` array is noisy: abandoned attempts (`requires_payment_method`, `created`) sit next to the successful ones. Do not derive the state from it.
+- Rule for the cockpit: if `unpaid` is true, fetch the detail and show "to pay: total minus totalPayed". Only the amount, no revenue.
+
+### Cost of a refresh
+List call: 1 call (about 5 s). Detail calls: one per order to get the note and language, about 0.5 s each, so about 13 calls for a normal day and 25 for a Saturday. Spread out or run in parallel (rate limit 10 req/s) that is well inside a 5-minute poll. Option: fetch detail only for new or changed orders (`modifiedAt`), but keep no copy longer than needed.
+
+### Not proven yet
+- Staff-written notes (none in the sample).
+- ~~Cancelled orders~~ Settled 2026-12-08: the swagger says the list leaves out cancelled orders unless you ask for them (status 8 REFUNDED, 99 CANCELD). Checked on 1 Nov to 31 Dec by play date: no filter gives 893 orders = 888 status 9 + 5 status 4 (unpaid). Status 8 gives 56 more orders, all `cancelled: true`, none of them in the default list. Status 99: none. So the default call is the right one; a cancelled booking drops off the screen at the next refresh.
+- Slots carry `startUtc`/`endUtc` next to local time, which helps with the time zone point from test 1.
+
+### Recommendation
+Main source stays the orders route. Per refresh: one list call, then a detail call per order for the note and language (or take language from the slot route if we use it anyway). Payment: `unpaid` flag plus the amount from the detail. Link per row: the order screen (`/seller/bookings/order/{iOrder}`); the calendar link with `?slot=` is a nice extra for the room view. Confirmed by Rik on 2026-12-08: the links open with the Quinbook login on the room computers.
 
 ## Test 3: L1nda API with key "hostdeskcockpit"
 
@@ -68,3 +91,25 @@ Likely cause: the service account was deactivated or its secret rotated after te
 
 ### Recommendation
 Roster source (decision 2): **L1nda API**, via the layer-metrics call, one call per room per refresh (or once every 15 to 30 minutes; rosters change less often than bookings). No calendar feed needed. Shift requests are not available by API.
+
+## Test 5: Access by IP whitelist
+
+**Result: PARTIAL (outside block proven; Beurs networks identified; inside test and fixed-IP check pending).** Run 2026-12-08 about 00:30 UTC, whitelist extended 10:30 UTC.
+
+Setup: own Vercel project `sherlocked-hostcockpit` in the Sherlocked team (separate from OS), Vercel Authentication off so only our check guards the page. Routing Middleware (`spikes/access/middleware.js`) compares the request IP (`ipAddress()` from `@vercel/functions`) with `ALLOWED_IPS` (env var, not in git) and returns 403 otherwise. `ALLOWED_IPS` now holds five addresses (values only in Vercel): the two Beurs wifi networks "Sherlocked" and "Hennes Gallery" (Rik confirmed both are Beurs wifi, 2026-12-08), the office network at Handboogstraat (added 2026-12-08 on Rik's request), plus Rik's hotspot and his mobile 5G for testing. The two mobile entries are temporary: mobile IPs change and may be shared by other customers of the carrier. Remove them once the admin login exists.
+
+| Question | What was tried | Result | Evidence |
+|---|---|---|---|
+| Does the page deploy? | Deploy of 3 files, target production | Yes | deployment READY, alias `sherlocked-hostcockpit.vercel.app` |
+| Is an outside visitor blocked? | Fetch from Vercel's own network (not whitelisted) | Blocked, page shows the visitor's IP | HTTP 403 |
+| Can the check be bypassed via the file path? | `/index.html` directly | Blocked | HTTP 403 |
+| Via the deployment's own URL? | `*-mazf43cjs-sherlocked.vercel.app` | Blocked | HTTP 403 |
+| Does a whitelisted visitor get in? | Rik opens the URL on his hotspot | Pending | |
+
+### Not proven yet
+- Whitelisted access: Rik opens the URL on one of the listed networks.
+- Whether the two Beurs wifi IPs are fixed (static at the provider) and Sherlocked's alone. "Hennes Gallery" sounds like a shared or neighbouring network: check that no other tenant uses it. Ask Marcello.
+- Redeploys must start from the live deployment, not from `spikes/access` alone: the missed-calls test receiver lives in the same project.
+- Admin login from elsewhere: not built yet.
+- Webhook routes for Telegram and Voys must be exempt from the whitelist and protected by a secret instead (streams notices and missed-calls).
+- Connection monitor idea (hostname plus uptime ping).

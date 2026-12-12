@@ -10,7 +10,7 @@ A read-only page that opens first on each Beurs room computer and shows that roo
 
 ## What it shows
 
-MVP = elements 1-8. Everything else waits until the MVP runs on the room computers.
+MVP = elements 1-8. Pulled forward by Rik on 2026-12-08: 13 (notices bar) and 14 (missed calls). Review highlights (10) were pulled forward and then parked the same day. Everything else waits until the MVP runs on the room computers.
 
 | # | Element | What it shows | Source | Phase |
 |---|---------|---------------|--------|-------|
@@ -23,11 +23,26 @@ MVP = elements 1-8. Everything else waits until the MVP runs on the room compute
 | 7 | Open shift requests | Date, requester and shift. | L1nda API (active; endpoints unconfirmed) | MVP if the API allows, else phase 2 |
 | 8 | Greeting | Good morning / afternoon / evening / night with the host's name. | Roster | MVP |
 | 9 | Events agenda | Upcoming fun events only; add-event button. | OS | Phase 2 |
-| 10 | Latest reviews | Scrolling list, newest first, names highlighted. Google plus the second review platform. | Google Reviews API | Phase 2 |
-| 11 | Fun budget | One shared jar for all rooms and hosts: EUR 2 per review, shown as a charging battery, this year against last year. No leaderboard. | Same as reviews | Phase 2 |
+| 10 | Latest reviews | First step: highlights only, the positive Google reviews, newest first, names highlighted. Tripadvisor and the full list later. | Google Business Profile API (research done in `docs/streams/reviews.md`; access request not submitted) | Parked by Rik 2026-12-08 |
+| 11 | Fun budget | One shared jar for all rooms and hosts: EUR 2 per review, shown as a charging battery, this year against last year. No leaderboard. Rik: the jar needs more thought first. | Same as reviews | Phase 2, on hold |
 | 12 | Room changes | No separate feed. Changes reach hosts through the team captains' Telegram message; a long-running fault stays visible in the notices bar until fixed. | Telegram via notices bar | Merged into 13 |
-| 13 | Notices bar | Yellow bar at the top for what matters now: a fault that stays until fixed, a captain's message, a push from management. Per room or all rooms. | Telegram bot to Make to OS | Phase 2 |
-| 14 | Missed calls | A call to the host desk nobody answered, with caller name and voicemail transcript when one was left. Matched by phone number to a booking where possible; shown in every room because the room is often unknown. One number can match several rooms, so show name and booking times, not one room. | Voys call notifications (see spike test 4) | Phase 2; pull into MVP if the spike proves it |
+| 13 | Notices bar | Yellow bar at the top for what matters now: a fault that stays until fixed, a captain's message, a push from management. Per room or all rooms. Includes an AI step (13a, below). | Telegram bot straight to the cockpit (no Make, decided by Rik 2026-12-08; not OS: the cockpit stays separate) | Pulled forward |
+| 14 | Missed calls | A call to the host desk nobody answered, with caller name and voicemail transcript when one was left. Matched by phone number to a booking where possible; shown in every room because the room is often unknown. One number can match several rooms, so show name and booking times, not one room. | Voys call notifications (see spike test 4) | Pulled forward, if spike test 4 proves it |
+
+### 13a. AI step in the notices pipeline (decided by Rik 2026-12-08, part of element 13)
+
+Hosts write in plain words in the Telegram group; the bot turns that into a short ticker line.
+
+1. A message arrives in the group "Hostdesk meldingen" from a listed sender (captain, customer service, management).
+2. Fixed rules run first, in the cockpit code: sender role, own rooms only for captains, length, no phone numbers, e-mail addresses or links. The AI cannot override these.
+3. The AI step decides: is this a notice or not; which room(s) or all rooms; is it a fault (stays until cleared) or a message (48 hours). It rewrites the text into one short line in plain Dutch, for example "Vault: einddeur klemt, stevig duwen."
+4. The bot replies in the group with what will appear on screen, and how to undo it (/weg).
+5. Not a notice (chat, personal, off-topic): nothing is posted; the sender gets the redirect at most once per hour.
+6. If the AI step fails or times out: post the original text if it passes the fixed rules and carries a room command, otherwise ask the sender to try again. The notices bar never depends on the AI.
+
+Where the AI runs: Telegram -> cockpit (rules, roles, store) -> Make scenario (Custom webhook -> Anthropic Claude "Create a Prompt" -> Webhook response) -> cockpit. Make holds the prompt so Rik can tune it without code. Telegram stays connected to the cockpit, not to Make.
+
+Privacy: team messages go to the AI provider via Make; no customer data. Say so in the house rules.
 
 ## Decisions
 
@@ -41,6 +56,17 @@ MVP = elements 1-8. Everything else waits until the MVP runs on the room compute
 | 6 | Review jar budget | EUR 2 per review; separate base budget for events Sherlocked already pays. Gunnar wants the base budget kept apart. | Victor, Gunnar |
 | 7 | Event rules | Fun events only. Birthdays only with consent. Who approves added events is open. | Victor |
 | 8 | Rollout | Shadow week on the real computers next to today's way, then Victor's go. | Victor |
+| 11 | Notices bot setup (2026-12-08) | Setup B: privacy mode off in BotFather, no admin rights for the bot. House rules approved; Rik pins them. Captains post only for their own rooms; customer service may also use /alle; management can do everything. | Rik |
+| 12 | Manage from Sherlocked OS (2026-12-08, decided) | Rik wants the cockpit settings in OS (sherlocked-crm-portal, page "Host Cockpit" already reserved): live notices with delete, who may post (captains and rooms, customer service, management), IP whitelist, status of the integrations. Proposed design: a "Host Cockpit" module in the OS access matrix (view/change); OS talks to the cockpit through a secured admin API; the cockpit caches settings and keeps running when OS is down; keys stay in Vercel, OS shows status only. Env-var lists are a stopgap for the live test. | Rik |
+| 13 | IP whitelist in OS (2026-12-08) | Own OS page "IP whitelisting", editable by admins only (Marcello, Victor, Ella, Rik). OS writes through the admin API; the cockpit keeps its copy in Vercel Edge Config on its own project and falls back to the `ALLOWED_IPS` env var if Edge Config fails. The cockpit never calls OS at runtime. | Rik |
+| 14 | Pages and locations (2026-12-09) | The cockpit is a standalone page, not inside OS, pinned as the browser start page on each room computer; each room has its own URL and may look slightly different. Beurs: Vault and Architect share one host desk room, Alchemist has its own host desk. Brain Fog is at another address with its own location and rules, and is in scope. Room ids: vault, architect, alchemist, brain-fog. Open: one or two computers at the Vault/Architect desk. | Rik |
+| 15 | Notices source (2026-12-09) | Both, OS first and Telegram second, into one shared list in the cockpit. OS can create, edit and delete notices with start and end time; Telegram notices keep the automatic expiry. No hard cap of 5: faults first, the rest rotate. Needs a v1.1 addition to the admin API (create and edit notice). | Rik |
+| 16 | Domain and additions (2026-12-09) | Canonical address `cockpit.sherlocked.nl` (added to the Vercel project; DNS record pending). Design: Booking Portal as inspiration, with the OS logo. Added to scope by Rik: a feedback floater for hosts (mail to Marcello) and a chat "Mrs. Hudson (Beta)" over the Beurs SSoT, built in a separate stream. Upstash Redis approved as the expiring store. Vault/Architect desk has two computers. | Rik |
+| 17 | Host desk hotline and person card (2026-12-11) | The missed-calls card becomes "Host desk hotline · 020 261 6433", placed above On call. All inbound hotline calls are kept 48 hours with status missed or answered (not who answered). Voicemail transcripts are kept 48 hours as entries. Clicking a caller's number opens a person card: known in Quinbook yes/no, bookings from 7 days back to upcoming (first name, room, date/time, Quinbook link), the 48-hour history of calls and voicemails for that number, and Message/Call. Bookings are looked up live, never stored. | Rik |
+| 18 | No host-to-host messaging (2026-12-11, final) | Host-to-host Telegram messaging is removed for good: host names are plain text, no message or link dialog, no /start <code>, /link or /unlink in the bot. settings.hostContacts from OS is accepted but unused; the OS screen for it goes. Leftover self-link records in KV (hl:emp:*, hl:tg:*) are deleted by Rik in Upstash. "Open on this computer" is hidden on computers; on phones "Open SMS / Open WhatsApp" stays. Rik: "we komen er niet op terug". |
+| 19 | Live incoming call (2026-12-11) | Backlog B2 approved. While the desk number rings, the hotline row glows and shows a pulsing handset, and the notices bar shows "Incoming call <number>" centred, pushing other notices aside. Delivery by quick-check polling of a small whitelisted endpoint every 2-3 s (ringing state in KV, ~2 min TTL); no WebSockets or paid push service. The hotline card no longer auto-rotates. PWA parked. |
+| 10 | Fault notices (2026-12-08) | A fault notice stays until cleared, capped at 14 days (no customer data in it). Other notices drop after 48 hours. | Rik |
+| 9 | Scope after the spike (2026-12-08) | Build the notices bar (13) and missed calls (14) with the MVP. Google review highlights (10) parked for now; resuming needs the Basic API Access request plus 2-4 weeks. The review jar (11) stays on hold. | Rik |
 
 Still open: language of the page (Dutch, English or both); whether the greeting carries the room captain's name (raise with the captains first; personal messages stay in Telegram).
 
@@ -91,6 +117,19 @@ Estimate: December path (spike, MVP, rollout) 9-15 working days; with phase 2 an
 - Host login for hours and sales attribution, including a badge: separate host identity project.
 - Big TV screen: later, once the page proves useful.
 - Video doorbell and walk-in booking: separate track.
+
+## Backlog: calls and guidance (Rik, 2026-12-11)
+
+Not in the MVP. Nothing is built until Rik says go.
+
+| # | Idea | Where it lives | Status and constraints |
+|---|---|---|---|
+| B1 | Guest changes their own phone number (and similar small changes) instead of calling | Booking Portal / Miss Adler, not the cockpit | The cockpit stays read-only toward Quinbook. A correct number also makes later guest messages easier. |
+| B2 | Incoming-call bar: the top bar flashes with "06... is calling", or "Anna is calling, Vault 19:30" when the number matches a booking of today | Cockpit, fed by Voys call notifications | Feasible: Voys notifications proven live on 2026-12-10 (ringing event). Match only against today's live bookings, store nothing. Voys does not sign its posts; accept only Voys IPs (195.35.114.0/23). |
+| B3 | Voicemail inbox from the transcript e-mails | Make parses the mail, cockpit shows it | Customer data: needs Rik's decision to keep it up to 48 hours like missed calls. Unclear callers are shown as "Unknown, number, text" for customer service; they expire after 48 hours. |
+| B4 | Call guidance after a host answers: 4-6 buttons (late, cancel, move, phone/number problem, other), each with a short script: what to say, what the host may do, what goes to customer service | Cockpit UI; scripts in Mrs. Hudson (Beurs SSoT) | First input: Rik's call analysis (done by Rik, to be shared). Shown when a host calls or calls back. Includes an escalation button (problem, aggressive guest, host feels unsafe) that tells the host exactly what to do; the procedures come from the Beurs SSoT (Mrs. Hudson) and do not exist yet. (Rik, 2026-12-11) |
+
+Suggested order: Rik's call tally, then B2, then B4, then B3 (after the storage decision). B1 runs separately via the portal.
 
 ## Changes since this snapshot
 
