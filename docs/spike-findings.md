@@ -113,3 +113,7 @@ Setup: own Vercel project `sherlocked-hostcockpit` in the Sherlocked team (separ
 - Admin login from elsewhere: not built yet.
 - Webhook routes for Telegram and Voys must be exempt from the whitelist and protected by a secret instead (streams notices and missed-calls).
 - Connection monitor idea (hostname plus uptime ping).
+
+## Known limitations (MVP, accepted)
+
+- Slot captains from the Internal Note (lib/slot-captains.js, 2026-12-12) are matched by start time only. If one order has two rooms starting at the same time, both rooms get the same captain from a line like "18:00 game: <Name> <phone>". Accepted by the orchestrator for now. Fix when it happens: let a captain line name the room ("18:00 Vault: ...") and match room plus time.

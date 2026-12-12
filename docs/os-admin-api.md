@@ -237,6 +237,90 @@ cockpit reads from OS.
 - Cockpit down: the OS page shows "Cockpit unreachable" per section, with the error code; nothing breaks in OS.
 - OS down: the cockpit is unaffected; only editing is unavailable.
 
+### A.9 Notices from OS (v1.1 draft, 2026-12-09)
+
+Status: **draft**. Built on the cockpit side (branch `stream/mvp`); OS form follows in a later stream.
+Decided by Rik: OS first, Telegram second, one shared list. No hard cap per room: faults first, the rest rotate.
+v1 calls keep working; v1.1 only adds fields and two methods.
+
+**Notice object, added fields** (A.5 fields stay; `expiresAt` = `endAt`):
+
+| Field | Type | Meaning |
+|---|---|---|
+| `priority` | `fault` \| `high` \| `normal` | Display order. A fault shows always; `high` and `normal` rotate (8 s each) when there are several. |
+| `startAt` | ISO 8601 UTC | When it appears. Default: now. At most 30 days ahead. |
+| `endAt` | ISO 8601 UTC | When it disappears. Default: `startAt` + 48 h (`fault`: + 14 days). Longer is refused, not trimmed. |
+| `source` | `os` \| `telegram` | Where it came from. |
+| `updatedAt`, `updatedBy` | ISO / actor e-mail, or `null` | Last edit. |
+| `status` | adds `scheduled` | `startAt` is in the future. `GET /notices?status=active` leaves scheduled ones out; `status=all` includes them. |
+
+`postedBy` is `{ "email": "<actor>" }` for OS notices and `{ "telegramUserId", "name" }` for Telegram notices.
+
+**`POST /notices`** (requires `Idempotency-Key`). Body:
+
+```json
+{ "text": "Architect: vandaag alleen NL-spellen.", "rooms": ["architect"], "priority": "high",
+  "startAt": "2026-12-10T08:00:00.000Z", "endAt": "2026-12-10T22:00:00.000Z" }
+```
+
+- `text` required, 1 to 200 characters (whitespace collapsed). `rooms`: `[]` or omitted = all rooms; otherwise known room ids.
+- `priority` default `normal`. `startAt`, `endAt` optional (defaults above). `source` is set to `os` by the cockpit.
+- `201` with `{ "notice": { ... } }`. `422 validation_failed` with `details.errors[]` (same shape as A.4).
+
+**`PATCH /notices/{id}`** (requires `Idempotency-Key`). Any subset of `text`, `rooms`, `priority`, `startAt`, `endAt`;
+other fields are `422`. Missing fields keep their value. If a priority change makes the current end too far away
+(fault to normal), the end moves to `startAt` + 48 h. `200` with `{ "notice": { ... } }`. `404 not_found` for an unknown id,
+`409 not_editable` for a deleted notice.
+
+**Content rules** stay with the poster: no customer data in notices. The cockpit escapes all text on screen.
+
+### A.10 Settings: admin e-mails for the blocked page (v1.1 draft, 2026-12-09)
+
+Status: **draft**, cockpit side built. Lets OS sync its admin list to the cockpit; OS login itself is unchanged.
+Both fields are optional in `PUT /settings`: omitted = keep the current value. `GET /settings` always returns them.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `settings.adminEmails` | string[] | Lowercased e-mail addresses that get a one-time admin link from the blocked page. Empty = cockpit falls back to env `ADMIN_EMAILS`. |
+| `settings.allowedMailDomains` | string[] | Mail from the blocked page only goes to these domains (exact match after lowercasing, no subdomains). Empty = cockpit default `["sherlocked.nl"]` (Rik, 2026-12-09). Applies to admins too. |
+
+Validation: valid addresses/domains, no duplicate addresses; errors as in A.4 (`adminEmails[0]` etc.).
+
+How the cockpit uses them (for reference): the blocked page asks "Ben je admin?". An address outside the allowed
+domains gets no mail and a direct answer on screen ("Vul een @sherlocked.nl-adres in..."). Every allowed address
+gets the same neutral answer. An admin address gets a single-use link (15 minutes) that gives that browser 12 hours of access and
+never changes the whitelist; any other address gets a short "ask an admin" mail without links or names.
+Rate limits: 3 per address per hour, 10 per IP per hour, 200 per day.
+
+### A.11 Settings: Telegram contacts for host messages (v1.1 draft, 2026-12-09)
+
+Status: **draft**, cockpit side built. Approved by Rik: on a room page, a host's name can be clicked to send them a
+short message via the hostdesk bot.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `settings.hostContacts` | `{ l1ndaEmployeeId: int, telegramUserId: int, name: string }[]` | Links a L1nda employee to a Telegram account. Only hosts in this list get a clickable name. Omitted in PUT = keep current. |
+
+Validation: positive integers, no duplicate employee, name 1 to 60 characters; errors as in A.4 (`hostContacts[0].telegramUserId`).
+A host must open the bot once (Start); otherwise Telegram refuses and the cockpit says so on screen.
+Messages carry the room computer they came from; limits 20 per IP per hour and 6 per host per 10 minutes; no phone numbers,
+e-mail addresses or links. `GET /integrations` reports the bot as `telegram`.
+
+### A.12 Settings: host shift roster from OS (v1.1 draft, 2026-12-09)
+
+Status: **draft**, cockpit side built. Sherlocked OS is the source of truth for the shift profiles (Settings,
+Beurs & hosts, namespace `venue`). Rik: the Turbo days change on 1 January, so the cockpit must follow OS.
+The cockpit does not call OS; OS pushes the roster with `PUT /settings` whenever it changes (and once now).
+
+| Field | Type | Meaning |
+|---|---|---|
+| `settings.venue` | `{ shiftProfiles: [{ id, name, starts: ["HH:MM", ...] }], roster: { "<iEvent>": { name, days: [7 profile ids, Monday first] } } }` | Same shape as OS's `VenueSettings` (`src/lib/shifts.ts`). Omitted in PUT = keep current; `null` = use the cockpit default. |
+
+Validation: unique profile ids, `starts` strictly ascending `HH:MM`, roster keys are Quinbook event ids, seven known
+profile ids per room. Until OS pushes, the cockpit uses OS's default (Turbo on Saturday and Sunday for Vault,
+Architect and Alchemist; Brain Fog single). On a Turbo day the room page shows a Turbo label, "Turbo host now",
+and for Vault and Architect the resetter from the L1nda "Reset Shifts" layer.
+
 ---
 
 ## Part B. OS-side plan
@@ -350,3 +434,22 @@ and the new audit actions go into the existing `text` column of `audit_log`.
 4. **Rights per person**: who besides the admins gets View or Change on Host Cockpit (set in Admin, Users once deployed).
 5. **Deploy**: after the cockpit side implements Part A, merge and deploy OS via the manual workflow
    (no migration needed, so `migrated=true` is fine).
+
+### A.13 Settings: official game length per room (v1.1 draft, 2026-12-09)
+
+Status: **draft**. Unknown keys inside `settings` are ignored (dropped, not stored); the PUT still answers 200. `settings.gameMinutes` is an object of room id to whole minutes (15 to 240), for example
+`{ "vault": 80, "architect": 60, "alchemist": 90, "brain-fog": 75 }`. Rooms left out keep the cockpit default
+(the values above). `null` clears the setting; omitted in PUT keeps the current value. The cockpit uses it for
+"now", the end time, the reset and the "(80)" in "1 h 12 left (80)". Source of truth later: Ms Adler (customer
+SSoT), pushed through OS; no cockpit code change needed. Errors as in A.4, e.g. `gameMinutes.vault`.
+
+### A.14 Settings: fixed texts from OS, house rules for notices (implemented 2026-12-09, from OS PR #30)
+
+`PUT /settings` accepts `settings.staticTexts`, merged per key into the stored texts: keys sent replace, keys left
+out keep their value, an omitted `staticTexts` keeps everything. Known keys: `noticeRules` `{ version: int >= 1,
+text: 1..4000 chars }` (owned by OS), and the cockpit's own `openingMessage` `{ nl?, en? }` (max 600 each),
+`language` (`nl` | `en` | null), `onCall` (max 500 or null), `captains` (room id to name, max 60). Any other key
+inside `staticTexts`: 422 with path `staticTexts.<key>`; field errors e.g. `staticTexts.noticeRules.text`.
+`GET /settings` and the PUT response return `settings.staticTexts` (all stored keys, `{}` when empty), so OS can
+check that `noticeRules` came back as sent. The bot's `/help` (and `/regels`) send `noticeRules.text` when present,
+else the built-in `HELP_TEXT`. Nothing is pinned.
