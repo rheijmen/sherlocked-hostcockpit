@@ -67,7 +67,8 @@ test('page: ringing slot only on the hotline card; polling pauses when hidden', 
   const off = renderPage(buildModel(base), 'room=vault');
   assert.doesNotMatch(off, /id="mc-live"/, 'no hotline card, no live slot');
   const on = renderPage(buildModel({ ...base, missed: [], hotline: DESK }), 'room=vault');
-  assert.doesNotMatch(on, /live-call|Incoming call/, 'the notices bar never changes (Rik, 2026-12-12)');
+  assert.match(on, /id="live-call"[^>]*hidden/, 'incoming-call line in the notices bar, hidden until a call rings');
+  assert.match(on, /\.live-call\{[^}]*background:var\(--gold\)/, 'same colour as the notices bar: no glow, no recolour');
   assert.match(on, /id="mc-live"[^>]*hidden/);
   assert.match(on, /fetch\('\/api\/live\?room='/);
   assert.match(on, /visibilitychange/);

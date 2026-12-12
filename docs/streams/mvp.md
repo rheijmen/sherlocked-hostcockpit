@@ -168,3 +168,4 @@ Run tests: `npm test` (fake data only).
 - Room chooser order: Architect, Vault, Alchemist, Brain Fog.
 - Tab icon from the OS logo, gold on black: favicon.ico (16/32/48), favicon-16/32.png, apple-touch-icon.png (180). No SVG: the logo exists only as PNG. Icons are exempt from the IP whitelist (also on the blocked/login page). Page title already per room ("The Vault · Host cockpit").
 - Voicemail look (Rik, 2026-12-12): one muted snippet line under the number (click or Enter opens the person modal); full transcript in Call history as a gold-edged quote block. Preview-only ?demo=voicemail adds one fake voicemail (number +31600000000) to the hotline list and its person card.
+- Correction (Rik, 2026-12-12): during a ring the notices bar shows, centred, the shaking orange handset plus "Incoming call <name or number>", pushing the notices aside; the bar keeps its gold colour (no glow, no recolour). Normal notices return when the ring ends.
