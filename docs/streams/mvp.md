@@ -169,3 +169,8 @@ Run tests: `npm test` (fake data only).
 - Tab icon from the OS logo, gold on black: favicon.ico (16/32/48), favicon-16/32.png, apple-touch-icon.png (180). No SVG: the logo exists only as PNG. Icons are exempt from the IP whitelist (also on the blocked/login page). Page title already per room ("The Vault · Host cockpit").
 - Voicemail look (Rik, 2026-12-12): one muted snippet line under the number (click or Enter opens the person modal); full transcript in Call history as a gold-edged quote block. Preview-only ?demo=voicemail adds one fake voicemail (number +31600000000) to the hotline list and its person card.
 - Correction (Rik, 2026-12-12): during a ring the notices bar shows, centred, the shaking orange handset plus "Incoming call <name or number>", pushing the notices aside; the bar keeps its gold colour (no glow, no recolour). Normal notices return when the ring ends.
+
+## Slot captains from the Internal Note (Rik, 2026-12-12)
+
+- Before: notes were never parsed. Every slot of an order showed the booker's first name and phone; the note (with the captain lines and the portal "Please use" line) was shown raw under it, phone numbers in it clickable. The portal line changed nothing.
+- Now (lib/slot-captains.js): a line "HH:MM <word>: <Name> <phone>" sets that slot's contact (first word of the name, phone formatted). Tolerant of a typo in the word, extra spaces, "16.30", and +31 with spaces / 0031 / 06. Matched by start time, so two rooms at the same time in one order would get the same captain. The portal "Please use" line is never a captain line and never overrides one; with no captain lines the booker stays the contact. Unparseable lines change nothing; the raw note is always shown.
