@@ -93,7 +93,14 @@ test('person card: only for hotline callers; bookings marked past; Quinbook fail
     { iOrder: 701, room: 'vault', start: '2026-12-08T18:00:00', firstName: 'Testa', orderUrl: 'https://quinbook.com/seller/bookings/order/701' },
     { iOrder: 702, room: 'architect', start: '2026-12-20T19:00:00', firstName: 'Testa', orderUrl: 'https://quinbook.com/seller/bookings/order/702' },
   ]; } };
-  assert.equal(await loadPerson('+31600000099', { date, quinbook, history }), null, 'unknown caller: no lookup');
+  // Not a caller: near window only (bookings the page already shows), never the wide lookup.
+  const nearQb = { ...quinbook, bookingsForDate: async () => ({ rows: [{ room: 'vault', start: '2026-12-12T15:00:00', firstName: 'Nina', phone: '0031600000099', orderUrl: '#' }] }) };
+  asked = null;
+  const stranger = await loadPerson('+31600000099', { date, quinbook: nearQb, history, scope: 'wide' });
+  assert.equal(asked, null, 'non-caller: no wide lookup');
+  assert.equal(stranger.caller, false);
+  assert.equal(stranger.searching, false);
+  assert.deepEqual(stranger.history, []);
   assert.equal(asked, null);
   const p = await loadPerson('06 00000001', { date, quinbook, history });
   assert.deepEqual(asked, [CALLER, '2026-12-05', '2026-12-26'], '7 days back, 14 ahead');

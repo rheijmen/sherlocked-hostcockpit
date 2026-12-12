@@ -187,11 +187,11 @@ test('call tab: tel: QR content is E.164 without spaces', async () => {
   const { renderPage } = await import('../lib/render.js');
   const page = renderPage(buildModel({ view, now: `${D}T14:00:00`, today: D, tomorrowDate: '2026-12-13', hour: 14, bookings: [g('vault', '18:00')], tomorrow: [], shifts: [], notices: [], settings: null }), 'room=vault');
   assert.match(page, /role="tab" id="tel-tab-msg"[^>]*aria-selected="true"/);
-  assert.match(page, /id="tel-tab-hist"[^>]*>Call history<\/button><button[^>]*id="tel-tab-msg"[^>]*>Send message<\/button><button[^>]*id="tel-tab-call"[^>]*>Call now</, 'tab order and names');
+  assert.match(page, /id="tel-tab-msg"[^>]*>Send message<\/button><button[^>]*id="tel-tab-call"[^>]*>Call now<\/button><button[^>]*id="tel-tab-hist"[^>]*>Call history</, 'tab order: Send message | Call now | Call history (Rik, 2026-12-12)');
   assert.match(page, /id="tel-pane-call" role="tabpanel"[^>]*hidden/);
   assert.match(page, /function telUri\(p\)/, 'same function inlined in the page script');
   const nl = renderPage(buildModel({ view, now: `${D}T14:00:00`, today: D, tomorrowDate: '2026-12-13', hour: 14, bookings: [], tomorrow: [], shifts: [], notices: [], settings: null, lang: 'nl' }), 'room=vault');
-  assert.match(nl, />Belgeschiedenis<\/button>.*>Bericht sturen<\/button>.*>Nu bellen</s);
+  assert.match(nl, />Bericht sturen<\/button>.*>Nu bellen<\/button>.*>Belgeschiedenis</s);
   assert.match(nl, /Scan met de desktelefoon: het belscherm opent met het nummer van \{name\}/);
 });
 

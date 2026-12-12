@@ -104,3 +104,18 @@ test('phoneTargets reads target or targets, never numbers', () => {
   assert.deepEqual(phoneTargets({ target: { account_number: 12, name: 'Brain Fog', number: '+31611111111' } }), ['12', 'Brain Fog']);
   assert.deepEqual(phoneTargets({ target: null }), []);
 });
+
+test('splash order, tab icon and per-room title', async () => {
+  const { SPLASH_ORDER, GET } = await import('../api/page.js');
+  assert.deepEqual(SPLASH_ORDER, ['architect', 'vault', 'alchemist', 'brain-fog']);
+  const html = await (await GET(new Request('https://x.test/'))).text();
+  const order = [...html.matchAll(/data-room="([\w-]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(order, SPLASH_ORDER);
+  assert.match(html, /rel="icon" href="\/favicon.ico"/);
+  const fs = await import('node:fs');
+  for (const f of ['favicon.ico', 'favicon-16.png', 'favicon-32.png', 'apple-touch-icon.png']) assert.ok(fs.existsSync(new URL(`../public/${f}`, import.meta.url)), f);
+  const base = { view: resolveView({ room: 'vault' }), now: '2026-12-12T14:00:00', today: '2026-12-12', tomorrowDate: '2026-12-13', hour: 14, bookings: [], tomorrow: [], shifts: [], notices: [], settings: null };
+  const page = renderPage(buildModel(base), 'room=vault');
+  assert.match(page, /<title>The Vault · Host cockpit<\/title>/);
+  assert.match(page, /rel="apple-touch-icon"/);
+});

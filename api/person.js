@@ -1,5 +1,5 @@
 // Person card for a hotline caller (decision 17). Behind the IP whitelist like the page itself.
-// GET /api/person?number=+31...&scope=near|wide&lang=nl -> { info, history, firstName, complete }. 404 when the number did not call in the last 48 h.
+// GET /api/person?number=+31...&scope=near|wide&lang=nl -> { info, history, firstName, complete }. Non-callers get the near window only (complete at once); 404 for an unusable number.
 import { json } from '../lib/http.js';
 import { loadPerson } from '../lib/person.js';
 import { renderPerson } from '../lib/render.js';
@@ -15,5 +15,5 @@ export async function GET(request) {
   const settings = await readSettings().catch(() => null);
   const lang = pickLang(q.get('lang'), settings?.staticTexts?.language, process.env.COCKPIT_LANG);
   const { info, history } = renderPerson(p, lang);
-  return json({ info, history, firstName: p.firstName, complete: scope === 'wide' });
+  return json({ info, history, firstName: p.firstName, complete: scope === 'wide' || !p.caller });
 }

@@ -160,3 +160,10 @@ Run tests: `npm test` (fake data only).
 - Not yet seen live: whether Voys sends "ringing" before IVR options finish (an IVR choice that never rings a phone shows nothing, as intended).
 - Per room (Rik, 2026-12-11): a ringing call shows only in the room whose phone rings. Voys `destination.target(s)` on ringing gives our phone's account number and name (never its number is kept). env HOST_DESK_PHONES maps them: `vault=<id>|<id>,architect=<id>`. Not set: every room shows the call. Each ringing event logs `{step:'ringing-targets', targets}` (own devices only) so the map can be filled from one test call per room.
 - Preview-only demo: `?demo=ringing` on a room URL shows a fake call (VERCEL_ENV !== production); no polling, nothing stored.
+
+## One person modal, splash order, tab icon (Rik, 2026-12-12)
+
+- Every phone number (booking cards, notes, hotline rows) opens the same two-part modal: person left, tabs Send message | Call now | Call history, opening on Send message. Call history shows "Loading..." until the person call returns.
+- Privacy guard kept: the wide lookup (7 days back, 14 ahead) runs only for numbers that called the hotline in the last 48 h. Other numbers get the near window only (2 h ago to 24 h ahead, what the page already shows); the API answers complete at once.
+- Room chooser order: Architect, Vault, Alchemist, Brain Fog.
+- Tab icon from the OS logo, gold on black: favicon.ico (16/32/48), favicon-16/32.png, apple-touch-icon.png (180). No SVG: the logo exists only as PNG. Icons are exempt from the IP whitelist (also on the blocked/login page). Page title already per room ("The Vault · Host cockpit").
