@@ -152,7 +152,7 @@ To learn from the sample: where the transcript sits (body text or HTML), where t
 - Rik's voicemail at 09:04 local went through Make at 08:23 UTC, and the cockpit answered 200. The transcript showed, but the number was **unknown**. The old pattern `Beller:[ \t]*(\+?[\d ]{8,})?` cannot skip a newline or markup between `Beller:` and the number, and the real mail text evidently has some.
 - Fix (08:31 UTC): `Beller:[^\d+]{0,40}(?<number>\+?\d[\d \-]{7,}\d)?`, tested locally on plain, newline, `<...>`, markdown-link, `tel:`, spaced and `06` variants, and on "anoniem" (gives empty).
 - Also restored: scheduling "immediately" (a UI save had set it to on-demand), storing of incomplete executions, and Break retry (3x, 15 min).
-- Not yet verified on a real mail; needs one more test voicemail.
+- **Verified 2026-12-12 08:34 UTC:** Rik's second test voicemail triggered the scenario automatically (instant, 4 ops), the cockpit answered 200, and Rik confirmed the number and transcript display correctly. **Voicemail route: PASS.**
 
 ### Host desk dial plan (Rik's screenshot, 2026-12-11)
 - Opening hours "BEURS Game Master aanwezig". **During hours:** IVR "BEURS Menu".
