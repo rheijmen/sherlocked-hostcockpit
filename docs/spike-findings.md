@@ -113,3 +113,14 @@ Setup: own Vercel project `sherlocked-hostcockpit` in the Sherlocked team (separ
 - Admin login from elsewhere: not built yet.
 - Webhook routes for Telegram and Voys must be exempt from the whitelist and protected by a secret instead (streams notices and missed-calls).
 - Connection monitor idea (hostname plus uptime ping).
+
+## WhatsApp links and images for the Architect messages (2026-12-14, desk research, not tested on a phone)
+
+| Question | Finding | Source |
+|---|---|---|
+| Can a QR / click-to-chat link prefill text? | Yes: `https://wa.me/<number>?text=<url-encoded text>`; number in international format. The host still presses send. | WhatsApp FAQ "How to use click to chat" |
+| Can the same link attach an image? | No. Click-to-chat prefills text only. An image has to be attached by hand, or sent through the WhatsApp Business API. | WhatsApp FAQ, developer forums (third party) |
+| Can an image link show a picture in the chat? | Probably: a public https link to a page with `og:image` (absolute URL, under about 600 KB, at least 300 px wide) gets a link preview. Not guaranteed; previews are cached by WhatsApp. | Meta developer docs "link previews" |
+| Consequence | Put each Architect image on a PUBLIC url (not behind the IP whitelist), put that link in the prefilled text, and test on a real phone. A Business API route would send real attachments but needs setup, a business number and approval; not needed for a first version. | n.a. |
+
+Open: where the public images live (cockpit domain path exempt from the whitelist, Vercel Blob, or the Sherlocked site) and whether a link preview is good enough for the hosts and guests. Needs a test with Rik's desk phone.
