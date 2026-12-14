@@ -240,7 +240,7 @@ test('person card email (Rik, 2026-12-15): nearest booking with an email, mailto
   const { loadPerson } = await import('../lib/person.js');
   const { renderPerson } = await import('../lib/render.js');
   const { customerEmail, toRows } = await import('../lib/quinbook.js');
-  assert.equal(customerEmail({ email: ' testa@example.test ' }), 'testa@example.test');
+  assert.equal(customerEmail({ emailAddress: ' testa@example.test ' }), 'testa@example.test');
   assert.equal(customerEmail({ email: 'not-an-email' }), null);
   assert.equal(customerEmail({}), null);
   const date = new Date('2026-12-12T12:00:00Z');
@@ -258,7 +258,7 @@ test('person card email (Rik, 2026-12-15): nearest booking with an email, mailto
   const none = renderPerson({ ...p, email: null }, 'en');
   assert.doesNotMatch(none.info, /mailto:/);
   // Cards never show it: the row carries it for the person card, the page HTML does not.
-  const rows = toRows({ iOrder: 1, serviceAt: '2026-12-12T19:00:00', customer: {} }, { customer: { firstName: 'Testa', phone1: '0031600000001', email: 'testa@example.test' }, items: [{ iEvent: 12770, quantity: 3, slotStart: '2026-12-12T19:00:00' }] }, '2026-12-12');
+  const rows = toRows({ iOrder: 1, serviceAt: '2026-12-12T19:00:00', customer: {} }, { customer: { firstName: 'Testa', phone1: '0031600000001', emailAddress: 'testa@example.test' }, items: [{ iEvent: 12770, quantity: 3, slotStart: '2026-12-12T19:00:00' }] }, '2026-12-12');
   assert.equal(rows[0].email, 'testa@example.test');
   const { renderMain } = await import('../lib/render.js');
   const { buildModel } = await import('../lib/view.js');

@@ -194,5 +194,5 @@ Run tests: `npm test` (fake data only).
 - [x] removed again; Close at the bottom and Esc stay.
 - Tab label "Call history (n)" once the person data has loaded (n = the stored calls and voicemails it lists).
 - "Known in Quinbook" badge links to the nearest booking in Quinbook (same tooltip as other Quinbook links). Booking lines were already links with "Open in Quinbook"; they now underline on hover.
-- Email (decision 21): the booker's email from Quinbook (customer.email, fallbacks emailAddress/email1; field name not yet seen live) shows as a mailto link on the person card only, from the nearest booking that has one. Read live, never stored, not on cards or the hotline list.
+- Email (decision 21): the booker's email from Quinbook (customer.emailAddress: confirmed in Quinbook's public Swagger at api3.quinbook.com/swagger, OrderV2CustomerDto has emailAddress next to firstName, lastName and phone1) shows as a mailto link on the person card only, from the nearest booking that has one. Read live, never stored, not on cards or the hotline list.
 - Why Shiyi showed an email before: the cockpit never read customer email until now, so it cannot have come from the person-card code. Most likely the email was typed into a name field in Quinbook (first/last name) or came from the note text; not verifiable without the real order.
