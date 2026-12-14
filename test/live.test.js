@@ -139,3 +139,14 @@ test('demo voicemail: preview-only data, snippet opens the person modal, full te
   assert.match(history, /class="mc-vm pc-vm">Hi, this is Demo\./);
   assert.match(history, /<br>Could you let the host know\?/);
 });
+
+test('one phone for two rooms (Rik, 2026-12-14): 202 = Vault and Architect, 203 = Alchemist', () => {
+  const map = phoneRooms({ HOST_DESK_PHONES: 'vault=202,architect=202,alchemist=203' });
+  const r202 = [{ number: CALLER, startedAt: 'x', targets: ['202'] }];
+  assert.equal(liveView(r202, null, { room: 'vault', map }).length, 1);
+  assert.equal(liveView(r202, null, { room: 'architect', map }).length, 1);
+  assert.equal(liveView(r202, null, { room: 'alchemist', map }).length, 0);
+  assert.equal(liveView(r202, null, { room: 'brain-fog', map }).length, 0);
+  const both = [{ number: CALLER, startedAt: 'x', targets: ['202', '203'] }];
+  assert.equal(liveView(both, null, { room: 'alchemist', map }).length, 1, 'after ~20 s 203 rings too');
+});
