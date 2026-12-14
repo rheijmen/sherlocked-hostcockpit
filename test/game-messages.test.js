@@ -70,3 +70,12 @@ test('hotline row: Game data only for a booking today in a room with game messag
   const arch = missedCard(buildModel({ ...base, now: `${D}T18:00:00`, hour: 18, bookings: [g('architect', '19:00', '20:00', { phone: '+31 6 00000002' })], missed: call }));
   assert.doesNotMatch(arch, /data-game-room/, 'Architect is not part of this build');
 });
+
+test('every modal: [x] in the top right closes it; Close docked at the bottom; text area grows', () => {
+  const m = buildModel({ view: resolveView({ room: 'vault' }), now: `${D}T18:10:00`, today: D, tomorrowDate: '2026-12-13', hour: 18, bookings: [], tomorrow: [], shifts: [], notices: [], settings: null });
+  const page = renderPage(m, 'room=vault');
+  assert.match(page, /<form method="dialog">\s*<button type="button" class="x-close" id="tel-x" aria-label="Close"/);
+  assert.match(page, /getElementById\('tel-x'\)\.onclick=\(\)=>tel\.close\(\)/);
+  assert.match(page, /grid-template-areas:'left right' 'status status' 'actions actions'/, 'Close is the last row');
+  assert.match(page, /#tel\.person \.tel-card textarea\{flex:1;/);
+});
