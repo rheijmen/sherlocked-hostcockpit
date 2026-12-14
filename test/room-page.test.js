@@ -233,3 +233,16 @@ test('tooltips: phone chip says contact, only Quinbook links say Open in Quinboo
   for (const el of en.match(/<[^>]*title="Open in Quinbook"[^>]*>/g)) assert.match(el, /data-href="https:\/\/quinbook\.com\//, 'every Open in Quinbook element links to Quinbook');
   assert.match(html('nl'), /class="phone" title="Neem contact op met deze persoon"/);
 });
+
+test('wide desktop layout: rooms rail and hotline rail, host line in the header, calendar next to the title', async () => {
+  const { renderPage } = await import('../lib/render.js');
+  const { buildModel } = await import('../lib/view.js');
+  const { resolveView } = await import('../lib/rooms.js');
+  const D = '2026-12-12';
+  const page = renderPage(buildModel({ view: resolveView({ room: 'vault' }), now: `${D}T18:00:00`, today: D, tomorrowDate: '2026-12-13', hour: 18, bookings: [], tomorrow: [], notices: [], settings: null, missed: [], hotline: '+31200000000',
+    shifts: [{ room: 'vault', firstName: 'Hosta', employeeId: 1, date: D, start: `${D}T17:00:00`, end: `${D}T22:00:00` }] }), 'room=vault');
+  assert.match(page, /<div class="rail"><aside class="side">[\s\S]*?<\/aside>\s*<aside class="side2"><div class="panel card missed"/, 'other rooms, then the hotline in its own column');
+  assert.match(page, /id="top-host"><div class="hostline">[\s\S]{0,80}Hosta/, 'host line of the shown room in the header');
+  assert.match(page, /<h2>The Vault[^]*?<\/h2><a class="btn-quiet cal-link head-cal wide-only"/);
+  assert.match(page, /@media \(min-width:1400px\)\{\s*\.layout\{grid-template-columns:minmax\(0,2fr\) minmax\(0,1fr\) minmax\(0,1fr\)/);
+});

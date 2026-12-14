@@ -174,3 +174,9 @@ Run tests: `npm test` (fake data only).
 
 - Before: notes were never parsed. Every slot of an order showed the booker's first name and phone; the note (with the captain lines and the portal "Please use" line) was shown raw under it, phone numbers in it clickable. The portal line changed nothing.
 - Now (lib/slot-captains.js): a line "HH:MM <word>: <Name> <phone>" sets that slot's contact (first word of the name, phone formatted). Tolerant of a typo in the word, extra spaces, "16.30", and +31 with spaces / 0031 / 06. Matched by start time, so two rooms at the same time in one order would get the same captain. The portal "Please use" line is never a captain line and never overrides one; with no captain lines the booker stays the contact. Unparseable lines change nothing; the raw note is always shown.
+
+## Wide desktop layout (Rik, 2026-12-14)
+
+- From 1400 px wide: three columns, tops aligned: selected room (2fr), other rooms (1fr), hotline plus On call (1fr). Host line of the shown room moves into the header under the greeting, right-aligned; it follows a swapped main card. "Open today's calendar in Quinbook" also sits next to the room title.
+- Below 1400 px the previous layout is unchanged (main card + one right column with rooms, then hotline); phones unchanged (hotline stays hidden there, as before).
+- Fix in passing: markCalledBack looked back 48 h from the wall clock instead of from the call time, so two tests broke once the fixture date was over 48 h old.
