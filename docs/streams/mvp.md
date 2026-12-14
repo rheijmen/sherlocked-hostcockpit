@@ -181,3 +181,8 @@ Run tests: `npm test` (fake data only).
 - Below 1400 px the previous layout is unchanged (main card + one right column with rooms, then hotline); phones unchanged (hotline stays hidden there, as before).
 - Fix in passing: markCalledBack looked back 48 h from the wall clock instead of from the call time, so two tests broke once the fixture date was over 48 h old.
 - One calendar button only (Rik, 2026-12-14): next to the room title, on every screen width; the one at the bottom of the room card is gone.
+
+## Game messages in the contact modal (Rik, 2026-12-14)
+
+- lib/game-messages.js: per room { id, label, when, text, needsInput }. Vault: Invite (60 min before), Start (start + 3; Turbo at the start, assumption pending Rik), Codename (after the team replies), Walkie (codename field; QR blocked until typed). Alchemist: Invite, when-to-send "[to decide]" (docs/OPEN-FOR-RIK.md). Architect not in this build.
+- New first tab "Game" (NL "Spel") when opened from a booking card of a room with game messages; from a hotline row only for a booking today in such a room that is not finished, and there the first tab stays Send message. It reuses the Send message pane (text area, QR, SMS/WhatsApp toggle); the "Prefill start text message" button is hidden when the Game tab applies. Due step = subtle gold ring; selected = filled gold. QR uses the slot's contact (captain from the note, else booker). Nothing is sent or stored.

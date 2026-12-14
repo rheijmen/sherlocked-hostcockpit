@@ -1,0 +1,72 @@
+// Game messages (Rik, 2026-12-14). Invented names and numbers only.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { GAME_MESSAGES, gmFill, gmDue, gmAt, gmClock, hasGameMessages } from '../lib/game-messages.js';
+import { renderPage, missedCard } from '../lib/render.js';
+import { buildModel } from '../lib/view.js';
+import { resolveView } from '../lib/rooms.js';
+
+const V = GAME_MESSAGES.vault;
+const S = '2026-12-12T19:00:00';
+
+test('rooms: Vault has 4 steps, Alchemist 1; Architect and Brain Fog none in this build', () => {
+  assert.deepEqual(V.map((m) => m.label), ['Invite', 'Start', 'Codename', 'Walkie']);
+  assert.deepEqual(GAME_MESSAGES.alchemist.map((m) => m.label), ['Invite']);
+  assert.equal(hasGameMessages('architect'), false);
+  assert.equal(hasGameMessages('brain-fog'), false);
+});
+
+test('texts: start time filled in, codename only when typed, Alchemist STARTTIME', () => {
+  assert.match(gmFill(V[0], S), /parking lot at 19:00 precisely and await further instructions\.\nPlease confirm this message\.$/);
+  assert.equal(gmFill(V[1], S), 'Are you in position?');
+  assert.match(gmFill(V[3], S), /^Alright, Team \[Insert name\] Call me Alpha\./, 'placeholder stays until the host types the codename');
+  assert.match(gmFill(V[3], S, 'Testfox'), /^Alright, Team Testfox Call me Alpha\./);
+  const al = gmFill(GAME_MESSAGES.alchemist[0], S);
+  assert.match(al, /Please be at Beursplein 1 at 19:00 and wait to be picked up\./);
+  assert.doesNotMatch(al, /STARTTIME/);
+});
+
+test('when: invite 60 min before; start at +3, Turbo at the start; reply-driven ones have no clock', () => {
+  assert.equal(gmAt(V[0], false), -60);
+  assert.equal(gmAt(V[1], false), 3);
+  assert.equal(gmAt(V[1], true), 0);
+  assert.equal(gmAt(V[2], false), null);
+  assert.equal(gmClock(S, -60), '18:00');
+  assert.equal(gmClock('2026-12-12T23:30:00', 45), '00:15');
+});
+
+test('due now: invite before the start, Start from its time, nothing long before or after the game', () => {
+  assert.equal(gmDue(V, S, '2026-12-12T18:10:00', false, 80), 0);
+  assert.equal(gmDue(V, S, '2026-12-12T19:02:00', false, 80), 0, 'normal day: Start is due from 19:03');
+  assert.equal(gmDue(V, S, '2026-12-12T19:03:00', false, 80), 1);
+  assert.equal(gmDue(V, S, '2026-12-12T19:00:00', true, 80), 1, 'Turbo: Start is due at the start');
+  assert.equal(gmDue(V, S, '2026-12-12T16:30:00', false, 80), null);
+  assert.equal(gmDue(V, S, '2026-12-12T20:30:00', false, 80), null);
+  assert.equal(gmDue(GAME_MESSAGES.alchemist, S, '2026-12-12T18:30:00', false, 90), null, 'no clock rule: no ring');
+});
+
+const D = '2026-12-12';
+const g = (room, s, e, x = {}) => ({ room, start: `${D}T${s}:00`, end: `${D}T${e}:00`, firstName: 'Testa', phone: '+31 6 00000001', players: 4, language: 'en', note: null, unpaid: false, toPay: null, orderUrl: '#', ...x });
+
+test('page: Game tab exists (hidden until it applies), steps area, codename field; Send message keeps its prefill', () => {
+  const m = buildModel({ view: resolveView({ room: 'vault' }), now: `${D}T18:10:00`, today: D, tomorrowDate: '2026-12-13', hour: 18, bookings: [g('vault', '19:00', '20:20')], tomorrow: [], shifts: [], notices: [], settings: null });
+  const page = renderPage(m, 'room=vault');
+  assert.match(page, /role="tab" id="tel-tab-game" data-tab="game"[^>]*hidden>Game<\/button><button[^>]*id="tel-tab-msg"/, 'Game is the first tab');
+  assert.match(page, /id="gm-steps"/);
+  assert.match(page, /id="gm-name-wrap" hidden/);
+  assert.match(page, /data-room="vault" data-short="Vault" data-minutes="80"/);
+  assert.match(page, /class="phone"[^>]*data-start="2026-12-12T19:00:00"[^>]*data-phone="\+31 6 00000001"[^>]*data-room="vault"/);
+  assert.match(page, /id="tel-open-msg"/);
+});
+
+test('hotline row: Game data only for a booking today in a room with game messages, not yet finished', () => {
+  const base = { view: resolveView({ room: 'vault' }), today: D, tomorrowDate: '2026-12-13', tomorrow: [], shifts: [], notices: [], settings: null, hotline: '+31200000000' };
+  const call = [{ kind: 'call', id: 'c1', at: `${D}T15:00:00+00:00`, number: '+31600000002', status: 'missed' }];
+  const bookings = [g('vault', '19:00', '20:20', { firstName: 'Testcap', phone: '+31 6 00000002' })];
+  const before = missedCard(buildModel({ ...base, now: `${D}T18:00:00`, hour: 18, bookings, missed: call }));
+  assert.match(before, /data-src="hotline" data-game-room="vault" data-game-start="2026-12-12T19:00:00" data-game-phone="\+31 6 00000002"/);
+  const after = missedCard(buildModel({ ...base, now: `${D}T20:30:00`, hour: 20, bookings, missed: call }));
+  assert.doesNotMatch(after, /data-game-room/, 'game over: no Game tab');
+  const arch = missedCard(buildModel({ ...base, now: `${D}T18:00:00`, hour: 18, bookings: [g('architect', '19:00', '20:00', { phone: '+31 6 00000002' })], missed: call }));
+  assert.doesNotMatch(arch, /data-game-room/, 'Architect is not part of this build');
+});
