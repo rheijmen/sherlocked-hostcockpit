@@ -188,3 +188,11 @@ Run tests: `npm test` (fake data only).
 - New first tab "Game" (NL "Spel") when opened from a booking card of a room with game messages; from a hotline row only for a booking today in such a room that is not finished, and there the first tab stays Send message. It reuses the Send message pane (text area, QR, SMS/WhatsApp toggle); the "Prefill start text message" button is hidden when the Game tab applies. Due step = subtle gold ring; selected = filled gold. QR uses the slot's contact (captain from the note, else booker). Nothing is sent or stored.
 - Every modal (Rik, 2026-12-14): [x] top right (Esc still works), Close docked at the bottom edge, message text area grows into the free modal height (QR stays visible).
 - Phones to rooms (Rik, 2026-12-14): Voys account 202 = Vault and Architect, 203 = Alchemist. HOST_DESK_PHONES=vault=202,architect=202,alchemist=203. Brain Fog has no desk phone yet, so it shows no ringing once the map is set.
+
+## Person modal fixes (Rik, 2026-12-15)
+
+- [x] removed again; Close at the bottom and Esc stay.
+- Tab label "Call history (n)" once the person data has loaded (n = the stored calls and voicemails it lists).
+- "Known in Quinbook" badge links to the nearest booking in Quinbook (same tooltip as other Quinbook links). Booking lines were already links with "Open in Quinbook"; they now underline on hover.
+- Email (decision 21): the booker's email from Quinbook (customer.email, fallbacks emailAddress/email1; field name not yet seen live) shows as a mailto link on the person card only, from the nearest booking that has one. Read live, never stored, not on cards or the hotline list.
+- Why Shiyi showed an email before: the cockpit never read customer email until now, so it cannot have come from the person-card code. Most likely the email was typed into a name field in Quinbook (first/last name) or came from the note text; not verifiable without the real order.

@@ -110,7 +110,7 @@ test('person card: only for hotline callers; bookings marked past; Quinbook fail
   const parts = renderPerson(p, 'en');
   const html = parts.info + parts.history;
   assert.doesNotMatch(parts.info, /Voicemail/, 'history sits in its own tab');
-  assert.match(html, /chip known">Known in Quinbook/);
+  assert.match(html, /<a class="chip known" href="https:\/\/quinbook.com\/seller\/bookings\/order\/702" target="_blank" rel="noopener" title="Open in Quinbook">Known in Quinbook<\/a>/);
   assert.match(html, /<li class="pg-item past"><a href="https:\/\/quinbook\.com\/seller\/bookings\/order\/701"[^>]*><span class="pc-when">08-12 18:00<\/span> Testa · Vault <span class="dim">\(past\)/);
   assert.match(html, /20-12 19:00<\/span> Testa · Architect/);
   assert.match(html, /st-ic st-voicemail" title="Read voicemail"[^>]*><svg[\s\S]*?<\/svg><\/span> <span class="pc-st">Voicemail<\/span><div class="mc-vm pc-vm">We are 10 minutes late/);
@@ -234,4 +234,35 @@ test('near step: 2 h ago to 24 h ahead from the day lists only; wide step fills 
   assert.ok(logs.some((l) => l.includes('"step":"person-near"')) && logs.some((l) => l.includes('"step":"person-wide"')), 'both steps log their ms');
   const none = renderPerson({ ...p1, bookings: [] }, 'nl').info;
   assert.match(none, /Geen boekingen gekoppeld aan dit telefoonnummer\.[\s\S]*Andere datums worden gezocht/);
+});
+
+test('person card email (Rik, 2026-12-15): nearest booking with an email, mailto link, nowhere else', async () => {
+  const { loadPerson } = await import('../lib/person.js');
+  const { renderPerson } = await import('../lib/render.js');
+  const { customerEmail, toRows } = await import('../lib/quinbook.js');
+  assert.equal(customerEmail({ email: ' testa@example.test ' }), 'testa@example.test');
+  assert.equal(customerEmail({ email: 'not-an-email' }), null);
+  assert.equal(customerEmail({}), null);
+  const date = new Date('2026-12-12T12:00:00Z');
+  const history = async () => [{ kind: 'call', id: 'c', at: '2026-12-12T11:00:00Z', status: 'missed', number: '+31600000001' }];
+  const quinbook = { bookingsForPhone: async () => [
+    { room: 'vault', start: '2026-12-08T18:00:00', firstName: 'Testa', orderUrl: '#701', email: 'old@example.test' },
+    { room: 'vault', start: '2026-12-20T19:00:00', firstName: 'Testa', orderUrl: '#702', email: 'testa@example.test' },
+  ] };
+  const p = await loadPerson('+31600000001', { date, quinbook, history });
+  assert.equal(p.email, 'testa@example.test', 'nearest upcoming booking wins');
+  assert.equal(p.bookings.some((b) => 'email' in b), false, 'email not carried on the booking list');
+  const out = renderPerson(p, 'en');
+  assert.match(out.info, /<div class="pc-mail"><a href="mailto:testa@example\.test" title="Send an email">testa@example\.test<\/a><\/div>/);
+  assert.equal(out.historyCount, 1);
+  const none = renderPerson({ ...p, email: null }, 'en');
+  assert.doesNotMatch(none.info, /mailto:/);
+  // Cards never show it: the row carries it for the person card, the page HTML does not.
+  const rows = toRows({ iOrder: 1, serviceAt: '2026-12-12T19:00:00', customer: {} }, { customer: { firstName: 'Testa', phone1: '0031600000001', email: 'testa@example.test' }, items: [{ iEvent: 12770, quantity: 3, slotStart: '2026-12-12T19:00:00' }] }, '2026-12-12');
+  assert.equal(rows[0].email, 'testa@example.test');
+  const { renderMain } = await import('../lib/render.js');
+  const { buildModel } = await import('../lib/view.js');
+  const { resolveView } = await import('../lib/rooms.js');
+  const html = renderMain(buildModel({ view: resolveView({ room: 'vault' }), now: '2026-12-12T18:00:00', today: '2026-12-12', tomorrowDate: '2026-12-13', hour: 18, bookings: rows, tomorrow: [], shifts: [], notices: [], settings: null }));
+  assert.doesNotMatch(html, /example\.test/, 'no email on the room cards');
 });
