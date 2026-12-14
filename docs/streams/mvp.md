@@ -180,3 +180,4 @@ Run tests: `npm test` (fake data only).
 - From 1400 px wide: three columns, tops aligned: selected room (2fr), other rooms (1fr), hotline plus On call (1fr). Host line of the shown room moves into the header under the greeting, right-aligned; it follows a swapped main card. "Open today's calendar in Quinbook" also sits next to the room title.
 - Below 1400 px the previous layout is unchanged (main card + one right column with rooms, then hotline); phones unchanged (hotline stays hidden there, as before).
 - Fix in passing: markCalledBack looked back 48 h from the wall clock instead of from the call time, so two tests broke once the fixture date was over 48 h old.
+- One calendar button only (Rik, 2026-12-14): next to the room title, on every screen width; the one at the bottom of the room card is gone.

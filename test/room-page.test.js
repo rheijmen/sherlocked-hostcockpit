@@ -208,7 +208,7 @@ test('Turbo reset (Rik, 2026-12-10): the normal row with the real gap, Vault and
   const alch = buildModel({ view: resolveView({ room: 'alchemist' }), now: `${D}T19:35:00`, today: D, tomorrowDate: '2026-12-13', hour: 19, bookings: [g('alchemist', '18:00', '19:30'), g('alchemist', '20:00', '21:30')], tomorrow: [], shifts, notices: [], settings: { settings: { venue } } });
   const al = alch.rooms.find((r) => r.id === 'alchemist');
   assert.equal(al.turbo, false); assert.equal(al.reset.turbo, false); assert.equal(al.reset.resetter, null);
-  assert.doesNotMatch(renderMain(alch), /data-room="alchemist"[^>]*>[\s\S]{0,200}<span class="turbo">/);
+  assert.doesNotMatch(renderMain(alch), /<section[^>]*data-room="alchemist"[^>]*>[\s\S]{0,200}<span class="turbo">/);
   // A Turbo day without a resetter: plain "Reset"
   const plain = renderMain(model([g('vault', '18:00', '19:20'), g('vault', '19:30', '20:50')], '19:25'));
   assert.match(plain, /<div class="g-name">Reset<\/div>/);
@@ -243,6 +243,6 @@ test('wide desktop layout: rooms rail and hotline rail, host line in the header,
     shifts: [{ room: 'vault', firstName: 'Hosta', employeeId: 1, date: D, start: `${D}T17:00:00`, end: `${D}T22:00:00` }] }), 'room=vault');
   assert.match(page, /<div class="rail"><aside class="side">[\s\S]*?<\/aside>\s*<aside class="side2"><div class="panel card missed"/, 'other rooms, then the hotline in its own column');
   assert.match(page, /id="top-host"><div class="hostline">[\s\S]{0,80}Hosta/, 'host line of the shown room in the header');
-  assert.match(page, /<h2>The Vault[^]*?<\/h2><a class="btn-quiet cal-link head-cal wide-only"/);
+  assert.match(page, /<h2>The Vault[^]*?<\/h2><a class="btn-quiet cal-link head-cal"/);
   assert.match(page, /@media \(min-width:1400px\)\{\s*\.layout\{grid-template-columns:minmax\(0,2fr\) minmax\(0,1fr\) minmax\(0,1fr\)/);
 });
