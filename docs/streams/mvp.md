@@ -198,3 +198,14 @@ Run tests: `npm test` (fake data only).
 - Why Shiyi showed an email before: the cockpit never read customer email until now, so it cannot have come from the person-card code. Most likely the email was typed into a name field in Quinbook (first/last name) or came from the note text; not verifiable without the real order.
 - Game messages from OS (decision 22, A.15): lib/game-messages.js now holds the built-in texts in the OS format ({start_time}, {team_codename}, timing, whenText, requires). GET/PUT /api/admin/v1/game-messages with version lock; stored under Edge Config key game_messages; page reads the stored copy (30 s cache), falls back to the built-in texts when missing or invalid.
 - Notice detail (decision 23, A.16): optional detail { body, url } on notices from OS; tap the notice ("More >") for a small modal; https links only, shown as their domain, new tab with noopener noreferrer. Preview-only ?demo=notice adds one fake notice with a detail.
+
+## Who to contact (decision 25, 2026-12-15)
+
+- Contract A.17 in docs/os-admin-api.md. Code: lib/contacts.js (validation, contactActive, amsNow, contactsFor, demo rows).
+- Room page block "Who to contact": rows for this room that apply now, urgent first, max 4; recomputed in the browser on
+  every tick (15 s) and after each refresh. None now: one line plus "All contacts". Empty list: old On call card.
+- "All contacts" modal (#ct-dlg), grouped by name, when and note per row, Close at the bottom.
+- Phone number opens the person modal on the Call tab (no Quinbook lookup). Telegram handle and group as text, no t.me
+  link (room PCs have no Telegram). url opens in a new tab.
+- Narrow screen (<=700 px): only the first row plus the link.
+- Preview demo: ?demo=contacts (fake rows, carried in polls).
