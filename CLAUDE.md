@@ -34,6 +34,7 @@ A read-only start page on each Sherlocked Beurs room computer. Read `README.md` 
 ## Deploys
 
 - One deploy owner per project (Rik, 2026-12-11). Cockpit production deploys and promotions: only the hostcockpit orchestrator session. Streams build previews and hand over sha, preview id, tests, env steps and Rik's quoted OK. Sherlocked OS (`sherlocked-crm-portal`): only the OS orchestrator merges to main, runs migrations and deploys.
+- Promoting a stream build to production by redeploy also moves the git-branch alias (`...-git-stream-mvp-...vercel.app`) to the production deployment, where `?demo=` is switched off. For anything Rik tests on a preview, give the unique deployment URL of that preview, never the branch alias, and check the page footer (version and deployment suffix) to see which build answers. (Found 2026-12-15)
 - Temporary (Rik, 2026-12-12): while no host uses the cockpit yet, the orchestrator promotes every ready, tested build straight to production without asking first, and then tells Rik what changed and how to test it. Ends when Rik says hosts are using it.
 
 ## Commits
