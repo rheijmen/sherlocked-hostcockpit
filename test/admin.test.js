@@ -298,3 +298,19 @@ test('notices from OS carry a detail; PATCH may change or remove it (A.16)', asy
   const b = await handleAdmin(req('POST', '/api/admin/v1/notices', { body: bad, idem: randomUUID(), ts: Math.floor(NOW / 1000) - 2 }), 'notices', deps);
   assert.equal(b.status, 422);
 });
+
+test('game messages: a refused Edge Config write returns a clear 503 and keeps the previous copy', async () => {
+  const { DEFAULT_ROOMS } = await import('../lib/game-messages.js');
+  const kv = createMemoryKv({ now: () => NOW });
+  const stored = { version: 4, updatedAt: null, updatedBy: null, gameMessages: { rooms: DEFAULT_ROOMS }, source: 'stored' };
+  const deps = { env, kv, now: NOW, readGameMessages: async () => stored,
+    writeEdgeItem: async () => { throw Object.assign(new Error('Edge Config write HTTP 400'), { code: 'edge_config_write', status: 400 }); } };
+  const body = JSON.stringify({ version: 4, gameMessages: { rooms: { vault: [{ id: 'a', label: 'A', text: 'x', timing: { type: 'manual' } }] } } });
+  const r = await handleAdmin(req('PUT', '/api/admin/v1/game-messages', { body, idem: randomUUID() }), 'game-messages', deps);
+  assert.equal(r.status, 503);
+  const e = (await r.json()).error;
+  assert.equal(e.code, 'settings_write_failed');
+  assert.match(e.message, /Nothing changed; the previous texts stay live\. The store may be full/);
+  assert.equal(stored.version, 4, 'previous copy untouched');
+  assert.equal(await kv.get('game_messages:latest'), null, 'nothing remembered as latest');
+});

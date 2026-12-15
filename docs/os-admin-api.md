@@ -513,7 +513,8 @@ missing or invalid, the cockpit shows its built-in texts (the ones live today).
 - `version` differs: `409 version_conflict` with `details.current` = the `GET` body.
 - Invalid: `422 validation_failed`, `details.errors[]` with `path` like `rooms.vault[2].text`. Max 6 messages per room;
   serialized document at most 24 000 bytes.
-- Success: `200` with the new `GET` body (`version` + 1). Edge Config write failure: `503 settings_write_failed`
+- Success: `200` with the new `GET` body (`version` + 1). Edge Config write failure (for example the store is full):
+  `503 settings_write_failed` with a plain message; the previous document stays live and is never wiped
   (retry later; nothing changed).
 
 **Edge Config size.** The store holds one item today (`cockpit_settings`, about 2.6 KB). Vercel caps the whole store
