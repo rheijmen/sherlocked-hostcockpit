@@ -16,14 +16,14 @@ test('rooms: Vault has 4 steps, Alchemist 1; Architect and Brain Fog none in thi
   assert.equal(hasGameMessages('brain-fog'), false);
 });
 
-test('texts: start time filled in, codename only when typed, Alchemist STARTTIME', () => {
+test('texts: start time filled in, codename only when typed, Alchemist start time', () => {
   assert.match(gmFill(V[0], S), /parking lot at 19:00 precisely and await further instructions\.\nPlease confirm this message\.$/);
   assert.equal(gmFill(V[1], S), 'Are you in position?');
-  assert.match(gmFill(V[3], S), /^Alright, Team \[Insert name\] Call me Alpha\./, 'placeholder stays until the host types the codename');
+  assert.match(gmFill(V[3], S), /^Alright, Team \{team_codename\} Call me Alpha\./, 'placeholder stays until the host types the codename');
   assert.match(gmFill(V[3], S, 'Testfox'), /^Alright, Team Testfox Call me Alpha\./);
   const al = gmFill(GAME_MESSAGES.alchemist[0], S);
   assert.match(al, /Please be at Beursplein 1 at 19:00 and wait to be picked up\./);
-  assert.doesNotMatch(al, /STARTTIME/);
+  assert.doesNotMatch(al, /\{start_time\}/);
 });
 
 test('when: invite 60 min before; start at +3, Turbo at the start; reply-driven ones have no clock', () => {
@@ -77,4 +77,12 @@ test('every modal: no [x] (removed again, Rik 2026-12-15); Close docked at the b
   assert.doesNotMatch(page, /x-close|tel-x/);
   assert.match(page, /grid-template-areas:'left right' 'status status' 'actions actions'/, 'Close is the last row');
   assert.match(page, /#tel\.person \.tel-card textarea\{flex:1;/);
+});
+
+test('texts from OS reach the page; "<" cannot break out of the script', () => {
+  const m = buildModel({ view: resolveView({ room: 'vault' }), now: `${D}T18:10:00`, today: D, tomorrowDate: '2026-12-13', hour: 18, bookings: [], tomorrow: [], shifts: [], notices: [], settings: null });
+  m.gameRooms = { vault: [{ id: 'a', label: 'Hello', text: 'Hi </script><b>x</b> at {start_time}', whenText: '', timing: { type: 'manual' }, requires: [] }], architect: [], alchemist: [], 'brain-fog': [] };
+  const page = renderPage(m, 'room=vault');
+  assert.match(page, /const GM=\{"vault":\[\{"id":"a","label":"Hello","text":"Hi \\u003c\/script>\\u003cb>x\\u003c\/b> at \{start_time\}"/);
+  assert.doesNotMatch(page, /Hi <\/script>/);
 });

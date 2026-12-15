@@ -232,3 +232,53 @@ test('settings write: one retry on 429/5xx, none on other 4xx; a fresh read pref
   const doc = await readSettings({ env: { EDGE_CONFIG: 'https://edge-config.vercel.com/ecfg_test?token=fake' }, fetchImpl: stale, maxAgeMs: 0, kv });
   assert.equal(doc.version, 9);
 });
+
+test('game messages (A.15): GET built-in, PUT with version check, validation, fallback when the stored copy is broken', async () => {
+  const { DEFAULT_ROOMS, readGameMessages, clearGameMessagesCache } = await import('../lib/game-messages.js');
+  const kv = createMemoryKv({ now: () => NOW });
+  let stored = null;
+  const writes = [];
+  const readGM = async () => stored || { version: 0, updatedAt: null, updatedBy: null, gameMessages: { rooms: DEFAULT_ROOMS }, source: 'builtin' };
+  const deps = { env, kv, now: NOW, readGameMessages: readGM, writeEdgeItem: async (key, value) => { writes.push({ key, value }); stored = value; } };
+  const g = await handleAdmin(req('GET', '/api/admin/v1/game-messages'), 'game-messages', deps);
+  const gb = await g.json();
+  assert.equal(gb.source, 'builtin'); assert.equal(gb.version, 0);
+  assert.equal(gb.gameMessages.rooms.vault.length, 4);
+  assert.deepEqual(gb.placeholders, ['start_time', 'team_codename']);
+  const room = [{ id: 'invite', label: 'Invite', text: 'Be there at {start_time}.', whenText: '', timing: { type: 'before_start', minutes: 45 }, requires: [] }];
+  const body = JSON.stringify({ version: 0, gameMessages: { rooms: { vault: room } } });
+  const ok = await handleAdmin(req('PUT', '/api/admin/v1/game-messages', { body, idem: randomUUID(), ts: Math.floor(NOW / 1000) - 1 }), 'game-messages', deps);
+  assert.equal(ok.status, 200);
+  const ob = await ok.json();
+  assert.equal(ob.version, 1); assert.equal(ob.source, 'stored'); assert.equal(writes[0].key, 'game_messages');
+  assert.deepEqual(ob.gameMessages.rooms['brain-fog'], [], 'rooms left out are stored empty');
+  const stale = await handleAdmin(req('PUT', '/api/admin/v1/game-messages', { body, idem: randomUUID(), ts: Math.floor(NOW / 1000) - 2 }), 'game-messages', deps);
+  assert.equal(stale.status, 409);
+  const bad = JSON.stringify({ version: 1, gameMessages: { rooms: { vault: [...Array(7)].map((_, i) => ({ ...room[0], id: `m${i}` })), brainfog: [] } } });
+  const r = await handleAdmin(req('PUT', '/api/admin/v1/game-messages', { body: bad, idem: randomUUID(), ts: Math.floor(NOW / 1000) - 3 }), 'game-messages', deps);
+  assert.equal(r.status, 422);
+  const errs = (await r.json()).error.details.errors.map((e) => e.path);
+  assert.ok(errs.includes('rooms.brainfog'), 'unknown room key');
+  assert.ok(errs.includes('rooms.vault'), 'more than 6 messages');
+  // Reading the stored copy: a broken document falls back to the built-in texts.
+  clearGameMessagesCache();
+  const broken = await readGameMessages({ env: { EDGE_CONFIG: 'https://edge-config.vercel.com/ecfg_x?token=t' }, kv, fetchImpl: async () => new Response(JSON.stringify({ version: 5, gameMessages: { rooms: { vault: [{ id: 'x' }] } } })) });
+  assert.equal(broken.source, 'builtin');
+  clearGameMessagesCache();
+  const good = await readGameMessages({ env: { EDGE_CONFIG: 'https://edge-config.vercel.com/ecfg_x?token=t' }, kv, fetchImpl: async () => new Response(JSON.stringify(ob)) });
+  assert.equal(good.source, 'stored'); assert.equal(good.gameMessages.rooms.vault[0].timing.minutes, 45);
+  clearGameMessagesCache();
+});
+
+test('game messages validation: lengths, timing, requires, placeholders', async () => {
+  const { validateGameMessages } = await import('../lib/game-messages.js');
+  const one = (m) => validateGameMessages({ rooms: { vault: [{ id: 'a', label: 'A', text: 'x', timing: { type: 'manual' }, ...m }] } });
+  assert.equal(one({}).errors.length, 0);
+  assert.equal(one({ text: 'Hi {team_name} at {start_time}' }).errors.length, 0, 'unknown placeholder is not an error');
+  assert.ok(one({ text: 'x'.repeat(1201) }).errors.length);
+  assert.ok(one({ label: 'x'.repeat(21) }).errors.length);
+  assert.ok(one({ timing: { type: 'before_start' } }).errors.length, 'minutes required');
+  assert.ok(one({ timing: { type: 'soon' } }).errors.length);
+  assert.ok(one({ requires: ['start_time'] }).errors.length);
+  assert.equal(one({ timing: { type: 'after_start', minutes: 3, turboMinutes: 0 } }).value.rooms.vault[0].timing.turboMinutes, 0);
+});
