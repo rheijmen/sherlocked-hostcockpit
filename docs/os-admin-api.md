@@ -553,3 +553,74 @@ notice in the yellow bar (a small modal with Close at the bottom). Text and link
 - `POST /notices` and `PATCH /notices/{id}` accept `detail`. `PATCH` with `"detail": null` removes it.
 - Retention is unchanged (48 h, faults up to 14 days). Content rule unchanged: no customer data.
 - Notices from Telegram have no detail.
+
+### A.17 Who to contact (v1.2 draft, 2026-12-15, decision 25)
+
+Status: **contract; cockpit build follows on `stream/mvp`**. Replaces the "On call" block on the room page with a
+list of who is reachable for what, how and when (the "Who to contact for what" poster at the host desks).
+
+**Where it lives.** A new key in the existing settings route: `PUT /settings` with `settings.staticTexts.contacts`.
+Same merge rule as A.14: per top-level key, so `contacts` is replaced as a whole list by what is sent; leaving it out
+keeps the stored list. `GET /settings` and the PUT response return it under `settings.staticTexts.contacts`
+(absent when never set). `staticTexts.onCall` and `staticTexts.captains` are unchanged; `onCall` stays as an
+optional free-text note under the list.
+
+**Clearing.** `"contacts": []` clears the list (the room page then falls back to the `onCall` text, as today).
+`"contacts": null` is accepted and stored as `[]`.
+
+**Row object**
+
+```json
+{
+  "topic": "Sick in the weekend",
+  "name": "Alex",
+  "channel": { "type": "call", "value": "+31 6 0000 0001" },
+  "when": { "days": [5, 6], "from": "09:00", "to": "18:00" },
+  "note": "Always call, never Telegram",
+  "urgent": true,
+  "url": "https://trello.com/c/example",
+  "rooms": ["vault", "architect"]
+}
+```
+
+| Field | Required | Rule |
+|---|---|---|
+| `topic` | yes | 1 to 40 characters. What it is for. |
+| `name` | yes | 1 to 40 characters. Who. |
+| `channel.type` | yes | `call`, `telegram` or `group`. |
+| `channel.value` | yes | `call`: a phone number, 6 to 20 characters of digits, spaces, `+`, `(`, `)`, `-`, with at least 6 digits. `telegram`: a handle, `@` optional, 5 to 32 letters, digits or `_`. `group`: a group name, 1 to 60 characters. |
+| `when` | no | Absent or `null` = always. Otherwise `{ days, from, to }`: `days` a non-empty list of distinct integers 0 to 6, Monday = 0 (same convention as the roster in A.12); `from` and `to` as `HH:MM` (24 h), Europe/Amsterdam time. `to` may be `24:00` (end of day). `from` equal to `to` is refused. |
+| `note` | no | Up to 120 characters. |
+| `urgent` | no | Boolean, default `false`. Urgent rows are listed first. |
+| `url` | no | `https://` only, up to 500 characters. Opens in a new tab. |
+| `rooms` | no | Distinct cockpit room ids (`vault`, `architect`, `alchemist`, `brain-fog`). Absent, `null` or `[]` = all rooms. |
+
+Unknown fields inside a row: 422.
+
+**Windows past midnight.** When `to` is earlier than `from` (e.g. `from: "22:00", to: "02:00"`), the window starts on
+each listed day and runs into the next calendar day. Example: `days: [4]` (Friday) 22:00 to 02:00 covers Friday
+22:00 until Saturday 02:00, and not Saturday 22:00. A person with two windows gets two rows.
+
+**Limits.** At most 12 rows, and the `contacts` list at most 6000 bytes as JSON (UTF-8). Over either: 422 with path
+`staticTexts.contacts`.
+
+**Errors.** 422 `validation_failed` like the rest of `/settings`, one entry per problem, paths like
+`staticTexts.contacts[2].channel.value`, `staticTexts.contacts[0].when.from`, `staticTexts.contacts` (cap or not a
+list). Nothing is stored when any row fails.
+
+**What the cockpit shows** (for OS to preview against; not part of the contract):
+
+- Room page, block "Who to contact": only rows that apply now (weekday and time in Europe/Amsterdam, and this room),
+  urgent first, then in list order, at most 4. Each line: topic, name, channel. If none applies now, one line
+  saying so plus the "All contacts" link. If the list is empty, the `onCall` text as today.
+- "All contacts" opens a modal with every row for this room, grouped by `name` (in order of first appearance), with
+  when and note per row.
+- A `call` number opens the existing contact modal (QR to call from a phone). A `telegram` handle and a `group` name
+  are shown as text, no link: the room PCs have no Telegram. `url` opens in a new tab.
+- The "now" filter is recomputed on every page refresh (about 5 minutes) and every minute in the browser, without
+  a reload.
+- Data is read from the cached settings store, never from OS at render time; if the store read fails, the last
+  known list is shown.
+
+**Privacy.** Staff names, numbers and handles are entered in OS only. Never in git, fixtures, tests, docs or demo
+data (those use obviously fake values such as `+31 6 0000 0001` and "Alex"). No PIN codes in any field.
