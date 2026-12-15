@@ -453,3 +453,91 @@ inside `staticTexts`: 422 with path `staticTexts.<key>`; field errors e.g. `stat
 `GET /settings` and the PUT response return `settings.staticTexts` (all stored keys, `{}` when empty), so OS can
 check that `noticeRules` came back as sent. The bot's `/help` (and `/regels`) send `noticeRules.text` when present,
 else the built-in `HELP_TEXT`. Nothing is pinned.
+
+### A.15 Game messages from OS (v1.2 draft, 2026-12-15, decision 22)
+
+Status: **draft, cockpit side built on `stream/mvp`**. The texts on the contact modal's "Game" tab come from OS. One document
+with its own integer `version`, separate from `/settings` (own Edge Config key `game_messages`, so the settings
+document does not grow). The cockpit reads its stored copy at render time and never calls OS. If the document is
+missing or invalid, the cockpit shows its built-in texts (the ones live today).
+
+**Message object**
+
+```json
+{
+  "id": "invite",
+  "label": "Invite",
+  "text": "Team, ... at {start_time} precisely and await further instructions.\nPlease confirm this message.",
+  "whenText": "",
+  "timing": { "type": "before_start", "minutes": 60 },
+  "requires": []
+}
+```
+
+| Field | Rules |
+|---|---|
+| `id` | 1 to 40 characters `a-z 0-9 _ -`, unique within the room. |
+| `label` | 1 to 20 characters. Caption under the numbered button. |
+| `text` | 1 to 1200 characters. Newlines allowed. Placeholders: `{start_time}` (booked start, HH:MM, filled in by the cockpit) and `{team_codename}` (typed by the host). Any other `{...}` is left as typed (not an error). |
+| `whenText` | 0 to 120 characters. The "when to send" line. Empty: the cockpit writes it from `timing` ("Send 1 hour before the start (18:00)"). When set, the cockpit shows it as is and adds the clock time for timed messages. |
+| `timing.type` | `before_start` \| `after_start` \| `manual`. `manual` = reply-driven, no clock time, never marked "due". |
+| `timing.minutes` | integer 0 to 600; required for `before_start` and `after_start`. |
+| `timing.turboMinutes` | optional integer 0 to 600; replaces `minutes` on Turbo days (Vault: start + 3, Turbo at the start = `minutes: 3, turboMinutes: 0`). |
+| `requires` | subset of `["team_codename"]`. While a required placeholder is empty the QR stays disabled. |
+
+**`GET /game-messages`**
+
+```json
+{
+  "version": 3,
+  "updatedAt": "2026-12-15T10:00:00.000Z",
+  "updatedBy": "rik@sherlocked.nl",
+  "gameMessages": { "rooms": { "vault": [ /* messages */ ], "architect": [], "alchemist": [ /* ... */ ], "brain-fog": [] } },
+  "source": "stored",
+  "placeholders": ["start_time", "team_codename"],
+  "limits": { "messagesPerRoom": 6, "textMax": 1200, "labelMax": 20, "whenTextMax": 120, "documentMaxBytes": 24000 }
+}
+```
+
+- `source`: `stored` (the OS document) or `builtin` (nothing stored yet; `version` is then 0 and `gameMessages` holds the
+  built-in texts, so OS can show and edit them as a starting point).
+- Room keys are the cockpit room ids from A.6 (`brain-fog` with a dash). Unknown room keys are refused.
+
+**`PUT /game-messages`** (requires `Idempotency-Key`), optimistic locking like A.6:
+
+```json
+{ "version": 3, "gameMessages": { "rooms": { "vault": [ ... ], "architect": [], "alchemist": [ ... ], "brain-fog": [] } } }
+```
+
+- Full replacement of all rooms. A room left out is stored as `[]`.
+- `version` differs: `409 version_conflict` with `details.current` = the `GET` body.
+- Invalid: `422 validation_failed`, `details.errors[]` with `path` like `rooms.vault[2].text`. Max 6 messages per room;
+  serialized document at most 24 000 bytes.
+- Success: `200` with the new `GET` body (`version` + 1). Edge Config write failure: `503 settings_write_failed`
+  (retry later; nothing changed).
+
+**Edge Config size.** The store holds one item today (`cockpit_settings`, about 2.6 KB). Vercel caps the whole store
+by plan (from Vercel's limits page as known to us, not re-checked on 2026-12-15: Hobby 8 KB, Pro 64 KB,
+Enterprise 512 KB). Realistic game texts are 2 to 5 KB. The 24 000 byte cap fits Pro; on Hobby a large document
+would be refused by Vercel and the PUT returns 503.
+
+### A.16 Notice detail (v1.2 draft, 2026-12-15, decision 23)
+
+Status: **draft, cockpit side built on `stream/mvp`**. A notice may carry a detail the host sees after tapping the
+notice in the yellow bar (a small modal with Close at the bottom). Text and link only; no image in this version.
+
+**Notice object, added field** (A.5 / A.9 fields stay):
+
+```json
+"detail": { "body": "Spare key is in the red box behind the desk.", "url": "https://example.com/manual.pdf" }
+```
+
+| Field | Rules |
+|---|---|
+| `detail` | optional object or `null`. |
+| `detail.body` | 1 to 600 characters, newlines allowed, shown as plain text. |
+| `detail.url` | optional, `https://` only, at most 500 characters. Shown as its domain; opens in a new tab with `rel="noopener noreferrer"`. |
+
+- `POST /notices` and `PATCH /notices/{id}` accept `detail`. `PATCH` with `"detail": null` removes it.
+- Retention is unchanged (48 h, faults up to 14 days). Content rule unchanged: no customer data.
+- Notices from Telegram have no detail.
