@@ -5,7 +5,8 @@ import { loadModel } from '../lib/load.js';
 import { renderPage } from '../lib/render.js';
 import { FONT_LINK, ICON_LINKS } from '../lib/theme.js';
 import { listMissed } from '../lib/missed-calls.js';
-import { demoAllowed, demoVoicemail } from '../lib/demo.js';
+import { demoAllowed, demoVoicemail, demoNotice } from '../lib/demo.js';
+import { noticesForRooms } from '../lib/notices.js';
 
 // Room chooser order (Rik, 2026-12-12).
 export const SPLASH_ORDER = ['architect', 'vault', 'alchemist', 'brain-fog'];
@@ -32,7 +33,9 @@ export async function GET(request) {
   if (!view) return room ? html('<!doctype html><meta charset="utf-8"><p>Onbekende kamer.</p>', 404) : index(); // old desk links land on the chooser
   const demo = demoAllowed() ? q.get('demo') : null;
   // ?demo=voicemail adds one fake voicemail on top of the real hotline list (previews only).
-  const deps = demo === 'voicemail' ? { missed: async () => [demoVoicemail(), ...((await listMissed().catch(() => [])) || [])] } : {};
+  const deps = demo === 'voicemail' ? { missed: async () => [demoVoicemail(), ...((await listMissed().catch(() => [])) || [])] }
+    // ?demo=notice: one fake notice with a detail on top of the real ones (previews only, nothing stored).
+    : demo === 'notice' ? { notices: async (rooms) => [demoNotice(), ...((await noticesForRooms(rooms).catch(() => [])) || [])] } : {};
   const model = await loadModel(view, { lang: q.get('lang'), deps });
   const viewQuery = (view.kind === 'room' ? `room=${encodeURIComponent(view.id)}` : `desk=${encodeURIComponent(view.id)}`) + (q.get('lang') ? `&lang=${encodeURIComponent(model.lang)}` : '');
   // Mrs. Hudson (Beta) chat: built by a separate stream; we only reserve the slot behind a flag.

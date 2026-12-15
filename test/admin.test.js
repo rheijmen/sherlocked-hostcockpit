@@ -282,3 +282,19 @@ test('game messages validation: lengths, timing, requires, placeholders', async 
   assert.ok(one({ requires: ['start_time'] }).errors.length);
   assert.equal(one({ timing: { type: 'after_start', minutes: 3, turboMinutes: 0 } }).value.rooms.vault[0].timing.turboMinutes, 0);
 });
+
+test('notices from OS carry a detail; PATCH may change or remove it (A.16)', async () => {
+  const { deps } = setup();
+  const body = JSON.stringify({ text: 'Alchemist: new hint card', detail: { body: 'Card 4 replaced.', url: 'https://example.com/x' } });
+  const r = await handleAdmin(req('POST', '/api/admin/v1/notices', { body, idem: randomUUID() }), 'notices', deps);
+  assert.equal(r.status, 201);
+  const n = (await r.json()).notice;
+  assert.equal(n.detail.url, 'https://example.com/x');
+  const pb = JSON.stringify({ detail: null });
+  const p = await handleAdmin(req('PATCH', `/api/admin/v1/notices/${n.id}`, { body: pb, idem: randomUUID(), ts: Math.floor(NOW / 1000) - 1 }), 'notice', deps);
+  assert.equal(p.status, 200);
+  assert.equal((await p.json()).notice.detail, null);
+  const bad = JSON.stringify({ text: 'x', detail: { body: 'y', url: 'http://plain.example' } });
+  const b = await handleAdmin(req('POST', '/api/admin/v1/notices', { body: bad, idem: randomUUID(), ts: Math.floor(NOW / 1000) - 2 }), 'notices', deps);
+  assert.equal(b.status, 422);
+});

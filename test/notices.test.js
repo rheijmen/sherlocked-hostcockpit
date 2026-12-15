@@ -62,3 +62,25 @@ test('render: one line at a time with arrows, faults first, text escaped', () =>
   assert.equal((html.match(/class="notice /g) || []).length, 4); assert.equal((html.match(/ on"/g) || []).length, 1);
   assert.ok(html.includes('1/4') && html.includes('tk-next'));
 });
+
+test('notice detail (decision 23): body + optional https link, PATCH null removes it, shown on tap', async () => {
+  const { createMemoryKv } = await import('../lib/kv.js');
+  const { createNotice, updateNotice, NoticeError } = await import('../lib/notices.js');
+  const kv = createMemoryKv();
+  const now = Date.parse('2026-12-15T10:00:00Z');
+  const n = await createNotice({ text: 'Vault: lock 3 sticks', detail: { body: 'Use the spare key.\nIt is in the red box.', url: 'https://www.example.com/manual' } }, { kv, now });
+  assert.deepEqual(n.detail, { body: 'Use the spare key.\nIt is in the red box.', url: 'https://www.example.com/manual' });
+  const plain = await createNotice({ text: 'No detail here' }, { kv, now });
+  assert.equal(plain.detail, null);
+  for (const bad of [{ body: '' }, { body: 'x'.repeat(601) }, { body: 'ok', url: 'http://example.com' }, { body: 'ok', url: 'javascript:alert(1)' }, 'text']) {
+    await assert.rejects(createNotice({ text: 'x', detail: bad }, { kv, now }), NoticeError);
+  }
+  const cleared = await updateNotice(n.id, { detail: null }, 'rik@example.com', { kv, now });
+  assert.equal(cleared.detail, null);
+  const { renderNotices } = await import('../lib/render.js');
+  const html = renderNotices([{ ...n, priority: 'normal' }, { ...plain, priority: 'normal' }], 'en');
+  assert.match(html, /class="notice normal on has-detail" role="button" tabindex="0" data-detail-body="Use the spare key.\nIt is in the red box." data-detail-url="https:\/\/www.example.com\/manual" data-detail-title="Vault: lock 3 sticks">Vault: lock 3 sticks <span class="notice-more">More &#8250;<\/span>/);
+  assert.match(html, /<div class="notice normal">No detail here<\/div>/);
+  const esc = renderNotices([{ ...n, priority: 'normal', detail: { body: '"><script>x</script>', url: null } }], 'en');
+  assert.doesNotMatch(esc, /<script>/);
+});
