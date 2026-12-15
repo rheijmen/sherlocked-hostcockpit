@@ -78,6 +78,22 @@ test('room page: block shows only rows that apply now, at most 4; empty list fal
   const tg = renderMain(m([row({ channel: { type: 'telegram', value: 'demo_sam' }, url: 'https://example.com/x' })]));
   assert.match(tg, /Telegram @demo_sam/); assert.doesNotMatch(tg, /t\.me/); assert.match(tg, /href="https:\/\/example\.com\/x" target="_blank"/);
   const fallback = renderMain(m([], 'Call the office'));
-  assert.match(fallback, /On call<\/h3><div class="oncall">Call the office/);
+  assert.match(fallback, /On call<\/h3><\/div><div class="oncall">Call the office/);
   assert.doesNotMatch(fallback, /Who to contact/);
+});
+
+test('Open in Trello (decision 27): validation, button on both cards, none without a link', async () => {
+  const { validateStaticTexts } = await import('../lib/admin.js');
+  const ok = (v) => validateStaticTexts({ contactsUrl: v });
+  assert.equal(ok('https://trello.com/c/abc').value.contactsUrl, 'https://trello.com/c/abc');
+  assert.equal(ok(null).value.contactsUrl, null); assert.equal(ok('').value.contactsUrl, null);
+  for (const bad of ['http://trello.com/c/a', 'https://evil.com/trello.com', 'https://trello.com.evil.com/x', 'https://trello.com/' + 'x'.repeat(500), 5])
+    assert.deepEqual(ok(bad).errors.map((e) => e.path), ['staticTexts.contactsUrl'], String(bad).slice(0, 40));
+  const D = '2026-12-12';
+  const m = (st) => buildModel({ view: resolveView({ room: 'vault' }), now: `${D}T12:00:00`, today: D, tomorrowDate: '2026-12-13', hour: 12, bookings: [], tomorrow: [], shifts: [], notices: [], settings: { staticTexts: st } });
+  const btn = /<a class="btn-quiet cal-link ct-trello" href="https:\/\/trello\.com\/c\/demo" target="_blank" rel="noopener noreferrer">Open in Trello<\/a>/;
+  assert.match(renderMain(m({ contacts: [row()], contactsUrl: 'https://trello.com/c/demo' })), btn);
+  assert.match(renderMain(m({ contacts: [], contactsUrl: 'https://trello.com/c/demo' })), btn, 'also on the old On call card');
+  assert.doesNotMatch(renderMain(m({ contacts: [row()] })), /Open in Trello/);
+  assert.doesNotMatch(renderMain(m({ contacts: [row()], contactsUrl: 'https://evil.com/x' })), /Open in Trello/, 'bad stored value is ignored');
 });
