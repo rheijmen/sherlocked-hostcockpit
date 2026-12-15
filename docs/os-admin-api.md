@@ -622,5 +622,11 @@ list). Nothing is stored when any row fails.
 - Data is read from the cached settings store, never from OS at render time; if the store read fails, the last
   known list is shown.
 
+**Trello link (decision 27).** `settings.staticTexts.contactsUrl`: a string or `null`. Must be `https://` with host
+`trello.com` (so the fixed label "Open in Trello" stays true), at most 500 characters. Omitted keeps the stored value;
+`null` or `""` clears it (stored as `null`). Anything else: 422 with path `staticTexts.contactsUrl`. When set, the
+cockpit shows a button "Open in Trello" (new tab) next to the block title, also when the list is empty and the old
+On call card is shown, and on the narrow layout. Not set: no button. The per-row `url` is unchanged.
+
 **Privacy.** Staff names, numbers and handles are entered in OS only. Never in git, fixtures, tests, docs or demo
 data (those use obviously fake values such as `+31 6 0000 0001` and "Alex"). No PIN codes in any field.
