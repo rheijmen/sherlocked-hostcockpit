@@ -454,6 +454,17 @@ inside `staticTexts`: 422 with path `staticTexts.<key>`; field errors e.g. `stat
 check that `noticeRules` came back as sent. The bot's `/help` (and `/regels`) send `noticeRules.text` when present,
 else the built-in `HELP_TEXT`. Nothing is pinned.
 
+**Clearing values (for the OS tab that edits `onCall` and `captains`, decision 24).** The merge is per top-level key
+only; nothing is merged inside a key.
+
+- `captains` is replaced as a whole object by whatever is sent. To clear one room's captain, send the full object
+  without that room (e.g. `{ "vault": "Anna" }` removes the Architect captain). `{}` clears all captains. A `null`
+  name is refused (422, path `staticTexts.captains`); so is a room key that is not a cockpit room id (`vault`,
+  `architect`, `alchemist`, `brain-fog`) or a name over 60 characters. Leaving `captains` out keeps it as stored.
+- `onCall`: `null` clears it (the card then shows "Not filled in yet. Managed in Sherlocked OS."); a string up to
+  500 characters sets it; newlines in the string are shown as line breaks. An empty string also shows the
+  placeholder. Over 500 characters or any other type: 422, path `staticTexts.onCall`.
+
 ### A.15 Game messages from OS (v1.2 draft, 2026-12-15, decision 22)
 
 Status: **draft, cockpit side built on `stream/mvp`**. The texts on the contact modal's "Game" tab come from OS. One document

@@ -190,6 +190,24 @@ test('A.14 staticTexts: noticeRules merged per key, returned after PUT, unknown 
   assert.deepEqual((await g.json()).settings.staticTexts, empty.getDoc().staticTexts || {});
 });
 
+test('A.14 staticTexts: captains replaced as a whole, null name 422, onCall null clears', async () => {
+  const { deps, getDoc } = setup();
+  getDoc().staticTexts = { onCall: 'Rik 06', captains: { vault: 'Anna', architect: 'Bo' } };
+  const base = { ipWhitelist: [{ ip: '203.0.113.10', label: 'Beurs' }], posters: [] };
+  const put = async (staticTexts, version) => handleAdmin(req('PUT', '/api/admin/v1/settings', { body: JSON.stringify({ version, settings: { ...base, staticTexts } }), idem: randomUUID() }), 'settings', deps);
+  assert.equal((await put({ captains: { vault: 'Anna' } }, 7)).status, 200);
+  assert.deepEqual(getDoc().staticTexts.captains, { vault: 'Anna' }, 'room left out is cleared');
+  assert.equal(getDoc().staticTexts.onCall, 'Rik 06', 'onCall untouched');
+  const nul = await put({ captains: { vault: null } }, 8);
+  assert.equal(nul.status, 422);
+  assert.deepEqual((await nul.json()).error.details.errors.map((e) => e.path), ['staticTexts.captains']);
+  assert.equal((await put({ captains: { lobby: 'X' } }, 8)).status, 422, 'unknown room id');
+  assert.equal((await put({ onCall: null, captains: {} }, 8)).status, 200);
+  assert.equal(getDoc().staticTexts.onCall, null);
+  assert.deepEqual(getDoc().staticTexts.captains, {});
+  assert.equal((await put({ onCall: 'x'.repeat(501) }, 9)).status, 422);
+});
+
 test('admin: every non-2xx logs one line; an Edge Config write failure is a 503 with Retry-After', async () => {
   const { deps } = setup();
   const lines = [];
