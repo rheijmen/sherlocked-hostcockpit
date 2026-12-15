@@ -84,3 +84,25 @@ test('notice detail (decision 23): body + optional https link, PATCH null remove
   const esc = renderNotices([{ ...n, priority: 'normal', detail: { body: '"><script>x</script>', url: null } }], 'en');
   assert.doesNotMatch(esc, /<script>/);
 });
+
+test('the notices poll (/api/view?part=notices) renders a real notice with its detail; ?demo=notice only off production', async () => {
+  const { createMemoryKv, setKv } = await import('../lib/kv.js');
+  const { createNotice } = await import('../lib/notices.js');
+  const { GET } = await import('../api/view.js');
+  const kv = createMemoryKv();
+  setKv(kv);
+  try {
+    await createNotice({ text: 'Vault: lock 3 sticks', detail: { body: 'Spare key in the red box.', url: 'https://example.com/a' } }, { kv });
+    const j = await (await GET(new Request('https://x.test/api/view?part=notices&room=vault'))).json();
+    assert.match(j.notices, /data-detail-body="Spare key in the red box\." data-detail-url="https:\/\/example\.com\/a"/);
+    assert.match(j.notices, /<span class="notice-more">More &#8250;<\/span>/);
+    const prev = process.env.VERCEL_ENV;
+    process.env.VERCEL_ENV = 'preview';
+    const d = await (await GET(new Request('https://x.test/api/view?part=notices&room=vault&demo=notice'))).json();
+    assert.match(d.notices, /Demo: The Vault, lock 3 sticks today/, 'preview poll keeps the demo notice');
+    process.env.VERCEL_ENV = 'production';
+    const p = await (await GET(new Request('https://x.test/api/view?part=notices&room=vault&demo=notice'))).json();
+    assert.doesNotMatch(p.notices, /Demo:/, 'production ignores ?demo=');
+    if (prev === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = prev;
+  } finally { setKv(null); }
+});
