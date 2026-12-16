@@ -121,13 +121,19 @@ function chunksOf(text, seconds) {
     if (UNTIL === id) throw new Stop();
   }
 
+  await V("hook", [["A busy afternoon. Your team is still in the room."], ["The next group needs its start message."], ["The desk phone rings. Who is it?", "ring"], ["And lock 3 is stuck."], ["What if all of that was on one screen?", "gold"]]);
   await wait(600);
   t0 = Date.now(); capturing = true;
   try {
-    // ---- 0 · title ----
-    await wait(700);
+    // ---- 0 · cold open: the moment every host knows, then the title ----
+    await wait(500);
+    await say("c0-a", () => V("hookShow", 0));
+    await say("c0-b", () => V("hookShow", 1));
+    await say("c0-c", () => V("hookShow", 2));
+    await say("c0-d", () => V("hookShow", 3));
+    await say("c0-e", () => V("hookShow", 4));
+    await V("card", "titlecard", true); await wait(350); await V("hook", null);
     await say("c0-title");
-    await say("c0-os", () => V("sub", "titlecard", "Part of Sherlocked OS"));
 
     // ---- 1 · one page ----
     await say("c1-open", async () => {
@@ -203,6 +209,9 @@ function chunksOf(text, seconds) {
     await hl(null);
 
     // ---- 7 · your turn ----
+    await V("osShow", -1); await V("card", "oscard", true); await wait(500);
+    await say("c7-os", async () => { await wait(4200); await V("osShow", 0); await wait(4300); await V("osShow", 1); await wait(6200); await V("osShow", 2); });
+    await V("card", "oscard", false); await wait(400);
     await say("c7-more");
     await say("c7-ask", async () => { await wait(1200); await tap("#fb-tab", { after: 500 }); await V("ask", ["What do you <b>repeat</b> every shift?", "What goes <b>wrong</b> easily?", "What would make your work more <b>fun</b>?"]); });
     await say("c7-q1", () => V("askShow", 0));

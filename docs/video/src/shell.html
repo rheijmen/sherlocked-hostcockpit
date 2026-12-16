@@ -50,7 +50,20 @@
   #ask div { font:500 47px/1.25 var(--serif); color:#fff; margin:0 0 28px; opacity:0; transform:translateY(14px); transition:all .45s; text-shadow:0 2px 14px #000; }
   #ask div.on { opacity:1; transform:none; }
   #ask div b { color:var(--gold); font-weight:500; }
-  #dim { position:absolute; left:0; top:0; width:1536px; height:778px; background:rgba(0,0,0,.72); opacity:0; transition:opacity .4s; pointer-events:none; z-index:44; }
+  /* cold open: short lines on black, one after the other */
+  #hook { position:absolute; inset:0; background:#000; z-index:62; display:flex; flex-direction:column; justify-content:center; padding:0 0 60px 250px; opacity:0; pointer-events:none; transition:opacity .45s; }
+  #hook.on { opacity:1; }
+  #hook div { font:500 54px/1.2 var(--serif); color:#fff; margin:0 0 22px; opacity:0; transform:translateX(-26px); transition:opacity .28s, transform .28s cubic-bezier(.2,.8,.2,1), color .4s; }
+  #hook div.on { opacity:1; transform:none; }
+  #hook div.past { opacity:.34; }
+  #hook div.gold { color:var(--gold); font-size:64px; margin-top:26px; }
+  #hook div.ring.on:not(.past) { animation:shake .5s linear 3; }
+  @keyframes shake { 0%,100% { transform:none; } 20% { transform:translateX(-5px) rotate(-.6deg); } 40% { transform:translateX(5px) rotate(.6deg); } 60% { transform:translateX(-4px); } 80% { transform:translateX(4px); } }
+  /* Sherlocked OS card: three lines that come in one by one */
+  #oscard h2 { margin:0 0 16px; opacity:0; transform:translateY(12px); transition:all .5s; }
+  #oscard h2.on { opacity:1; transform:none; }
+  #oscard h2.gold { color:var(--gold); }
+  #dim { position:absolute; left:0; top:0; width:1536px; height:778px; background:rgba(0,0,0,.93); opacity:0; transition:opacity .4s; pointer-events:none; z-index:44; }
   #dim.on { opacity:1; }
 </style>
 </head>
@@ -62,13 +75,18 @@
 <div id="band"><div id="chapter"></div><div id="subs"></div></div>
 <div id="finger"><div id="ripple"></div><div id="dot"></div></div>
 <div id="fade" class="card"><h2></h2></div>
-<div id="titlecard" class="card on"><img src="/brand/sherlocked-os-logo.png" alt=""><h1>Your shift, on one screen.</h1><p>The host desk cockpit · an introduction</p></div>
+<div id="hook"></div>
+<div id="oscard" class="card"><img src="/brand/sherlocked-os-logo.png" alt=""><h1>Sherlocked OS</h1><h2>The layer underneath that simply has to work.</h2><h2>So our rooms and our guests can shine.</h2><h2 class="gold">A different face for everyone. This one is yours.</h2></div>
+<div id="titlecard" class="card"><img src="/brand/sherlocked-os-logo.png" alt=""><h1>Your shift, on one screen.</h1><p>The host desk cockpit</p></div>
 <div id="endcard" class="card"><img src="/brand/sherlocked-os-logo.png" alt=""><h1>It is your cockpit.</h1><h2>Help us make it better.</h2><p>cockpit.sherlocked.nl · the Feedback button at the side</p></div>
 <script>
   const $ = (s) => document.querySelector(s);
   const V = (window.V = {});
   V.chapter = (t) => { const c = $('#chapter'); if (!t) return c.classList.remove('on'); c.textContent = t; c.classList.add('on'); };
   V.sub = (id, text) => { const p = $('#' + id + ' p'); p.style.transition = 'opacity .3s'; p.style.opacity = 0; setTimeout(() => { p.textContent = text; p.style.opacity = 1; }, 300); };
+  V.hook = (lines) => { const h = $('#hook'); if (!lines) return h.classList.remove('on'); h.innerHTML = ''; for (const [text, cls] of lines) { const d = document.createElement('div'); d.textContent = text; if (cls) d.className = cls; h.appendChild(d); } h.classList.add('on'); };
+  V.hookShow = (n) => [...$('#hook').children].forEach((d, i) => { d.classList.toggle('on', i <= n); d.classList.toggle('past', i < n); });
+  V.osShow = (n) => [...document.querySelectorAll('#oscard h2')].forEach((d, i) => d.classList.toggle('on', i <= n));
   V.card = (id, on) => $('#' + id).classList.toggle('on', on);
   V.fade = (text) => { const f = $('#fade'); if (text === null) return f.classList.remove('on'); f.querySelector('h2').textContent = text; f.classList.add('on'); };
   V.finger = (x, y, ms) => { const f = $('#finger'); f.style.transitionDuration = (ms || 500) + 'ms'; f.classList.add('on'); f.style.left = x + 'px'; f.style.top = y + 'px'; };

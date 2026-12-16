@@ -4,10 +4,14 @@
 const C1 = "1 · One page for your shift", C2 = "2 · Your room at a glance", C3 = "3 · The Vault start messages",
   C4 = "4 · The host desk phone", C5 = "5 · Messages for the team", C6 = "6 · Who to contact", C7 = "7 · Your turn";
 module.exports = [
-  { id: "c0-title", chapter: "", text: "Everything you need for your shift, on one screen." },
-  { id: "c0-os", chapter: "", text: "The cockpit is part of Sherlocked OS, our operating system. Like the one on your phone, it is the layer underneath that simply has to work, so that what runs on top can shine: our rooms, and the experience we give our guests. It has a different face for everyone who uses it. This one is yours." },
+  { id: "c0-a", chapter: "", text: "A busy afternoon. Your team is still in the room." },
+  { id: "c0-b", chapter: "", text: "The next group needs its start message." },
+  { id: "c0-c", chapter: "", text: "The desk phone rings. Who is it?" },
+  { id: "c0-d", chapter: "", text: "And lock three is stuck." },
+  { id: "c0-e", chapter: "", text: "What if all of that was on one screen?" },
+  { id: "c0-title", chapter: "", text: "This is the host desk cockpit." },
 
-  { id: "c1-open", chapter: C1, text: "This is the host desk cockpit. It opens by itself on your room computer." },
+  { id: "c1-open", chapter: C1, text: "It opens by itself on your room computer." },
   { id: "c1-hub", chapter: C1, text: "One page brings together what used to live in four places." },
   { id: "c1-book", chapter: C1, text: "Your bookings from Quinbook." },
   { id: "c1-roster", chapter: C1, text: "The roster: who is hosting now, and who comes next." },
@@ -28,7 +32,7 @@ module.exports = [
   { id: "c3-control", chapter: C3, text: "The cockpit sends nothing by itself. You stay in control." },
   { id: "c3-alch", chapter: C3, text: "The Alchemist has its invite ready in the same way." },
 
-  { id: "c4-ring", chapter: C4, text: "The host desk phone is on your screen too. You see a call coming in, and who it is." },
+  { id: "c4-ring", chapter: C4, text: "Remember the phone? It is on your screen too. You see the call coming in, and who it is." },
   { id: "c4-list", chapter: C4, text: "You see what was missed or answered. A voicemail is written out for you." },
   { id: "c4-person", chapter: C4, text: "One click shows the full message, the booking it is about, and how to call or text back." },
 
@@ -38,6 +42,8 @@ module.exports = [
   { id: "c5-next", chapter: C5, text: "The next morning, your colleague finds the note waiting." },
 
   { id: "c6-who", chapter: C6, text: "Need someone? Who to contact shows who you can reach right now, and how." },
+
+  { id: "c7-os", chapter: "Sherlocked OS", text: "The cockpit is part of Sherlocked OS, our operating system. Like the one on your phone, it is the layer underneath that simply has to work, so that what runs on top can shine: our rooms, and the experience we give our guests. It has a different face for everyone who uses it. This one is yours." },
 
   { id: "c7-more", chapter: C7, text: "This is a start. More is on the way: faster ways to stay up to date on your room, and to report a problem." },
   { id: "c7-ask", chapter: C7, text: "What we most want to know is what you run into in your work as a host." },
