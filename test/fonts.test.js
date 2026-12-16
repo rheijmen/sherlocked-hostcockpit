@@ -27,3 +27,14 @@ test('No access page uses the same local fonts, and only font files are reachabl
   assert.equal(isExemptPath('/brand/other/x'), false);
   assert.equal(isExemptPath('/api/view'), false);
 });
+
+test('cache: font files long and immutable, everything else no-store', () => {
+  const v = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
+  const rule = (src) => v.headers.filter((h) => new RegExp(`^${h.source.replace(/\(\?!/g, '(?!').replace(/:\w+/g, '[^/]+')}$`).test(src));
+  const cc = (src) => rule(src).flatMap((h) => h.headers).filter((x) => x.key.toLowerCase() === 'cache-control').map((x) => x.value);
+  assert.deepEqual(cc('/brand/fonts/lato-latin-400-normal.woff2'), ['public, max-age=31536000, immutable']);
+  assert.deepEqual(cc('/vault'), ['no-store']);
+  assert.deepEqual(cc('/api/view'), ['no-store']);
+  assert.deepEqual(cc('/brand/sherlocked-os-logo.png'), ['no-store']);
+  assert.match(FONT_LINK, /rel="preload"[^>]*as="font"[^>]*crossorigin/, 'preload in CORS mode, same as @font-face, so it reuses the cached file');
+});
