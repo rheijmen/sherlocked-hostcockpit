@@ -1,6 +1,6 @@
 # Stream hudson: Mrs. Hudson (Beta), discovery
 
-Status: discovery only, 2026-12-15. Nothing built, nothing deployed, no bot added anywhere, no real chat or board content read. Rik decides on a build after reading this.
+Status: discovery done 2026-12-15. Step 1 (panel with Updates and Search, no AI) built on 2026-12-16 with demo data after decision 29, see "Step 1 build". Nothing deployed by this stream, no bot added anywhere, no real chat or board content read.
 
 Scope (decisions 16 and 26): a host chat over the "brain of the Beurs" that refers to Trello cards, shows the latest room updates, and now and then offers a prompt bubble.
 
@@ -12,6 +12,34 @@ Scope (decisions 16 and 26): a host chat over the "brain of the Beurs" that refe
 4. **Room updates: captured through what already exists** (the notices bot group and the OS Host Cockpit page), not by letting a bot read a staff group. A bot cannot read history from before it joined, and reading a whole staff group sends all chatter to the cockpit and the AI provider.
 5. **Keeping updates for weeks needs a decision from Rik**, because the cockpit rule today is "notices 48 hours, faults 14 days". Proposal: room updates are staff information; keep 8 weeks, with the same fixed filter (no phone, e-mail, link) and delete in OS.
 6. **Biggest unknown: I have not seen the Trello board or how updates really flow.** Three hosts I needed were blocked from this session (Trello, Telegram docs, the Adler KB). What Rik has to arrange is at the bottom.
+
+## Step 1 build, 2026-12-16 (decision 29: start without AI)
+
+Built for a preview with demo data. Off in production unless switched on.
+
+| What | Where | Status |
+|---|---|---|
+| Pill "Mrs. Hudson" with a count of unseen updates (last 14 days) | `lib/hudson.js` | Built, checked in a browser |
+| Shift-start bubble: once per host per day per computer, at page load or when "Host now" changes; folds after 20 s; hidden while the hotline rings; never on narrow screens | `lib/hudson.js` | Built, checked in a browser (host change simulated) |
+| Panel on the right, tabs Updates and Search, Ask shown as "coming later" and disabled; on wide screens the page shifts left so the bookings stay visible | `lib/hudson.js` | Built, checked at 1280 and 390 wide |
+| Search: keywords over a snapshot (title, first lines, board, list, link), own room first, max 8 | `lib/hudson.js`, `GET /api/hudson?view=&q=` | Built, tested |
+| Updates per room plus "all rooms", newest first, 8-week window, fixed notice rules applied | `lib/hudson.js`, `GET /api/hudson?view=` | Built, tested |
+| Snapshot builder from a Trello board export, five boards in scope only, phone numbers and e-mail addresses stripped | `snapshotFromBoard` in `lib/hudson.js` | Built and tested on invented boards; not connected to anything |
+| English default, Dutch alongside | `HUDSON_STRINGS` | Built |
+
+Switches: `HUDSON_ENABLED=1` (env, default off; the old name `HUDSON_CHAT_ENABLED` is still read), or `?demo=hudson` on a preview. Production ignores `?demo=hudson`. Switched on without the demo flag, both lists are empty: there is no real source yet.
+
+Hooks outside the stream's own files: one import and one call in `lib/render.js`, one import and one option in `api/page.js`, one name in `.env.example`. `lib/theme.js` is untouched (the style ships with the panel markup).
+
+Tests: `test/hudson.test.js`, 16 tests; whole suite 192 pass. Screenshots (local run, fake bookings, demo data): `spikes/hudson/shots/`.
+
+Still fake or missing:
+- All cards and all updates are invented (`demoSnapshot`, `demoUpdates`); the card links go to example.com, not Trello.
+- No Trello export, sync, token or bot user. No stored updates, no `/update` command, no OS screen, no Maintenance board.
+- No images, no Ask tab, no AI, no key.
+- "Seen" and "bubble shown" live in the browser of that computer only.
+- Search quality on real Dutch card text is untested.
+- Not run on a Vercel preview yet (the orchestrator creates it); the screenshots are from a local run with the real renderer and the real API handler.
 
 ## Update 2026-12-16: the Trello workspace (from Rik)
 

@@ -5,6 +5,7 @@ import { loadModel } from '../lib/load.js';
 import { renderPage } from '../lib/render.js';
 import { FONT_LINK, ICON_LINKS } from '../lib/theme.js';
 import { demoAllowed, demoDeps, POLLED_DEMOS } from '../lib/demo.js';
+import { hudsonEnabled, isDemo } from '../lib/hudson.js';
 
 // Room chooser order (Rik, 2026-12-12).
 export const SPLASH_ORDER = ['architect', 'vault', 'alchemist', 'brain-fog'];
@@ -36,9 +37,9 @@ export async function GET(request) {
   const model = await loadModel(view, { lang: q.get('lang'), deps });
   const viewQuery = (view.kind === 'room' ? `room=${encodeURIComponent(view.id)}` : `desk=${encodeURIComponent(view.id)}`) + (q.get('lang') ? `&lang=${encodeURIComponent(model.lang)}` : '')
     + (POLLED_DEMOS.includes(demo) ? `&demo=${encodeURIComponent(demo)}` : ''); // polls keep the demo (previews only)
-  // Mrs. Hudson (Beta) chat: built by a separate stream; we only reserve the slot behind a flag.
+  // Mrs. Hudson (Beta): lib/hudson.js. Off unless HUDSON_ENABLED=1, or ?demo=hudson on a preview (demo data).
   // ?demo=ringing shows a fake ringing call, on previews only (never in production), so the live-call look can be
   // checked without a real call. Nothing is stored; /api/live is not polled in demo mode.
   const demoRinging = q.get('demo') === 'ringing' && process.env.VERCEL_ENV !== 'production';
-  return html(renderPage(model, viewQuery, { hudson: process.env.HUDSON_CHAT_ENABLED === '1', demoRinging, demoVoicemail: demo === 'voicemail' }));
+  return html(renderPage(model, viewQuery, { hudson: hudsonEnabled(process.env, demo), hudsonDemo: isDemo(demo), demoRinging, demoVoicemail: demo === 'voicemail' }));
 }
