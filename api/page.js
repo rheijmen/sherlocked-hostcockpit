@@ -51,5 +51,5 @@ async function renderFull(view, q, demo, deps) {
   // ?demo=ringing shows a fake ringing call, on previews only (never in production), so the live-call look can be
   // checked without a real call. Nothing is stored; /api/live is not polled in demo mode.
   const demoRinging = q.get('demo') === 'ringing' && process.env.VERCEL_ENV !== 'production';
-  return renderPage(model, viewQuery, { tkAnim: demo === 'typewriter' ? 'b' : 'a', hudson: hudsonEnabled(process.env, demo), hudsonDemo: isDemo(demo), demoRinging, demoVoicemail: demo === 'voicemail' });
+  return renderPage(model, viewQuery, { tkAnim: demo === 'typewriter' ? 'b' : 'a', hudson: hudsonEnabled(process.env, demo), hudsonDemo: isDemo(demo), demoRinging, demoVoicemail: demo === 'voicemail', handoverDemo: demo === 'handover' });
 }

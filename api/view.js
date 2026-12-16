@@ -8,6 +8,7 @@ import { noticesForRooms } from '../lib/notices.js';
 import { readSettings } from '../lib/settings.js';
 import { pickLang } from '../lib/i18n.js';
 import { demoAllowed, demoDeps } from '../lib/demo.js';
+import { withHandoverNotice } from '../lib/handover.js';
 
 export async function GET(request) {
   const q = new URL(request.url).searchParams;
@@ -15,9 +16,11 @@ export async function GET(request) {
   if (!view) return json({ error: 'unknown view' }, 404);
   const deps = await demoDeps(demoAllowed() ? q.get('demo') : null); // previews only; production ignores ?demo=
   if (q.get('part') === 'notices') {
-    const notices = await (deps.notices || noticesForRooms)(view.rooms).catch(() => []);
     const settings = await readSettings();
-    return json({ notices: renderNotices(notices, pickLang(q.get('lang'), settings?.staticTexts?.language, process.env.COCKPIT_LANG)) });
+    const lang = pickLang(q.get('lang'), settings?.staticTexts?.language, process.env.COCKPIT_LANG);
+    let notices = await (deps.notices || noticesForRooms)(view.rooms).catch(() => []);
+    notices = await withHandoverNotice(notices, view, { demo: deps.handoverDemo ? 'handover' : null, lang }).catch(() => notices);
+    return json({ notices: renderNotices(notices, lang) });
   }
   if (q.get('part') === 'hotline') {
     const m = await loadHotline(view, { lang: q.get('lang'), scope: q.get('scope') === 'near' ? 'near' : 'wide' }).catch(() => null);

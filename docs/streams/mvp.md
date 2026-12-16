@@ -222,3 +222,15 @@ Run tests: `npm test` (fake data only).
 - Date left of the clock ("Wed 16 Dec" / "wo 16 dec"), Amsterdam time, updated each 15 s tick.
 - Voicemail snippet opens the person modal on Call history with the full transcript shown at once.
 - Notice change animation: A (default) light sweep + slide-in; B typewriter (?demo=typewriter, previews), max 1.5 s.
+
+## Part 2 of 2026-12-16: handover note between hosts (behind HANDOVER_ENABLED, preview ?demo=handover)
+
+- lib/handover.js (KV key handover:<room>:<written date>, TTL 48 h; demo keys handover-demo:*, 1 h), api/handover.js
+  (GET ?room=; POST write/read). Text max 300, textProblem rules (no phone, e-mail, link), sender = first name of the
+  host on shift on that page at the time of writing (sent by the page, nobody logs in).
+- Shown the next day (or the day after, within 48 h) on that room's page: envelope overlay until opened; open ->
+  short animation -> modal (reuses the notice detail modal). Read state on the server, so the second desk computer
+  does not show it again. After reading: one notices-bar item "Note from <name>" for the rest of that day, tap reopens.
+- Tomorrow label: "Tomorrow · Host: <name> <start>" from the L1nda roster (tomorrow's first shift), envelope on the
+  home room. Last hour of today's last shift: quiet "Leave a note for tomorrow's host?" link under the label.
+- Defaults not yet confirmed by Rik; easy to change in lib/handover.js (window, TTL, max) and render.js (label).
