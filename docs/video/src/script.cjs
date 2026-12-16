@@ -52,5 +52,5 @@ module.exports = [
   { id: "c7-q3", chapter: C7, text: "And what would make your shift more fun?" },
   { id: "c7-send", chapter: C7, text: "Tell us with the Feedback button at the side." },
 
-  { id: "c8-end", chapter: "", text: "It is your cockpit. Help us make it better." },
+  { id: "c8-end", chapter: "", text: "Sherlocked OS Cockpit. Your command center for magical moments." },
 ];
