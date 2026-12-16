@@ -27,15 +27,26 @@ Built for a preview with demo data. Off in production unless switched on.
 | Snapshot builder from a Trello board export, five boards in scope only, phone numbers and e-mail addresses stripped | `snapshotFromBoard` in `lib/hudson.js` | Built and tested on invented boards; not connected to anything |
 | English default, Dutch alongside | `HUDSON_STRINGS` | Built |
 
-Switches: `HUDSON_ENABLED=1` (env, default off; the old name `HUDSON_CHAT_ENABLED` is still read), or `?demo=hudson` on a preview. Production ignores `?demo=hudson`. Switched on without the demo flag, both lists are empty: there is no real source yet.
+Added the same day after decision 30 (8 weeks, shown at once with delete afterwards, no guest names, `/update` in the notices group):
+
+| What | Where | Status |
+|---|---|---|
+| `/update <room or all> <text>` in the existing notices group: listed posters, captains for their own rooms, `all` for customer service and management, no phone, e-mail or link, no forwards, 3 to 300 characters, no duplicate within 10 minutes, at most 50 per room; an edit replaces the text | `lib/hudson-updates.js`, one hook in `lib/telegram.js` | Built, tested with invented messages; no real post made |
+| Store: one key per update in the existing Upstash store with its own 8-week expiry | `lib/hudson-updates.js` | Built, tested on the in-memory store only |
+| `/delete` as a reply: the poster, the room's captain, customer service or management | same | Built, tested |
+| Stored per update: text, room, time, poster role, Telegram user id (for delete rights). No name. The id is never sent to the browser. | same | Built, tested |
+
+Not enforced by code: "no guest names". A fixed rule cannot recognise a name. Today it is the house rule, repeated in every confirmation reply, plus delete afterwards. An AI check through the Make step is possible later; it needs a change to the Make prompt by Rik.
+
+Switches: `HUDSON_ENABLED=1` (env, default off; the old name `HUDSON_CHAT_ENABLED` is still read), or `?demo=hudson` on a preview. Production ignores `?demo=hudson`. `HUDSON_CAPTURE=1` saves `/update` posts while the panel stays hidden, so the list can fill before hosts see it. Switched on without the demo flag, the Updates tab shows the stored updates and Search is empty: there is no card source yet.
 
 Hooks outside the stream's own files: one import and one call in `lib/render.js`, one import and one option in `api/page.js`, one name in `.env.example`. `lib/theme.js` is untouched (the style ships with the panel markup).
 
-Tests: `test/hudson.test.js`, 16 tests; whole suite 192 pass. Screenshots (local run, fake bookings, demo data): `spikes/hudson/shots/`.
+Tests: `test/hudson.test.js` (16) and `test/hudson-updates.test.js` (13); whole suite 205 pass. Screenshots (local run, fake bookings, demo data): `spikes/hudson/shots/`.
 
 Still fake or missing:
 - All cards and all updates are invented (`demoSnapshot`, `demoUpdates`); the card links go to example.com, not Trello.
-- No Trello export, sync, token or bot user. No stored updates, no `/update` command, no OS screen, no Maintenance board.
+- No Trello export, sync, token or bot user. No OS screen for updates, no Maintenance board. The `/update` path has never run against the real Telegram group or the real Upstash store.
 - No images, no Ask tab, no AI, no key.
 - "Seen" and "bubble shown" live in the browser of that computer only.
 - Search quality on real Dutch card text is untested.
