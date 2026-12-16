@@ -1,19 +1,31 @@
-# Voice-over script (v1, English)
+# Voice-over script (v2, English)
 
-One block per cue; the cue id is the file name of the audio (`audio/<id>.mp3`) once the voice-over is made. No audio exists yet: the first cut has subtitles only. Source of truth: `src/script.cjs`.
+One block per cue; the cue id is the file name of the audio (`audio/<id>.mp3`) once the voice-over is made. No audio exists yet: the cuts so far have subtitles only. Source of truth: `src/script.cjs`.
 
-## Title
+## Cold open and title
+
+**c0-a**  
+A busy afternoon. Your team is still in the room.
+
+**c0-b**  
+The next group needs its start message.
+
+**c0-c**  
+The desk phone rings. Who is it?
+
+**c0-d**  
+And lock three is stuck.
+
+**c0-e**  
+What if all of that was on one screen?
 
 **c0-title**  
-Everything you need for your shift, on one screen.
-
-**c0-os**  
-The cockpit is part of Sherlocked OS, our operating system. Like the one on your phone, it is the layer underneath that simply has to work, so that what runs on top can shine: our rooms, and the experience we give our guests. It has a different face for everyone who uses it. This one is yours.
+This is the host desk cockpit.
 
 ## 1 · One page for your shift
 
 **c1-open**  
-This is the host desk cockpit. It opens by itself on your room computer.
+It opens by itself on your room computer.
 
 **c1-hub**  
 One page brings together what used to live in four places.
@@ -73,7 +85,7 @@ The Alchemist has its invite ready in the same way.
 ## 4 · The host desk phone
 
 **c4-ring**  
-The host desk phone is on your screen too. You see a call coming in, and who it is.
+Remember the phone? It is on your screen too. You see the call coming in, and who it is.
 
 **c4-list**  
 You see what was missed or answered. A voicemail is written out for you.
@@ -100,6 +112,11 @@ The next morning, your colleague finds the note waiting.
 **c6-who**  
 Need someone? Who to contact shows who you can reach right now, and how.
 
+## Sherlocked OS
+
+**c7-os**  
+The cockpit is part of Sherlocked OS, our operating system. Like the one on your phone, it is the layer underneath that simply has to work, so that what runs on top can shine: our rooms, and the experience we give our guests. It has a different face for everyone who uses it. This one is yours.
+
 ## 7 · Your turn
 
 **c7-more**  
@@ -125,4 +142,4 @@ Tell us with the Feedback button at the side.
 **c8-end**  
 It is your cockpit. Help us make it better.
 
-Characters in total: 2460.
+Characters in total: 2596.

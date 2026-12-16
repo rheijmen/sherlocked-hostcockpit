@@ -87,3 +87,10 @@ Not proven or still open:
 - The pace of the real voice; the length will move with it.
 - The hotline number in the picture is made up (020 000 0000). The real desk number could be shown if Rik wants it.
 - Body text is not Freight Sans (not supplied).
+
+## Second cut v2 (2026-12-16, no voice)
+3 min 54 s, subtitles only. Subtitles in `subtitles-v2.srt`. Rik's feedback on v1 and what was done:
+- "The intro is not good, there is no energy ... maybe a cliff hanger?": a cold open of five short lines on black (a busy afternoon, the next group needs its start message, the desk phone rings "Who is it?", lock 3 is stuck, "What if all of that was on one screen?"), then the title, then the cockpit opens at once. The phone question is answered in chapter 4 ("Remember the phone?").
+- The Sherlocked OS line moved from the opening to its own card just before the feedback invitation, with three lines that come in one by one.
+- The questions in the feedback part were hard to read: the backdrop behind them is now almost black.
+- "Freight is not good ... I think it is freight-display-pro in the cockpit": correct, the cockpit asks for freight-display-pro and freight-sans-pro. Freight Big is no longer used. Those two families are not available to the recording (the web-font kit answers 404, no files supplied), so v2 shows the container's fallback fonts (Liberation Serif, Inter). To fix with the real font files.

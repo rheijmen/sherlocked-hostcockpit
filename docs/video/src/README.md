@@ -32,14 +32,15 @@ and jumps to Friday 10:12 for the handover note. The server and the page share o
 small script in the page head that shifts `Date`.
 
 ## Fonts
-The cockpit loads Freight from a web-font kit (`use.typekit.net/xtx0tcx.css`). From the recording session that kit
-answered 404, so the page fell back to Georgia and the system sans. Rik supplied Freight Big Pro files (2026-12-16);
-pass their folder as `FONT_DIR` and the server serves Light, Book and Black as the heading font. The files are
-licensed and are not in git. The body font stays the system sans (Freight Sans was not supplied).
+The cockpit asks for `freight-display-pro` (headings) and `freight-sans-pro` (text) from a web-font kit
+(`use.typekit.net/xtx0tcx.css`). From the recording session that kit answered 404, so the page falls back to
+whatever serif and sans the machine has (here Liberation Serif and Inter). `FONT_DIR` lets the server serve local,
+licensed font files instead (never in git); today it knows the Freight Big Pro file names, which Rik rejected as a
+screen font (2026-12-16). With Freight Display Pro and Freight Sans Pro files, add their names to `FACES` in `server.mjs`.
 
 ## Known differences from the live cockpit
 - All names, numbers, bookings, calls, voicemail, notices and contacts are made up. The hotline number shows as 020 000 0000.
-- Headings in Freight Big Pro instead of Freight Display Pro; body text in the system sans.
+- Fallback fonts instead of Freight Display Pro and Freight Sans Pro (see Fonts).
 - The page is recorded at 1536x864 CSS pixels, scaled 1.25x, so the text is readable in a video. The bottom 86 pixels are the subtitle band.
 - The handover note is shown the next morning by switching the fake clock; the live page keeps it in the store for 48 hours.
 
