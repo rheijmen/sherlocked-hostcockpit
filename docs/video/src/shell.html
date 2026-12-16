@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>video shell</title>
+<!-- The cockpit's own fonts (Freight). When the host is not reachable the fallbacks below are used. -->
+<link rel="stylesheet" href="https://use.typekit.net/xtx0tcx.css">
+<style>
+  :root { --gold:#daa520; --ivory:#f3efe6; --serif:"freight-display-pro", Georgia, serif; --sans:"freight-sans-pro", system-ui, sans-serif; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; width:1536px; height:864px; overflow:hidden; background:#000; color:var(--ivory); font-family:var(--sans); }
+  /* The cockpit as the room computer shows it: full width, the top 778 CSS px (the recording is scaled 1.25x to 1920x1080). The band below carries the subtitles. */
+  #app { position:absolute; left:0; top:0; width:1536px; height:778px; border:0; background:#000; }
+  #band { position:absolute; left:0; right:0; top:778px; height:86px; background:#000; border-top:1px solid rgba(170,125,81,.45); }
+  #chapter { position:absolute; left:32px; top:0; height:86px; width:270px; display:flex; align-items:center; font:500 20px/1.2 var(--serif); letter-spacing:.02em; color:var(--gold); opacity:0; transition:opacity .35s; }
+  #chapter.on { opacity:1; }
+  #subs { position:absolute; left:300px; right:300px; top:0; height:86px; display:flex; align-items:center; justify-content:center; text-align:center; font:600 25px/1.25 var(--sans); color:#fff; opacity:0; transition:opacity .18s; }
+  #subs.on { opacity:1; }
+
+  /* pointer: a translucent gold circle that glides over the screen and presses in on a click */
+  #finger { position:absolute; left:1700px; top:560px; width:0; height:0; z-index:50; transition:left .5s cubic-bezier(.3,.7,.2,1), top .5s cubic-bezier(.3,.7,.2,1), opacity .3s; pointer-events:none; opacity:0; }
+  #finger.on { opacity:1; }
+  #dot { position:absolute; left:-22px; top:-22px; width:44px; height:44px; border-radius:50%;
+    background:radial-gradient(circle, rgba(255,214,110,.62) 0%, rgba(232,176,58,.42) 45%, rgba(216,165,58,.16) 72%, rgba(216,165,58,0) 100%);
+    box-shadow:0 0 26px 6px rgba(232,176,58,.28); transition:transform .13s ease-out, background .13s, box-shadow .13s; }
+  #finger.down #dot { transform:scale(.52); background:radial-gradient(circle, rgba(255,226,140,1) 0%, rgba(236,180,58,.96) 60%, rgba(216,165,58,.75) 100%); box-shadow:0 0 18px 4px rgba(236,180,58,.6); }
+  #ripple { position:absolute; left:-22px; top:-22px; width:44px; height:44px; border-radius:50%; border:2.5px solid rgba(240,190,80,.95); opacity:0; }
+  #finger.down #ripple { animation:rip .55s ease-out; }
+  @keyframes rip { from { opacity:.95; transform:scale(.5); } to { opacity:0; transform:scale(1.9); } }
+
+  /* highlight ring over a part of the page */
+  #hl { position:absolute; border:3px solid var(--gold); border-radius:12px; box-shadow:0 0 0 3px rgba(218,165,32,.22), 0 0 24px rgba(218,165,32,.6), 0 0 0 4000px rgba(0,0,0,.34); opacity:0; transition:opacity .25s, left .35s, top .35s, width .35s, height .35s; pointer-events:none; z-index:40; }
+  #hl.on { opacity:1; }
+  /* a short label next to the ring */
+  #tag { position:absolute; z-index:41; padding:.35em .8em; border-radius:999px; background:var(--gold); color:#000; font:700 18px/1.2 var(--sans); opacity:0; transition:opacity .25s; pointer-events:none; white-space:nowrap; box-shadow:0 2px 10px rgba(0,0,0,.6); }
+  #tag.on { opacity:1; }
+
+  /* full-stage cards and the fade between the two days */
+  .card { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:radial-gradient(1200px 700px at 50% 45%, #1c160f 0%, #0a0806 65%, #000 100%); opacity:0; pointer-events:none; transition:opacity .5s; z-index:60; text-align:center; }
+  .card.on { opacity:1; }
+  .card img { height:120px; width:auto; }
+  .card h1 { font:500 68px/1.1 var(--serif); margin:28px 0 8px; color:var(--gold); }
+  .card h2 { font:500 38px/1.2 var(--serif); margin:0 0 24px; color:#fff; }
+  .card p { font:600 19px/1.3 var(--sans); color:#b8ad9e; letter-spacing:.14em; text-transform:uppercase; margin:0; }
+  #fade h2 { color:var(--gold); font-size:48px; margin:0; }
+
+  /* the three questions next to the feedback panel */
+  #ask { position:absolute; left:120px; top:200px; width:860px; z-index:45; pointer-events:none; }
+  #ask div { font:500 47px/1.25 var(--serif); color:#fff; margin:0 0 28px; opacity:0; transform:translateY(14px); transition:all .45s; text-shadow:0 2px 14px #000; }
+  #ask div.on { opacity:1; transform:none; }
+  #ask div b { color:var(--gold); font-weight:500; }
+  #dim { position:absolute; left:0; top:0; width:1536px; height:778px; background:rgba(0,0,0,.72); opacity:0; transition:opacity .4s; pointer-events:none; z-index:44; }
+  #dim.on { opacity:1; }
+</style>
+</head>
+<body>
+<iframe id="app" src="about:blank"></iframe>
+<div id="dim"></div>
+<div id="ask"></div>
+<div id="hl"></div><div id="tag"></div>
+<div id="band"><div id="chapter"></div><div id="subs"></div></div>
+<div id="finger"><div id="ripple"></div><div id="dot"></div></div>
+<div id="fade" class="card"><h2></h2></div>
+<div id="titlecard" class="card on"><img src="/brand/sherlocked-os-logo.png" alt=""><h1>Your shift, on one screen.</h1><p>The host desk cockpit · an introduction</p></div>
+<div id="endcard" class="card"><img src="/brand/sherlocked-os-logo.png" alt=""><h1>It is your cockpit.</h1><h2>Help us make it better.</h2><p>cockpit.sherlocked.nl · the Feedback button at the side</p></div>
+<script>
+  const $ = (s) => document.querySelector(s);
+  const V = (window.V = {});
+  V.chapter = (t) => { const c = $('#chapter'); if (!t) return c.classList.remove('on'); c.textContent = t; c.classList.add('on'); };
+  V.card = (id, on) => $('#' + id).classList.toggle('on', on);
+  V.fade = (text) => { const f = $('#fade'); if (text === null) return f.classList.remove('on'); f.querySelector('h2').textContent = text; f.classList.add('on'); };
+  V.finger = (x, y, ms) => { const f = $('#finger'); f.style.transitionDuration = (ms || 500) + 'ms'; f.classList.add('on'); f.style.left = x + 'px'; f.style.top = y + 'px'; };
+  V.fingerAway = () => $('#finger').classList.remove('on');
+  V.press = () => { const f = $('#finger'); f.classList.remove('down'); void f.offsetWidth; f.classList.add('down'); setTimeout(() => f.classList.remove('down'), 300); };
+  V.hl = (r, tag) => { const h = $('#hl'), t = $('#tag'); if (!r) { h.classList.remove('on'); t.classList.remove('on'); return; }
+    const pad = 6, x = Math.max(4, r.x - pad), y = Math.max(4, r.y - pad), w = Math.min(1532 - x, r.w + 2 * pad), hh = Math.min(774 - y, r.h + 2 * pad);
+    Object.assign(h.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: hh + 'px' }); h.classList.add('on');
+    if (tag) { t.textContent = tag; const below = y + hh + 46 < 774; Object.assign(t.style, { left: (x + 14) + 'px', top: (below ? y + hh + 10 : y + hh - 44) + 'px' }); t.classList.add('on'); } else t.classList.remove('on'); };
+  let subT = [];
+  V.subs = (chunks) => { subT.forEach(clearTimeout); subT = []; const s = $('#subs'); for (const c of chunks) subT.push(setTimeout(() => { s.textContent = c.text; s.classList.add('on'); }, c.at)); };
+  V.subsOff = () => { subT.forEach(clearTimeout); $('#subs').classList.remove('on'); };
+  V.ask = (lines) => { const a = $('#ask'); a.innerHTML = ''; $('#dim').classList.toggle('on', !!lines); for (const l of lines || []) { const d = document.createElement('div'); d.innerHTML = l; a.appendChild(d); } };
+  V.askShow = (n) => [...$('#ask').children].forEach((d, i) => d.classList.toggle('on', i <= n));
+</script>
+</body>
+</html>
