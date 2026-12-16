@@ -94,3 +94,9 @@ Not proven or still open:
 - The Sherlocked OS line moved from the opening to its own card just before the feedback invitation, with three lines that come in one by one.
 - The questions in the feedback part were hard to read: the backdrop behind them is now almost black.
 - "Freight is not good ... I think it is freight-display-pro in the cockpit": correct, the cockpit asks for freight-display-pro and freight-sans-pro. Freight Big is no longer used. Those two families are not available to the recording (the web-font kit answers 404, no files supplied), so v2 shows the container's fallback fonts (Liberation Serif, Inter). To fix with the real font files.
+
+## Third cut v3 (2026-12-16, no voice)
+3 min 55 s, subtitles only, recorded on the cockpit at 6b53e0e: Playfair Display (titles) and Lato (text), which replaced the dead Adobe kit that day (Rik: "ik kies dan voor Playfair vanaf nu", via the orchestrator). The cards and subtitles use the same two families from `public/brand/fonts`. Subtitles in `subtitles-v3.srt`.
+- Rik's pay-off (2026-12-16): "Sherlocked OS Cockpit. Your command center for magical moments." It is the end card and the last spoken line; the title card carries "Sherlocked OS Cockpit" under "Your shift, on one screen."
+- Rik on the rest of v2: "Verder: Gaan". The cold open, the OS card and the feedback part are unchanged.
+- Still open: Rik's explicit OK to spend ElevenLabs credits on the voice-over; the length (target was 2 to 3 minutes).

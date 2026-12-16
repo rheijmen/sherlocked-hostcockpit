@@ -1,4 +1,4 @@
-# Voice-over script (v2, English)
+# Voice-over script (v3, English)
 
 One block per cue; the cue id is the file name of the audio (`audio/<id>.mp3`) once the voice-over is made. No audio exists yet: the cuts so far have subtitles only. Source of truth: `src/script.cjs`.
 
@@ -140,6 +140,6 @@ Tell us with the Feedback button at the side.
 ## End card
 
 **c8-end**  
-It is your cockpit. Help us make it better.
+Sherlocked OS Cockpit. Your command center for magical moments.
 
-Characters in total: 2596.
+Characters in total: 2616.
