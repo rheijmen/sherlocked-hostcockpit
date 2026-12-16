@@ -49,3 +49,21 @@ test('page: date left of the clock, voicemail data on the snippet, typewriter on
   assert.match(renderPage(m, 'room=vault', { tkAnim: 'b' }), /const TKA="b"/);
   assert.match(page, /stages\(pc,'ldPerson'\)/);
 });
+
+test('first load: tomorrow is fetched alongside today, not after it', async () => {
+  const { loadModel } = await import('../lib/load.js');
+  const { resolveView } = await import('../lib/rooms.js');
+  const started = [];
+  let releaseToday;
+  const todayGate = new Promise((r) => { releaseToday = r; });
+  const qb = {
+    bookingsForDate: async (d) => { started.push(d); if (started.length === 1) await todayGate; return { rows: [], fetchedAt: Date.now() }; },
+    freeSlotsForDate: async () => [],
+  };
+  const l1 = { shiftsFor: async () => [] };
+  const p = loadModel(resolveView({ room: 'vault' }), { date: new Date('2026-12-16T12:00:00Z'), deps: { quinbook: qb, l1nda: l1, notices: async () => [], settings: async () => ({}), gameMessages: async () => null } });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(started, ['2026-12-16', '2026-12-17'], 'both requests started before today answered');
+  releaseToday();
+  await p;
+});
