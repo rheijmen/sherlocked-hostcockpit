@@ -489,7 +489,7 @@ missing or invalid, the cockpit shows its built-in texts (the ones live today).
 |---|---|
 | `id` | 1 to 40 characters `a-z 0-9 _ -`, unique within the room. |
 | `label` | 1 to 20 characters. Caption under the numbered button. |
-| `text` | 1 to 1200 characters. Newlines allowed. Placeholders: `{start_time}` (booked start, HH:MM, filled in by the cockpit) and `{team_codename}` (typed by the host). Any other `{...}` is left as typed (not an error). |
+| `text` | 1 to 1200 characters. Newlines allowed. Placeholders: `{start_time}` (booked start, HH:MM, filled in by the cockpit), `{meet_time}` (decision 35, 2026-12-16: booked start plus the offset of that room's first `after_start` message, i.e. its `minutes`, or `turboMinutes` on a Turbo day per the OS shift profile; equals `{start_time}` when the room has no `after_start` message; for the Vault 14:00 gives 14:03 on a normal day and 14:00 on a Turbo day; wraps past midnight, 23:58 + 3 gives 00:01) and `{team_codename}` (typed by the host). Any other `{...}` is left as typed (not an error). |
 | `whenText` | 0 to 120 characters. The "when to send" line. Empty: the cockpit writes it from `timing` ("Send 1 hour before the start (18:00)"). When set, the cockpit shows it as is and adds the clock time for timed messages. |
 | `timing.type` | `before_start` \| `after_start` \| `manual`. `manual` = reply-driven, no clock time, never marked "due". |
 | `timing.minutes` | integer 0 to 600; required for `before_start` and `after_start`. |
@@ -505,7 +505,7 @@ missing or invalid, the cockpit shows its built-in texts (the ones live today).
   "updatedBy": "rik@sherlocked.nl",
   "gameMessages": { "rooms": { "vault": [ /* messages */ ], "architect": [], "alchemist": [ /* ... */ ], "brain-fog": [] } },
   "source": "stored",
-  "placeholders": ["start_time", "team_codename"],
+  "placeholders": ["start_time", "meet_time", "team_codename"],
   "limits": { "messagesPerRoom": 6, "textMax": 1200, "labelMax": 20, "whenTextMax": 120, "documentMaxBytes": 24000 }
 }
 ```
