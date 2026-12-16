@@ -2,7 +2,9 @@
 import { resolveView, ROOMS } from '../lib/rooms.js';
 import { html, esc } from '../lib/http.js';
 import { loadModel } from '../lib/load.js';
-import { renderPage } from '../lib/render.js';
+import { renderPage, pageHead, bootScreen, streamPage } from '../lib/render.js';
+import { readSettings } from '../lib/settings.js';
+import { pickLang } from '../lib/i18n.js';
 import { FONT_LINK, ICON_LINKS } from '../lib/theme.js';
 import { demoAllowed, demoDeps, POLLED_DEMOS } from '../lib/demo.js';
 import { hudsonEnabled, isDemo } from '../lib/hudson.js';
@@ -34,6 +36,14 @@ export async function GET(request) {
   // ?demo=voicemail adds one fake voicemail on top of the real hotline list (previews only).
   // ?demo=notice: one fake notice with a detail on top of the real ones (previews only, nothing stored).
   const deps = await demoDeps(demo);
+  // Head and loading screen first, page when the feeds answer (streamed, one response).
+  const settings = await (deps.settings || readSettings)().catch(() => null);
+  const lang = pickLang(q.get('lang'), settings?.staticTexts?.language, process.env.COCKPIT_LANG);
+  const pageP = renderFull(view, q, demo, deps);
+  return new Response(streamPage(pageHead(view.title, lang), bootScreen(lang), pageP), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' } });
+}
+
+async function renderFull(view, q, demo, deps) {
   const model = await loadModel(view, { lang: q.get('lang'), deps });
   const viewQuery = (view.kind === 'room' ? `room=${encodeURIComponent(view.id)}` : `desk=${encodeURIComponent(view.id)}`) + (q.get('lang') ? `&lang=${encodeURIComponent(model.lang)}` : '')
     + (POLLED_DEMOS.includes(demo) ? `&demo=${encodeURIComponent(demo)}` : ''); // polls keep the demo (previews only)
@@ -41,5 +51,5 @@ export async function GET(request) {
   // ?demo=ringing shows a fake ringing call, on previews only (never in production), so the live-call look can be
   // checked without a real call. Nothing is stored; /api/live is not polled in demo mode.
   const demoRinging = q.get('demo') === 'ringing' && process.env.VERCEL_ENV !== 'production';
-  return html(renderPage(model, viewQuery, { hudson: hudsonEnabled(process.env, demo), hudsonDemo: isDemo(demo), demoRinging, demoVoicemail: demo === 'voicemail' }));
+  return renderPage(model, viewQuery, { tkAnim: demo === 'typewriter' ? 'b' : 'a', hudson: hudsonEnabled(process.env, demo), hudsonDemo: isDemo(demo), demoRinging, demoVoicemail: demo === 'voicemail' });
 }

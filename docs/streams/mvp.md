@@ -210,3 +210,15 @@ Run tests: `npm test` (fake data only).
 - Narrow screen (<=700 px): only the first row plus the link.
 - Preview demo: ?demo=contacts (fake rows, carried in polls).
 - Decision 27: "Open in Trello" button next to the block title (also on the old On call card) from staticTexts.contactsUrl (https, trello.com only). Not repeated in the All contacts modal. Demo URL https://trello.com/c/demo.
+
+## Part 1 of 2026-12-16: loading, date, voicemail, notice animation
+
+- Staged loading (render.js loaderHtml/stages/armLoaders): ~0 s what is fetched, 3 s "taking a little longer", 7 s
+  "almost there"; pulsing dots, static with reduced motion. Applied: first page load (streamed boot screen), Refresh
+  (toast over the old page), person card left (ldPerson), Call history (ldHistory), "searching other dates" (ldDates).
+  The 5-minute background refresh stays silent (old data stays, stale banner on failure).
+- First load: api/page.js streams head + boot screen at once, then the page in the same response. Server render
+  waits on Quinbook today (~4.4-7 s in production logs) then tomorrow, so about 9-13 s cold.
+- Date left of the clock ("Wed 16 Dec" / "wo 16 dec"), Amsterdam time, updated each 15 s tick.
+- Voicemail snippet opens the person modal on Call history with the full transcript shown at once.
+- Notice change animation: A (default) light sweep + slide-in; B typewriter (?demo=typewriter, previews), max 1.5 s.

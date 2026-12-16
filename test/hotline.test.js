@@ -228,12 +228,12 @@ test('near step: 2 h ago to 24 h ahead from the day lists only; wide step fills 
   } finally { console.log = orig; }
   assert.deepEqual(p1.bookings.map((b) => b.firstName), ['Tomorrow L', 'Now L'], 'upcoming first, full name');
   assert.equal(p1.searching, true);
-  assert.match(renderPerson(p1, 'en').info, /Searching other dates\.\.\./);
+  assert.match(renderPerson(p1, 'en').info, /data-ld="ldDates"[\s\S]*Looking up other dates\.\.\./);
   assert.equal(p2.searching, false);
-  assert.doesNotMatch(renderPerson(p2, 'en').info, /Searching other dates/);
+  assert.doesNotMatch(renderPerson(p2, 'en').info, /ldDates/);
   assert.ok(logs.some((l) => l.includes('"step":"person-near"')) && logs.some((l) => l.includes('"step":"person-wide"')), 'both steps log their ms');
   const none = renderPerson({ ...p1, bookings: [] }, 'nl').info;
-  assert.match(none, /Geen boekingen gekoppeld aan dit telefoonnummer\.[\s\S]*Andere datums worden gezocht/);
+  assert.match(none, /Geen boekingen gekoppeld aan dit telefoonnummer\.[\s\S]*Even andere datums opzoeken/);
 });
 
 test('person card email (Rik, 2026-12-15): nearest booking with an email, mailto link, nowhere else', async () => {
