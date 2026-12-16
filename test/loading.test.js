@@ -67,3 +67,14 @@ test('first load: tomorrow is fetched alongside today, not after it', async () =
   releaseToday();
   await p;
 });
+
+test('refresh failure: access gate has its own line, one quick retry, wake-up refresh', () => {
+  const D = '2026-12-16';
+  const m = buildModel({ view: resolveView({ room: 'vault' }), now: `${D}T15:00:00`, today: D, tomorrowDate: '2026-12-17', hour: 15, bookings: [], tomorrow: [], shifts: [], notices: [], settings: null });
+  const page = renderPage(m, 'room=vault');
+  assert.match(page, /<span class="st-auth" hidden>Access check failed[^<]*<a href="\/refresh" data-refresh>Refresh<\/a><\/span>/);
+  assert.match(page, /r\.status===401\|\|r\.status===403\|\|r\.redirected\)\{auth=true;throw 0;\}/);
+  assert.match(page, /if\(refFail===1&&!auth\)soon\(\);/);
+  assert.match(page, /addEventListener\('pageshow',wake\);window\.addEventListener\('online',wake\)/);
+  assert.match(page, /setInterval\(refresh,5\*60\*1000\)/, '5-min timer unchanged');
+});

@@ -44,7 +44,9 @@ test('render: own room as main card, other rooms as cards; escaping, note, unpai
   assert.ok(!page.includes('<img src=x>')); assert.ok(page.includes('&lt;img src=x&gt;'));
   assert.ok(page.includes('Spelers toegevoegd<br>let op'));
   assert.ok(page.includes('Nog afrekenen bij binnenkomst: € 10,00'));
-  assert.ok(page.includes('data-href="https://quinbook.com/seller/bookings/order/1"'));
+  assert.ok(page.includes('<a class="btn-quiet g-qb" href="https://quinbook.com/seller/bookings/order/1" target="_blank" rel="noopener">Open in Quinbook</a>'), "Quinbook button on the card");
+  assert.doesNotMatch(page, /class="game [^"]*" role="link"/, "booking card is not one big link");
+  assert.match(page, /class="g-time g-open" role="button"/); assert.match(page, /class="g-name g-open" role="button"/);
   assert.ok(/class="phone" title="[^"]*" data-person="\+31600000001"[^>]* data-phone="\+31 6 00000001"/.test(page), 'phone number is its own button');
   assert.ok(page.includes('data-tpl-nl="Hoi {naam}!'), 'opening message templates reach the page');
   assert.ok(page.includes('deur &lt;klemt&gt;'));
