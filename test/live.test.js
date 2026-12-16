@@ -129,7 +129,11 @@ test('demo voicemail: preview-only data, snippet opens the person modal, full te
   assert.equal(vm.number, DEMO_NUMBER);
   const base = { view: resolveView({ room: 'vault' }), now: '2026-12-12T15:00:00', today: '2026-12-12', tomorrowDate: '2026-12-13', hour: 15, bookings: [], tomorrow: [], shifts: [], notices: [], settings: null, missed: [vm], hotline: DESK };
   const page = renderPage(buildModel(base), 'room=vault', { demoVoicemail: true });
-  assert.match(page, /class="mc-vm" data-open-person="\+31600000000" data-vm="Hi, this is Demo\.[^"]*" data-vm-head="[0-9:]+ · Voicemail" role="button"/);
+  assert.match(page, /class="mc-row pg-item voicemail" data-row-open role="button" tabindex="0" title="[^"]+" data-vm="Hi, this is Demo\.[^"]*" data-vm-head="[0-9:]+ · Voicemail">/, 'whole row opens the voicemail');
+  assert.match(page, /<div class="mc-vm">“Hi, this is Demo\./, 'preview has no click handler of its own');
+  const row = page.slice(page.indexOf('data-row-open'), page.indexOf('</div></div></div>', page.indexOf('data-row-open')));
+  assert.equal((row.match(/ title="/g) || []).length, 1, 'one tooltip per row');
+  assert.match(page, /closest\('\.mc-row\[data-row-open\]'\)/);
   assert.match(page, /setTab\(d\.vm\?.hist.:/, "voicemail snippet opens on Call history");
   assert.match(page, /hotlineNames\(\)\{if\(true\)return;/, 'demo row is not replaced by the lazy names call');
   const { renderPerson } = await import('../lib/render.js');

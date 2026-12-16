@@ -156,12 +156,12 @@ test('hotline card: names instead of numbers, withheld without voicemail hidden,
     { room: 'vault', start: '2026-12-05T20:00:00', firstName: 'Bo', phone: '0031600000007' },
   ];
   const page = html(calls, 'en', known);
-  assert.match(page, /<div class="mc-ic"> <span class="st-ic st-missed" title="We missed this call"/, "icon first, in its own column");
+  assert.match(page, /<div class="mc-ic"> <span class="st-ic st-missed" role="img" aria-label="We missed this call"/, "icon first, in its own column");
   assert.match(page, />Testa<\/button> <span class="lang st-word">/, "known today: first name, not the number");
   assert.match(page, /<span class="mc-date">today<\/span> · Vault 18:00/);
-  assert.match(page, /<span class="st-ic st-missed called-back" title="We missed this call · we called back"[\s\S]*?>Bo<\/button>/);
+  assert.match(page, /<span class="st-ic st-missed called-back" role="img" aria-label="We missed this call · we called back"[\s\S]*?>Bo<\/button>/);
   assert.match(page, /<span class="mc-date">20-12<\/span> · Architect 19:00 · Alchemist 20:30/, 'next booking day, rooms on one line');
-  assert.match(page, /<span class="st-ic st-answered" title="We answered"[\s\S]*?>\+31 6 00000005<\/button>/, 'unknown number stays a number');
+  assert.match(page, /<span class="st-ic st-answered" role="img" aria-label="We answered"[\s\S]*?>\+31 6 00000005<\/button>/, 'unknown number stays a number');
   assert.equal((page.match(/Unknown number/g) || []).length, 1, 'withheld without voicemail is hidden');
   assert.match(page, /<span class="st-ic st-voicemail" title="Read voicemail"[\s\S]*?Unknown number<\/span> <span class="lang st-word">VOICEMAIL<\/span><\/div><div class="mc-vm">“Hi, we are running late.”/);
   assert.match(page, /st-ic st-missed called-back"[\s\S]*?<span class="lang st-word">CALLED BACK<\/span>/, 'one-word chip like the EN label');
@@ -226,7 +226,7 @@ test('outgoing call from the desk: stored as "we called back" and marks the earl
   const other = await run(kv, { ...out('ended'), call_id: 'o2', caller: { number: '+31209999999' } });
   assert.deepEqual(other, ['ignored:not-desk'], 'outbound calls from other numbers are dropped');
   const html = renderMain(buildModel({ view: resolveView({ room: 'vault' }), now: `${D}T14:00:00`, today: D, tomorrowDate: '2026-12-13', hour: 14, bookings: [], tomorrow: [], shifts: [], notices: [], settings: null, missed: list }));
-  assert.match(html, /st-ic st-outgoing" title="We called back"/);
+  assert.match(html, /st-ic st-outgoing" role="img" aria-label="We called back"/);
 });
 
 test('calls that never rang a phone (IVR announcement, out of hours) are not stored', async () => {
