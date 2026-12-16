@@ -13,6 +13,27 @@ Scope (decisions 16 and 26): a host chat over the "brain of the Beurs" that refe
 5. **Keeping updates for weeks needs a decision from Rik**, because the cockpit rule today is "notices 48 hours, faults 14 days". Proposal: room updates are staff information; keep 8 weeks, with the same fixed filter (no phone, e-mail, link) and delete in OS.
 6. **Biggest unknown: I have not seen the Trello board or how updates really flow.** Three hosts I needed were blocked from this session (Trello, Telegram docs, the Adler KB). What Rik has to arrange is at the bottom.
 
+## Update 2026-12-16: the Trello workspace (from Rik)
+
+Rik shared the workspace (trello.com/w/sherlockedbeurs) and a screenshot of its board list. I still cannot open it from here; this is what the screenshot shows.
+
+Nine boards, not one: **The Vault**, **The Architect**, **The Alchemist**, **General Information**, **Beurs Operations**, **Maintenance**, **Alchemist Upgrades 25'**, **Stock**, **MT private**.
+
+What this changes:
+
+- **The brain is a workspace of boards.** A one-time export is per board (the all-boards export is Premium only), and a sync pulls a list of boards, not one.
+- **Scope must be a fixed list of boards, chosen by Rik.** My proposal: in scope The Vault, The Architect, The Alchemist, General Information, Beurs Operations; to decide Maintenance; out of scope MT private, Stock, Alchemist Upgrades 25'.
+- **MT private makes the bot-user rule a hard requirement.** A read token made by Rik or any workspace member could read MT private. The bot user must be added to the in-scope boards one by one and must not be a workspace member (or MT private must stay a private board that the bot is not on). The cockpit also keeps its own allow-list of board ids, so a board added to the bot by mistake is still ignored.
+- **The room boards map onto the cockpit rooms** (vault, architect, alchemist). The panel can show the cards of the host's own room first and General Information second, without any AI. There is no Brain Fog board here: confirm where the Violin Shop knowledge lives.
+- **Maintenance may already be the room-updates flow.** If captains log faults and fixes there, the Updates feed could read that board (card created or moved to "done") and no `/update` command is needed. That would be simpler than section 3's recommendation. Needs Marcello's or Gunnar's answer.
+
+Extra questions (add to the flow questions):
+
+14. Which boards may hosts see through Mrs. Hudson? Confirm or correct the proposal above.
+15. Maintenance board: who writes on it, and is a card there what a host needs to know ("door sticks, push firmly"), or is it a to-do list for the technician?
+16. On which board is the card "Who do I call?"
+17. Are the boards Workspace-visible or Private (shown next to each board name when it is open)? Is MT private a private board?
+
 ## Findings
 
 Proven = checked against the code, the live vendor docs or a run in this session. Not proven = from memory, third-party pages, or impossible to see from here.
