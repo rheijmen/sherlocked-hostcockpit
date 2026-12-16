@@ -4,7 +4,6 @@ import { html, esc } from '../lib/http.js';
 import { loadModel } from '../lib/load.js';
 import { renderPage, pageHead, bootScreen, streamPage } from '../lib/render.js';
 import { readSettings } from '../lib/settings.js';
-import { fontDemoKey, fontStyle } from '../lib/fonts.js';
 import { pickLang } from '../lib/i18n.js';
 import { FONT_LINK, ICON_LINKS } from '../lib/theme.js';
 import { demoAllowed, demoDeps, POLLED_DEMOS } from '../lib/demo.js';
@@ -17,8 +16,8 @@ function index() {
   const tiles = SPLASH_ORDER.filter((id) => ROOMS[id]).map((id) => [id, ROOMS[id]]).map(([id, r]) => `<a class="tile" href="/${id}" data-room="${id}" style="--accent:${esc(r.accent)}">${esc(r.name)}</a>`).join('');
   // A phone remembers its room: the next visit to / opens it directly. /?kies shows the list again.
   return html(`<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>Host cockpit</title>${ICON_LINKS}${FONT_LINK}<style>body{margin:0;min-height:100vh;background:#000;color:#fff;font-family:"freight-sans-pro",system-ui,sans-serif;padding:1.5rem}
-h1{font-family:"freight-display-pro",Georgia,serif;font-weight:500;color:#daa520;margin:.5rem 0 1rem}p{color:#b8ad9e}
+<title>Host cockpit</title>${ICON_LINKS}${FONT_LINK}<style>body{margin:0;min-height:100vh;background:#000;color:#fff;font-family:"Lato",system-ui,sans-serif;padding:1.5rem}
+h1{font-family:"Playfair Display",Georgia,serif;font-weight:500;color:#daa520;margin:.5rem 0 1rem}p{color:#b8ad9e}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:.75rem;max-width:60rem}
 .tile{display:block;padding:1.1rem 1rem;border:1px solid rgba(170,125,81,.35);border-left:2px solid var(--accent,#daa520);border-radius:.5rem;background:#15110d;color:#fff;text-decoration:none;font-size:1.2rem}
 .tile small{display:block;color:#b8ad9e;font-size:.85rem}img{height:64px;width:auto}</style>
@@ -41,8 +40,7 @@ export async function GET(request) {
   const settings = await (deps.settings || readSettings)().catch(() => null);
   const lang = pickLang(q.get('lang'), settings?.staticTexts?.language, process.env.COCKPIT_LANG);
   const pageP = renderFull(view, q, demo, deps);
-  const fk = fontDemoKey(demo); // previews only (demo is null in production)
-  return new Response(streamPage(pageHead(view.title, lang, fk ? fontStyle(fk) : ''), bootScreen(lang), pageP), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' } });
+  return new Response(streamPage(pageHead(view.title, lang), bootScreen(lang), pageP), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' } });
 }
 
 async function renderFull(view, q, demo, deps) {
@@ -53,5 +51,5 @@ async function renderFull(view, q, demo, deps) {
   // ?demo=ringing shows a fake ringing call, on previews only (never in production), so the live-call look can be
   // checked without a real call. Nothing is stored; /api/live is not polled in demo mode.
   const demoRinging = q.get('demo') === 'ringing' && process.env.VERCEL_ENV !== 'production';
-  return renderPage(model, viewQuery, { fontKey: fontDemoKey(demo), tkAnim: demo === 'typewriter' ? 'b' : 'a', hudson: hudsonEnabled(process.env, demo), hudsonDemo: isDemo(demo), demoRinging, demoVoicemail: demo === 'voicemail', handoverDemo: demo === 'handover' });
+  return renderPage(model, viewQuery, { tkAnim: demo === 'typewriter' ? 'b' : 'a', hudson: hudsonEnabled(process.env, demo), hudsonDemo: isDemo(demo), demoRinging, demoVoicemail: demo === 'voicemail', handoverDemo: demo === 'handover' });
 }

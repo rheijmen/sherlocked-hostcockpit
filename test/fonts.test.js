@@ -1,19 +1,29 @@
-// Font comparison (preview only). Files are self-hosted and open-licensed.
+// Cockpit fonts: Playfair Display + Lato, self-hosted, OFL (Rik, 2026-12-16).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { FONT_PAIRS, fontDemoKey, fontStyle } from '../lib/fonts.js';
+import { FONT_LINK, FONT_FACES, CSS } from '../lib/theme.js';
+import { renderBlockedPage } from '../lib/blocked.js';
+import { isExemptPath } from '../lib/access.js';
 
-test('font demo: three pairs, local woff2 files that exist, OFL licence next to them, nothing from a third party', () => {
-  assert.equal(fontDemoKey('font-b'), 'b'); assert.equal(fontDemoKey('font-x'), null); assert.equal(fontDemoKey(null), null);
-  for (const k of ['a', 'b', 'c']) {
-    const css = fontStyle(k);
-    assert.match(css, /font-display:swap/); assert.match(css, /lining-nums tabular-nums/);
-    assert.doesNotMatch(css, /https?:\/\//, 'no outside server');
-    for (const f of [FONT_PAIRS[k].display, FONT_PAIRS[k].body]) for (const file of Object.values(f.files)) assert.ok(fs.existsSync(`public/brand/fonts/${file}`), file);
-  }
-  for (const n of ['source-serif-4', 'source-sans-3', 'playfair-display', 'lato', 'cormorant-garamond', 'fira-sans']) {
-    assert.match(fs.readFileSync(`public/brand/fonts/${n}-OFL.txt`, 'utf8'), /SIL Open Font License/i, n);
-  }
-  assert.equal(fontStyle('z'), '');
+const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]));
+
+test('fonts: local files only, they exist with their OFL text, no Adobe kit or freight left', async () => {
+  for (const m of FONT_FACES.matchAll(/url\(([^)]+)\)/g)) assert.ok(fs.existsSync(`public${m[1]}`), m[1]);
+  assert.doesNotMatch(FONT_LINK + CSS, /https?:\/\/[^"')]*\.(woff2?|css)|fonts\.googleapis|typekit/);
+  assert.match(FONT_FACES, /font-display:swap/); assert.match(CSS, /--display:"Playfair Display"/); assert.match(CSS, /--body:"Lato"/);
+  assert.match(CSS, /\.g-time,#clock,\.mc-time,\.tleft,\.pc-when,\.phone\{font-variant-numeric:lining-nums tabular-nums\}/);
+  for (const n of ['playfair-display', 'lato']) assert.match(fs.readFileSync(`public/brand/fonts/${n}-OFL.txt`, 'utf8'), /SIL Open Font License/i);
+  for (const f of [...walk('lib'), ...walk('api')].filter((x) => x.endsWith('.js'))) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /typekit|freight-/i, f);
+  assert.equal(fs.readdirSync('public/brand/fonts').filter((f) => f.endsWith('.woff2')).length, 4, 'only the chosen pair');
+});
+
+test('No access page uses the same local fonts, and only font files are reachable outside the gate', async () => {
+  const html = await renderBlockedPage({ ip: '203.0.113.9' }).text();
+  assert.match(html, /<link rel="preload" href="\/brand\/fonts\/lato-latin-400-normal\.woff2"/);
+  assert.match(html, /font-family:"Lato"/);
+  assert.equal(isExemptPath('/brand/fonts/lato-latin-400-normal.woff2'), true);
+  assert.equal(isExemptPath('/brand/fonts/sub/x.woff2'), false);
+  assert.equal(isExemptPath('/brand/other/x'), false);
+  assert.equal(isExemptPath('/api/view'), false);
 });
