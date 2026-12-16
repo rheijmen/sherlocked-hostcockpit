@@ -4,6 +4,7 @@ import { html, esc } from '../lib/http.js';
 import { loadModel } from '../lib/load.js';
 import { renderPage, pageHead, bootScreen, streamPage } from '../lib/render.js';
 import { readSettings } from '../lib/settings.js';
+import { fontDemoKey, fontStyle } from '../lib/fonts.js';
 import { pickLang } from '../lib/i18n.js';
 import { FONT_LINK, ICON_LINKS } from '../lib/theme.js';
 import { demoAllowed, demoDeps, POLLED_DEMOS } from '../lib/demo.js';
@@ -40,7 +41,8 @@ export async function GET(request) {
   const settings = await (deps.settings || readSettings)().catch(() => null);
   const lang = pickLang(q.get('lang'), settings?.staticTexts?.language, process.env.COCKPIT_LANG);
   const pageP = renderFull(view, q, demo, deps);
-  return new Response(streamPage(pageHead(view.title, lang), bootScreen(lang), pageP), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' } });
+  const fk = fontDemoKey(demo); // previews only (demo is null in production)
+  return new Response(streamPage(pageHead(view.title, lang, fk ? fontStyle(fk) : ''), bootScreen(lang), pageP), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' } });
 }
 
 async function renderFull(view, q, demo, deps) {
@@ -51,5 +53,5 @@ async function renderFull(view, q, demo, deps) {
   // ?demo=ringing shows a fake ringing call, on previews only (never in production), so the live-call look can be
   // checked without a real call. Nothing is stored; /api/live is not polled in demo mode.
   const demoRinging = q.get('demo') === 'ringing' && process.env.VERCEL_ENV !== 'production';
-  return renderPage(model, viewQuery, { tkAnim: demo === 'typewriter' ? 'b' : 'a', hudson: hudsonEnabled(process.env, demo), hudsonDemo: isDemo(demo), demoRinging, demoVoicemail: demo === 'voicemail', handoverDemo: demo === 'handover' });
+  return renderPage(model, viewQuery, { fontKey: fontDemoKey(demo), tkAnim: demo === 'typewriter' ? 'b' : 'a', hudson: hudsonEnabled(process.env, demo), hudsonDemo: isDemo(demo), demoRinging, demoVoicemail: demo === 'voicemail', handoverDemo: demo === 'handover' });
 }
