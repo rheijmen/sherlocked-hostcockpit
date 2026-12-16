@@ -22,6 +22,7 @@ Nine boards, not one: **The Vault**, **The Architect**, **The Alchemist**, **Gen
 What this changes:
 
 - **The brain is a workspace of boards.** A one-time export is per board (the all-boards export is Premium only), and a sync pulls a list of boards, not one.
+- **Decided by Rik, 2026-12-16: five boards in scope:** The Vault, The Architect, The Alchemist, General Information, Beurs Operations. Out: MT private, Stock, Alchemist Upgrades 25'. Maintenance stays open until question 15 is answered.
 - **Scope must be a fixed list of boards, chosen by Rik.** My proposal: in scope The Vault, The Architect, The Alchemist, General Information, Beurs Operations; to decide Maintenance; out of scope MT private, Stock, Alchemist Upgrades 25'.
 - **MT private makes the bot-user rule a hard requirement.** A read token made by Rik or any workspace member could read MT private. The bot user must be added to the in-scope boards one by one and must not be a workspace member (or MT private must stay a private board that the bot is not on). The cockpit also keeps its own allow-list of board ids, so a board added to the bot by mistake is still ignored.
 - **The room boards map onto the cockpit rooms** (vault, architect, alchemist). The panel can show the cards of the host's own room first and General Information second, without any AI. There is no Brain Fog board here: confirm where the Violin Shop knowledge lives.
