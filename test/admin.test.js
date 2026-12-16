@@ -364,3 +364,19 @@ test('dynamic route: Vercel-injected ?id=<segment> is not part of the signed pat
     assert.notEqual(d.status, 401, 'DELETE with injected ?id= verifies');
   } finally { console.error = orig; }
 });
+
+test('signedPath: a malformed escape is not the injected id and ends in a normal 401', async () => {
+  const { signedPath } = await import('../lib/admin.js');
+  assert.equal(signedPath(new URL(BASE + '/api/admin/v1/notices/ntc_ABC?id=%E0%A4%A')), '/api/admin/v1/notices/ntc_ABC?id=%E0%A4%A');
+  assert.equal(signedPath(new URL(BASE + '/api/admin/v1/notices/%E0%A4%A?id=x')), '/api/admin/v1/notices/%E0%A4%A?id=x');
+  const { deps } = setup();
+  const path = '/api/admin/v1/notices/ntc_ABC';
+  const ts = Math.floor(NOW / 1000) - 20;
+  const headers = { 'x-cockpit-timestamp': String(ts), 'x-cockpit-actor': 'rik@example.com', 'idempotency-key': randomUUID(),
+    'x-cockpit-signature': signRequest(SECRET, { timestamp: String(ts), method: 'DELETE', path, actor: 'rik@example.com', body: '' }) };
+  const orig = console.error; const ol = console.log; console.error = () => {}; console.log = () => {};
+  try {
+    const r = await handleAdmin(new Request(BASE + path + '?id=%E0%A4%A', { method: 'DELETE', headers }), 'notice', deps);
+    assert.equal(r.status, 401); assert.equal((await r.json()).error.code, 'unauthorized');
+  } finally { console.error = orig; console.log = ol; }
+});
