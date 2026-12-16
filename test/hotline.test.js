@@ -151,7 +151,7 @@ test('number match: +31, 0031 and 06 both ways; other countries 00 <-> +', async
   assert.equal(bookingsForCaller([{ phone: '0031612345678', room: 'vault' }], '+31612345678').length, 1, 'Quinbook 0031 matches Voys +31');
 });
 
-test('Quinbook range: one call per day, all at once (11 after a 429), cached 10 min, one fetch at a time', async () => {
+test('Quinbook range: one call per day, 6 at a time (3 after a 429), cached 10 min, one fetch at a time', async () => {
   let t = 0; const calls = []; let open = 0, peak = 0;
   const fetchImpl = async (url) => {
     if (url.endsWith('/v1/auth/token')) return new Response(JSON.stringify({ access_token: 't', expires_in: 1800 }));
@@ -164,7 +164,7 @@ test('Quinbook range: one call per day, all at once (11 after a 429), cached 10 
     const qb = createQuinbook({ env, fetchImpl, nowMs: () => t });
     const [a, b] = await Promise.all([qb.bookingsInRange('2026-12-05', '2026-12-26'), qb.bookingsInRange('2026-12-05', '2026-12-26')]);
     assert.equal(a.length, 22); assert.equal(a, b, 'one fetch shared');
-    assert.equal(calls.length, 22); assert.equal(peak, 22, 'all days at once');
+    assert.equal(calls.length, 22); assert.equal(peak, 6, 'six at a time');
     t = 9 * 60e3; await qb.bookingsInRange('2026-12-05', '2026-12-26'); assert.equal(calls.length, 22, 'cached for 10 min');
     t = 11 * 60e3; await qb.bookingsInRange('2026-12-05', '2026-12-26'); assert.equal(calls.length, 44, 'fetched again after 10 min');
   } finally { console.log = orig; }
@@ -187,7 +187,7 @@ test('page render never runs the range lookup; the hotline part does', async () 
   } finally { if (prev === undefined) delete process.env.HOST_DESK_NUMBERS; else process.env.HOST_DESK_NUMBERS = prev; }
 });
 
-test('Quinbook range: after a 429 the next lookup runs 11 at a time', async () => {
+test('Quinbook range: after a 429 the next lookup runs 3 at a time', async () => {
   let t = 0; let open = 0, peak = 0, first429 = true;
   const fetchImpl = async (url) => {
     if (url.endsWith('/v1/auth/token')) return new Response(JSON.stringify({ access_token: 't', expires_in: 1800 }));
@@ -201,7 +201,7 @@ test('Quinbook range: after a 429 the next lookup runs 11 at a time', async () =
     await qb.bookingsInRange('2026-12-05', '2026-12-26');
     peak = 0; t = 11 * 60e3;
     await qb.bookingsInRange('2026-12-05', '2026-12-26');
-    assert.ok(peak <= 11, `capped at 11 (peak ${peak})`);
+    assert.ok(peak <= 3, `capped at 3 (peak ${peak})`);
   } finally { console.log = orig; }
 });
 
@@ -265,4 +265,54 @@ test('person card email (Rik, 2026-12-15): nearest booking with an email, mailto
   const { resolveView } = await import('../lib/rooms.js');
   const html = renderMain(buildModel({ view: resolveView({ room: 'vault' }), now: '2026-12-12T18:00:00', today: '2026-12-12', tomorrowDate: '2026-12-13', hour: 18, bookings: rows, tomorrow: [], shifts: [], notices: [], settings: null }));
   assert.doesNotMatch(html, /example\.test/, 'no email on the room cards');
+});
+
+test('Quinbook list call: one retry on 500, then it succeeds; detail calls are not retried', async () => {
+  let n = 0;
+  const fetchImpl = async (url) => {
+    if (url.endsWith('/v1/auth/token')) return new Response(JSON.stringify({ access_token: 't', expires_in: 1800 }));
+    n++;
+    if (n === 1) return new Response('', { status: 500 });
+    return new Response(JSON.stringify({ items: [] }));
+  };
+  const orig = console.error; console.error = () => {};
+  try {
+    const qb = createQuinbook({ env, fetchImpl, nowMs: () => 0 });
+    const rows = await qb.bookingsInRange('2026-12-05', '2026-12-05');
+    assert.deepEqual(rows, []); assert.equal(n, 2, 'retried once');
+  } finally { console.error = orig; }
+});
+
+test('hotline names: near matched every number -> wide skipped; wide failure -> null (page keeps its names)', async () => {
+  const { loadHotline } = await import('../lib/load.js');
+  const { resolveView } = await import('../lib/rooms.js');
+  const now = new Date();
+  const local = (d) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Amsterdam', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(d).replace(' ', 'T');
+  const soon = local(new Date(now.getTime() + 3600e3));
+  let ranged = 0;
+  const missed = async () => [{ kind: 'call', id: 'a', at: now.toISOString(), number: CALLER, status: 'missed' }];
+  const prev = process.env.HOST_DESK_NUMBERS; process.env.HOST_DESK_NUMBERS = '+31200000000';
+  const orig = console.log; console.log = () => {};
+  try {
+    const nearQb = { bookingsForDate: async () => ({ rows: [{ room: 'vault', start: soon, firstName: 'Near', phone: '0031600000001' }] }), bookingsInRange: async () => { ranged++; return []; } };
+    const m = await loadHotline(resolveView({ room: 'vault' }), { deps: { quinbook: nearQb, settings: async () => null, missed } });
+    assert.equal(ranged, 0, 'wide skipped'); assert.equal(m.hotlineComplete, true); assert.equal(m.missed[0].firstName, 'Near');
+    const failQb = { bookingsForDate: async () => ({ rows: [] }), bookingsInRange: async () => { ranged++; throw new Error('Quinbook GET /v2/order HTTP 500'); } };
+    assert.equal(await loadHotline(resolveView({ room: 'vault' }), { deps: { quinbook: failQb, settings: async () => null, missed } }), null);
+    assert.equal(ranged, 1);
+    const nearOnly = await loadHotline(resolveView({ room: 'vault' }), { scope: 'near', deps: { quinbook: failQb, settings: async () => null, missed } });
+    assert.equal(nearOnly.hotlineComplete, false, 'near did not match: the browser goes on to wide');
+  } finally { console.log = orig; if (prev === undefined) delete process.env.HOST_DESK_NUMBERS; else process.env.HOST_DESK_NUMBERS = prev; }
+});
+
+test('hotline client: page memory only, reused while rows are unchanged, wide only when near is incomplete', async () => {
+  const { renderPage } = await import('../lib/render.js');
+  const { buildModel } = await import('../lib/view.js');
+  const { resolveView } = await import('../lib/rooms.js');
+  const page = renderPage(buildModel({ view: resolveView({ room: 'vault' }), now: '2026-12-16T15:00:00', today: '2026-12-16', tomorrowDate: '2026-12-17', hour: 15, bookings: [], tomorrow: [], shifts: [], notices: [], settings: null }), 'room=vault');
+  assert.match(page, /let hlMem=null;const HL_MAX=30\*60\*1000;/);
+  assert.match(page, /if\(hlMem&&hlMem\.sig===sig&&Date\.now\(\)-hlMem\.at<HL_MAX\)\{hlPut\(hlMem\.html\);return;\}/);
+  assert.match(page, /if\(scope==='wide'\|\|j\.complete\)\{hlMem=/);
+  const script = page.slice(page.indexOf('let hlMem'), page.indexOf('hotlineNames();', page.indexOf('let hlMem')));
+  assert.doesNotMatch(script, /localStorage|sessionStorage/);
 });

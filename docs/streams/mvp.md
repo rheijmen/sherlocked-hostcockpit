@@ -234,3 +234,11 @@ Run tests: `npm test` (fake data only).
 - Tomorrow label: "Tomorrow · Host: <name> <start>" from the L1nda roster (tomorrow's first shift), envelope on the
   home room. Last hour of today's last shift: quiet "Leave a note for tomorrow's host?" link under the label.
 - Defaults not yet confirmed by Rik; easy to change in lib/handover.js (window, TTL, max) and render.js (label).
+
+## Hotline names: fewer range lookups (2026-12-16)
+
+- Client keeps the last named hotline card in page memory (never storage) and reuses it after a refresh while the
+  rows are unchanged, max 30 min. Near first; wide only when near missed a number (server also skips it then).
+- Wide failure: /api/view?part=hotline returns hotline:null, the page keeps what it shows.
+- Quinbook range: 6 list calls at a time (3 after a 429); one retry after 500 ms on 500/502/503 for list calls.
+- Log lines: {"integration":"hotline","step":"names-wide",...} (with skipped / failed), and the quinbook range-lookup line.

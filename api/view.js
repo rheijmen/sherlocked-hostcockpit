@@ -24,7 +24,7 @@ export async function GET(request) {
   }
   if (q.get('part') === 'hotline') {
     const m = await loadHotline(view, { lang: q.get('lang'), scope: q.get('scope') === 'near' ? 'near' : 'wide' }).catch(() => null);
-    return json({ hotline: m ? renderHotline(m) : null });
+    return json({ hotline: m ? renderHotline(m) : null, complete: !!m?.hotlineComplete });
   }
   const model = await loadModel(view, { lang: q.get('lang'), deps });
   return json({ html: renderMain(model), notices: renderNotices(model.notices, model.lang), quinbookOk: !model.errors.quinbook });
