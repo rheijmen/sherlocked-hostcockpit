@@ -2,6 +2,8 @@
 
 Status: discovery done 2026-12-15. Step 1 (panel with Updates and Search, no AI) built on 2026-12-16 with demo data after decision 29, see "Step 1 build". Nothing deployed by this stream, no bot added anywhere, no real chat or board content read.
 
+**Parked by Rik, 2026-12-16:** "We do not want to deploy this because the content is not yet there. This is a project in its own right." No further deploys or promotions of Mrs. Hudson. The drawer work (PR #10) is not to be promoted. Mrs. Hudson continues as its own project, starting with the content (the Trello boards, who maintains them, how updates flow), not with more interface. State at parking: commit 117a180 is in production with the panel switched off (`HUDSON_ENABLED` not set); the orchestrator reported `HUDSON_CAPTURE=1` set in production, to be confirmed and decided by Rik.
+
 Scope (decisions 16 and 26): a host chat over the "brain of the Beurs" that refers to Trello cards, shows the latest room updates, and now and then offers a prompt bubble.
 
 ## Short version
