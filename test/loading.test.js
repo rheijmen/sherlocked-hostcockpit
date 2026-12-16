@@ -78,3 +78,9 @@ test('refresh failure: access gate has its own line, one quick retry, wake-up re
   assert.match(page, /addEventListener\('pageshow',wake\);window\.addEventListener\('online',wake\)/);
   assert.match(page, /setInterval\(refresh,5\*60\*1000\)/, '5-min timer unchanged');
 });
+
+test('person modal: voicemail transcript large and never clamped; Call history scrolls under fixed tabs', async () => {
+  const { CSS } = await import('../lib/theme.js');
+  assert.match(CSS, /\.mc-vm\.pc-vm\{font-size:1\.35rem;[^}]*-webkit-line-clamp:none/);
+  assert.match(CSS, /#tel\.person #tel-pane-hist:not\(\[hidden\]\)\{flex:1;min-height:0;overflow-y:auto/);
+});
