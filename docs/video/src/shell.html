@@ -3,11 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>video shell</title>
-<!-- The cockpit's own fonts (Freight). When the host is not reachable the fallbacks below are used. -->
-<link rel="stylesheet" href="https://use.typekit.net/xtx0tcx.css">
+<!-- The cockpit's own fonts (Playfair Display and Lato, self-hosted in public/brand/fonts), served by the recording server. -->
 <link rel="stylesheet" href="/__fonts.css">
 <style>
-  :root { --gold:#daa520; --ivory:#f3efe6; --serif:"freight-display-pro", Georgia, serif; --sans:"freight-sans-pro", system-ui, sans-serif; }
+  :root { --gold:#daa520; --ivory:#f3efe6; --serif:"Playfair Display", ui-serif, Georgia, serif; --sans:"Lato", ui-sans-serif, system-ui, sans-serif; }
   * { box-sizing:border-box; }
   html, body { margin:0; width:1536px; height:864px; overflow:hidden; background:#000; color:var(--ivory); font-family:var(--sans); }
   /* The cockpit as the room computer shows it: full width, the top 778 CSS px (the recording is scaled 1.25x to 1920x1080). The band below carries the subtitles. */

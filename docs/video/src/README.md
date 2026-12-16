@@ -1,6 +1,6 @@
 # Introduction video: sources
 
-Run `./run.sh` (optionally `OUT=... FONT_DIR=... ./run.sh`). It starts the recording server, records, and stops the server.
+Run `./run.sh` (optionally `OUT=... ./run.sh`). It starts the recording server, records, and stops the server.
 
 | File | What |
 |---|---|
@@ -32,15 +32,13 @@ and jumps to Friday 10:12 for the handover note. The server and the page share o
 small script in the page head that shifts `Date`.
 
 ## Fonts
-The cockpit asks for `freight-display-pro` (headings) and `freight-sans-pro` (text) from a web-font kit
-(`use.typekit.net/xtx0tcx.css`). From the recording session that kit answered 404, so the page falls back to
-whatever serif and sans the machine has (here Liberation Serif and Inter). `FONT_DIR` lets the server serve local,
-licensed font files instead (never in git); today it knows the Freight Big Pro file names, which Rik rejected as a
-screen font (2026-12-16). With Freight Display Pro and Freight Sans Pro files, add their names to `FACES` in `server.mjs`.
+Since 6b53e0e the cockpit uses Playfair Display (titles) and Lato (text), self-hosted in `public/brand/fonts`
+(SIL OFL). The recording server serves those files as the product does, and the shell (subtitles, title, cold open,
+OS and end card) loads the same two families from them. No third-party font request. Earlier cuts: v1 used Freight
+Big Pro files from Rik, v2 the container's fallback fonts, because the old Adobe kit was gone.
 
 ## Known differences from the live cockpit
 - All names, numbers, bookings, calls, voicemail, notices and contacts are made up. The hotline number shows as 020 000 0000.
-- Fallback fonts instead of Freight Display Pro and Freight Sans Pro (see Fonts).
 - The page is recorded at 1536x864 CSS pixels, scaled 1.25x, so the text is readable in a video. The bottom 86 pixels are the subtitle band.
 - The handover note is shown the next morning by switching the fake clock; the live page keeps it in the store for 48 hours.
 

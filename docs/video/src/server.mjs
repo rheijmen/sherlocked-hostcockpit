@@ -14,6 +14,7 @@ import { DEFAULT_ROOMS } from '../../../lib/game-messages.js';
 import { checkNote, handoverNotice, publicNote } from '../../../lib/handover.js';
 import { samePhone, normalisePhone } from '../../../lib/phone.js';
 import { t } from '../../../lib/i18n.js';
+import { FONT_FACES } from '../../../lib/theme.js';
 import * as F from './fixture.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -28,13 +29,6 @@ const setDay = (d) => { state.day = d; offset = Date.parse(F.CLOCK[d]) - Date.no
 setDay(1);
 const fakeNow = () => new Date(Date.now() + offset);
 const day1Start = Date.parse(F.CLOCK[1]);
-
-// Optional local fonts for the recording (FONT_DIR, not in git): licensed files the owner supplies, served only by this
-// server. Without FONT_DIR the page falls back as it does when the web-font kit is unreachable.
-const FONT_DIR = process.env.FONT_DIR && fs.existsSync(process.env.FONT_DIR) ? process.env.FONT_DIR : null;
-const FACES = [['Freight-Big-Pro-Light.otf', '300'], ['Freight-Big-Pro-Book.otf', '400 600'], ['Freight-Big-Pro-Black.otf', '700 900']];
-const fontCss = () => (FONT_DIR ? FACES.filter(([f]) => fs.existsSync(path.join(FONT_DIR, f)))
-  .map(([f, w]) => `@font-face{font-family:"freight-display-pro";src:url("/__fonts/${f}") format("opentype");font-weight:${w};font-style:normal;font-display:block}`).join('') : '');
 
 // The page's own Date follows the fake clock, so countdowns, the clock and "due" game messages match the fixture.
 const datePatch = () => `<script>(()=>{const R=Date,off=${offset};class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off);}static now(){return R.now()+off;}}window.Date=D;})();</script>`;
@@ -76,7 +70,7 @@ function person(raw) {
   return { number, firstName: bookings.find((b) => !b.past)?.firstName || bookings.at(-1)?.firstName || null, email: null, bookings, qbError: false, history, caller: history.length > 0, searching: false };
 }
 
-const TYPES = { '.png': 'image/png', '.ico': 'image/x-icon', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.html': 'text/html; charset=utf-8' };
+const TYPES = { '.png': 'image/png', '.ico': 'image/x-icon', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.html': 'text/html; charset=utf-8', '.woff2': 'font/woff2' };
 const json = (res, body, status = 200) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
 const readBody = (req) => new Promise((ok) => { let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => { try { ok(JSON.parse(b || '{}')); } catch { ok({}); } }); });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -93,16 +87,12 @@ http.createServer(async (req, res) => {
       return json(res, { ...state, now: localNow(fakeNow()) });
     }
     if (p === '/__shell') { res.writeHead(200, { 'content-type': TYPES['.html'] }); return res.end(fs.readFileSync(path.join(here, 'shell.html'))); }
-    if (p === '/__fonts.css') { res.writeHead(200, { 'content-type': 'text/css' }); return res.end(fontCss()); }
-    if (p.startsWith('/__fonts/') && FONT_DIR) {
-      const f = path.join(FONT_DIR, path.basename(p));
-      if (fs.existsSync(f)) { res.writeHead(200, { 'content-type': 'font/otf' }); return res.end(fs.readFileSync(f)); }
-    }
+    if (p === '/__fonts.css') { res.writeHead(200, { 'content-type': 'text/css' }); return res.end(FONT_FACES); } // the cockpit's own fonts, for the shell
     const roomId = p.slice(1);
     if (ROOMS[roomId]) {
       const view = resolveView({ room: roomId });
       res.writeHead(200, { 'content-type': TYPES['.html'], 'cache-control': 'no-store' });
-      res.write(pageHead(view.title, 'en').replace('<head>', `<head>${datePatch()}<style>${fontCss()}</style>`) + bootScreen('en'));
+      res.write(pageHead(view.title, 'en').replace('<head>', `<head>${datePatch()}`) + bootScreen('en'));
       await wait(state.bootDelay); // the real page waits on Quinbook here; the staged loading texts show meanwhile
       const page = renderPage(model(view), `room=${roomId}`, { tkAnim: 'a', hudson: false });
       return res.end(`<script>document.getElementById('boot')?.remove()</script>${page.slice(page.indexOf('<body>') + 6)}`);
