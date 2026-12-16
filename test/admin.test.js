@@ -262,7 +262,7 @@ test('game messages (A.15): GET built-in, PUT with version check, validation, fa
   const gb = await g.json();
   assert.equal(gb.source, 'builtin'); assert.equal(gb.version, 0);
   assert.equal(gb.gameMessages.rooms.vault.length, 4);
-  assert.deepEqual(gb.placeholders, ['start_time', 'team_codename']);
+  assert.deepEqual(gb.placeholders, ['start_time', 'meet_time', 'team_codename']);
   const room = [{ id: 'invite', label: 'Invite', text: 'Be there at {start_time}.', whenText: '', timing: { type: 'before_start', minutes: 45 }, requires: [] }];
   const body = JSON.stringify({ version: 0, gameMessages: { rooms: { vault: room } } });
   const ok = await handleAdmin(req('PUT', '/api/admin/v1/game-messages', { body, idem: randomUUID(), ts: Math.floor(NOW / 1000) - 1 }), 'game-messages', deps);

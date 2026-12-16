@@ -86,3 +86,19 @@ test('texts from OS reach the page; "<" cannot break out of the script', () => {
   assert.match(page, /const GM=\{"vault":\[\{"id":"a","label":"Hello","text":"Hi \\u003c\/script>\\u003cb>x\\u003c\/b> at \{start_time\}"/);
   assert.doesNotMatch(page, /Hi <\/script>/);
 });
+
+test('{meet_time}: Vault invite says start + 3 on a normal day, the start on a Turbo day; other rooms unaffected', async () => {
+  const { DEFAULT_ROOMS, gmFill, gmMeet } = await import('../lib/game-messages.js');
+  const vault = DEFAULT_ROOMS.vault;
+  const invite = vault.find((m) => m.id === 'invite');
+  assert.match(invite.text, /\{meet_time\} precisely/);
+  assert.equal(gmMeet(vault, false), 3); assert.equal(gmMeet(vault, true), 0);
+  assert.match(gmFill(invite, '2026-12-16T14:00:00', '', gmMeet(vault, false)), /at 14:03 precisely/);
+  assert.match(gmFill(invite, '2026-12-19T13:30:00', '', gmMeet(vault, true)), /at 13:30 precisely/);
+  assert.match(gmFill(invite, '2026-12-16T23:58:00', '', gmMeet(vault, false)), /at 00:01 precisely/);
+  const alch = DEFAULT_ROOMS.alchemist;
+  assert.equal(gmMeet(alch, false), 0, 'no after_start message: meet = start');
+  assert.match(gmFill(alch[0], '2026-12-16T14:00:00', '', gmMeet(alch, false)), /Beursplein 1 at 14:00/);
+  assert.equal(gmMeet(DEFAULT_ROOMS.architect, false), 0);
+  assert.match(gmFill({ text: 'Start {start_time}, meet {meet_time}' }, '2026-12-16T14:00:00', '', 3), /Start 14:00, meet 14:03/);
+});
