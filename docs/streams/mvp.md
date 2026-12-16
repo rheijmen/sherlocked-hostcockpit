@@ -209,3 +209,4 @@ Run tests: `npm test` (fake data only).
   link (room PCs have no Telegram). url opens in a new tab.
 - Narrow screen (<=700 px): only the first row plus the link.
 - Preview demo: ?demo=contacts (fake rows, carried in polls).
+- Decision 27: "Open in Trello" button next to the block title (also on the old On call card) from staticTexts.contactsUrl (https, trello.com only). Not repeated in the All contacts modal. Demo URL https://trello.com/c/demo.
