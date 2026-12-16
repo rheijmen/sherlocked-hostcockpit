@@ -104,3 +104,26 @@ test('turbo day: label, turbo host and resetter on Vault and Architect only; gam
   const [row] = toRows({ iOrder: 1, customer: {} }, { items: [{ iEvent: 12770, quantity: 4, slotStart: `${S}T18:00:00`, slotEnd: `${S}T19:00:00`, iEventSlot: 9 }] }, S);
   assert.equal(row.end, `${S}T19:20:00`, 'Vault game is 80 minutes');
 });
+
+test('shift change-over: both hosts during the overlap, the staying host is "the" host; midnight end', () => {
+  const sh = [
+    { room: 'vault', firstName: 'Aaron', date: D, start: `${D}T09:15:00`, end: `${D}T18:00:00` },
+    { room: 'vault', firstName: 'Alessandra', date: D, start: `${D}T17:30:00`, end: '2026-12-13T00:00:00' },
+    { room: 'architect', firstName: 'Dalia', date: D, start: `${D}T09:15:00`, end: `${D}T18:00:00` },
+    { room: 'architect', firstName: 'Guido', date: D, start: `${D}T17:30:00`, end: '2026-12-13T00:00:00' },
+  ];
+  const before = hostsFor(sh, 'vault', `${D}T17:00:00`);
+  assert.deepEqual(before.current.map((s) => s.firstName), ['Aaron']); assert.equal(before.next.firstName, 'Alessandra');
+  const during = hostsFor(sh, 'vault', `${D}T17:40:00`);
+  assert.deepEqual(during.current.map((s) => s.firstName), ['Aaron', 'Alessandra']);
+  assert.equal(during.now.firstName, 'Alessandra', 'the staying host'); assert.equal(during.next, null);
+  const after = hostsFor(sh, 'vault', `${D}T18:00:00`);
+  assert.deepEqual(after.current.map((s) => s.firstName), ['Alessandra']);
+  assert.equal(hostsFor(sh, 'vault', `${D}T23:59:00`).now.firstName, 'Alessandra');
+  assert.equal(hostsFor(sh, 'vault', '2026-12-13T00:00:00').now, null, 'shift ending at midnight is over at 00:00');
+  const m = buildModel({ view: resolveView({ room: 'architect' }), now: `${D}T17:40:00`, today: D, tomorrowDate: '2026-12-13', hour: 17, bookings: [], tomorrow: [], shifts: sh, notices: [], settings: null });
+  assert.deepEqual(m.greeting.names, ['Dalia', 'Guido']);
+  const html = renderMain(m);
+  assert.match(html, /[Hh]ost now: <span class="host-leaving">Dalia<\/span> <span class="dim">until 18:00<\/span> · <span class="host-plain">Guido<\/span> <span class="dim">until 00:00<\/span>/);
+  assert.match(html, /Host: <span class="host-plain">Aaron, Alessandra<\/span>/, 'side card lists both');
+});
