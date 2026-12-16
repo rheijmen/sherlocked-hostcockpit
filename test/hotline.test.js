@@ -316,3 +316,21 @@ test('hotline client: page memory only, reused while rows are unchanged, wide on
   const script = page.slice(page.indexOf('let hlMem'), page.indexOf('hotlineNames();', page.indexOf('let hlMem')));
   assert.doesNotMatch(script, /localStorage|sessionStorage/);
 });
+
+test('Quinbook range: person card asks 11 at a time, background 6; identical lookups share one fetch', async () => {
+  let open = 0, peak = 0, calls = 0;
+  const fetchImpl = async (url) => {
+    if (url.endsWith('/v1/auth/token')) return new Response(JSON.stringify({ access_token: 't', expires_in: 1800 }));
+    calls++; open++; peak = Math.max(peak, open); await new Promise((r) => setTimeout(r, 2)); open--;
+    return new Response(JSON.stringify({ items: [] }));
+  };
+  const orig = console.log; console.log = () => {};
+  try {
+    const qb = createQuinbook({ env, fetchImpl, nowMs: () => 0 });
+    await Promise.all([qb.bookingsForPhone('+31600000001', '2026-12-05', '2026-12-26'), qb.bookingsForPhone('+31600000002', '2026-12-05', '2026-12-26')]);
+    assert.equal(peak, 11, 'person card: 11 at a time'); assert.equal(calls, 22, 'two person cards, one shared fetch');
+    const qb2 = createQuinbook({ env, fetchImpl, nowMs: () => 0 }); peak = 0;
+    await qb2.bookingsInRange('2026-12-05', '2026-12-26');
+    assert.equal(peak, 6, 'background: 6 at a time');
+  } finally { console.log = orig; }
+});
