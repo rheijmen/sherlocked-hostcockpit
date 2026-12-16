@@ -10,6 +10,7 @@ A read-only start page on each Sherlocked Beurs room computer. Read `README.md` 
 
 - Read-only toward every source system (Quinbook, L1nda, Voys). Never write, cancel, edit or send anything in them.
 - Store nothing about customers beyond about 48 hours, and only for the notices bar, host desk hotline calls (missed and answered) and voicemail transcripts. Bookings are read live; keep no copy. (Rik, 2026-12-11)
+- Room updates for Mrs. Hudson are staff information about a room, never customer data: no guest names (not even first names), no phone number, e-mail or link. They may be kept up to 8 weeks and are shown at once, with delete afterwards by management. (Rik, 2026-12-16)
 - Show minimal customer data: first name and phone for today's bookings. Exception: the person card of a caller may show that number's bookings from 7 days back to upcoming (name, room, date/time, Quinbook link); the hotline list and person card may show the booker's first and last name when known (Rik, 2026-12-11). The person card (only there) may also show the booker's email as a mailto link when Quinbook has it, read live and never stored (Rik, 2026-12-15). No revenue, no counts across days. (Rik, 2026-12-11)
 - Access: IP whitelist of the two fixed Beurs IPs plus an admin login from elsewhere. Do not ship an open URL.
 - Polling about every 5 minutes. Quinbook webhooks are not enabled on our account.
