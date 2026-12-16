@@ -332,3 +332,35 @@ test('game messages: a refused Edge Config write returns a clear 503 and keeps t
   assert.equal(stored.version, 4, 'previous copy untouched');
   assert.equal(await kv.get('game_messages:latest'), null, 'nothing remembered as latest');
 });
+
+test('dynamic route: Vercel-injected ?id=<segment> is not part of the signed path; anything else still is', async () => {
+  const { signedPath } = await import('../lib/admin.js');
+  const u = (s) => new URL(BASE + s);
+  assert.equal(signedPath(u('/api/admin/v1/notices/ntc_ABC?id=ntc_ABC')), '/api/admin/v1/notices/ntc_ABC');
+  assert.equal(signedPath(u('/api/admin/v1/notices/ntc_ABC?x=1&id=ntc_ABC')), '/api/admin/v1/notices/ntc_ABC?x=1');
+  assert.equal(signedPath(u('/api/admin/v1/notices/ntc_ABC?id=ntc_OTHER')), '/api/admin/v1/notices/ntc_ABC?id=ntc_OTHER');
+  assert.equal(signedPath(u('/api/admin/v1/notices?status=all')), '/api/admin/v1/notices?status=all');
+
+  const { deps } = setup();
+  const n = await createNotice({ text: 'Delete me', rooms: [], priority: 'normal' }, { kv: deps.kv, nowMs: NOW, actor: 'rik@example.com' }).catch(() => null);
+  const id = n?.id || n?.notice?.id;
+  assert.ok(id, 'notice created');
+  const signedReq = (method, clientPath, servedUrl, { body = '', ts, extraSign } = {}) => {
+    const headers = { 'x-cockpit-timestamp': String(ts), 'x-cockpit-actor': 'rik@example.com', 'idempotency-key': randomUUID(),
+      'x-cockpit-signature': signRequest(SECRET, { timestamp: String(ts), method, path: extraSign || clientPath, actor: 'rik@example.com', body }) };
+    if (body) headers['content-type'] = 'application/json';
+    return new Request(BASE + servedUrl, { method, headers, body: body || undefined });
+  };
+  const path = `/api/admin/v1/notices/${id}`;
+  const orig = console.error; console.error = () => {};
+  try {
+    const p = await handleAdmin(signedReq('PATCH', path, `${path}?id=${id}`, { body: JSON.stringify({ text: 'Edited' }), ts: Math.floor(NOW / 1000) - 10 }), 'notice', deps);
+    assert.notEqual(p.status, 401, 'PATCH with injected ?id= verifies');
+    const bad = await handleAdmin(signedReq('DELETE', path, `${path}?id=ntc_OTHER`, { ts: Math.floor(NOW / 1000) - 11 }), 'notice', deps);
+    assert.equal(bad.status, 401, 'a different ?id= value is still signed and fails');
+    const extra = await handleAdmin(signedReq('DELETE', path, `${path}?id=${id}&x=1`, { ts: Math.floor(NOW / 1000) - 12 }), 'notice', deps);
+    assert.equal(extra.status, 401, 'an extra parameter the client did not sign fails');
+    const d = await handleAdmin(signedReq('DELETE', path, `${path}?id=${id}`, { ts: Math.floor(NOW / 1000) - 13 }), 'notice', deps);
+    assert.notEqual(d.status, 401, 'DELETE with injected ?id= verifies');
+  } finally { console.error = orig; }
+});
