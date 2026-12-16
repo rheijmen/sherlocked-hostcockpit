@@ -21,7 +21,7 @@ Built for a preview with demo data. Off in production unless switched on.
 |---|---|---|
 | Pill "Mrs. Hudson" with a count of unseen updates (last 14 days) | `lib/hudson.js` | Built, checked in a browser |
 | Shift-start bubble: once per host per day per computer, at page load or when "Host now" changes; folds after 20 s; hidden while the hotline rings; never on narrow screens | `lib/hudson.js` | Built, checked in a browser (host change simulated) |
-| Panel on the right, tabs Updates and Search, Ask shown as "coming later" and disabled; on wide screens the page shifts left so the bookings stay visible | `lib/hudson.js` | Built, checked at 1280 and 390 wide |
+| Panel as a drawer over the page (Rik, 2026-12-16: overlay, the page must not shrink). Slides in from the right, a light scrim (black at 35%) behind it, closes with Close, Esc, a click outside, and by itself when the desk phone rings. Tabs Updates and Search, Ask shown as "coming later" and disabled | `lib/hudson.js` | Built, checked at 1280 and 390 wide: booking cards keep the same position and width |
 | Search: keywords over a snapshot (title, first lines, board, list, link), own room first, max 8 | `lib/hudson.js`, `GET /api/hudson?view=&q=` | Built, tested |
 | Updates per room plus "all rooms", newest first, 8-week window, fixed notice rules applied | `lib/hudson.js`, `GET /api/hudson?view=` | Built, tested |
 | Snapshot builder from a Trello board export, five boards in scope only, phone numbers and e-mail addresses stripped | `snapshotFromBoard` in `lib/hudson.js` | Built and tested on invented boards; not connected to anything |

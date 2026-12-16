@@ -150,3 +150,13 @@ test('API: switched on in production without a source gives empty lists, not dem
   assert.deepEqual((await call('view=vault&q=door', env)).body.results, []);
   assert.deepEqual((await call('view=vault&demo=hudson&q=door', env)).body.results, [], 'the demo flag adds nothing in production');
 });
+
+test('the panel is a drawer over the page: a scrim, and no rule that resizes or moves the page', async () => {
+  const { HUDSON_CSS } = await import('../lib/hudson.js');
+  const page = renderPage(model(), 'room=vault', { hudson: true });
+  assert.ok(page.includes('id="hud-scrim" hidden'));
+  assert.ok(!/hud-open|(^|[},])\s*(body|main|#main)\b/m.test(HUDSON_CSS), 'opening the drawer must not change the page layout');
+  assert.match(HUDSON_CSS, /prefers-reduced-motion:reduce\)\{#hud-panel\{animation:none/);
+  const z = (id) => Number(HUDSON_CSS.match(new RegExp(`#${id}\\{[^}]*z-index:(\\d+)`))[1]);
+  assert.ok(z('hud-panel') > z('hud-scrim') && z('hud-scrim') > 21, 'above the feedback floater (20, 21)');
+});
