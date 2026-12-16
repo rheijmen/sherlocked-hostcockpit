@@ -127,6 +127,7 @@ function chunksOf(text, seconds) {
     // ---- 0 · title ----
     await wait(700);
     await say("c0-title");
+    await say("c0-os", () => V("sub", "titlecard", "Part of Sherlocked OS"));
 
     // ---- 1 · one page ----
     await say("c1-open", async () => {

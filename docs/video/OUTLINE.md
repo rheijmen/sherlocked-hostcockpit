@@ -1,6 +1,6 @@
 # Introduction video: the host desk cockpit
 
-Status: outline, waiting for Rik's approval (2026-12-16). Owner: the `video` stream (branch `stream/video`, briefing decision 35).
+Status: outline approved by Rik on 2026-12-16; first cut v1 (no voice) sent to him the same day. Owner: the `video` stream (branch `stream/video`, briefing decision 35).
 Nothing is recorded and no credits are spent before Rik says yes.
 
 ## Goal
@@ -62,3 +62,28 @@ Made-up data in the picture: host first names (for example Robin, Noor, Sam, Jes
 3. Rooms: The Vault is the lead example. Show a second room briefly? Proposal: ten seconds of The Alchemist (its own colour, its own invite text) to show every room has its own page. The Architect and Brain Fog have no game messages yet.
 4. Voice: the same ElevenLabs voice as the sales shop video ("Harriet - British Actress")? Estimate: about 2,500 to 3,000 credits for the first full version; nothing is generated before the first cut is approved.
 5. Title line: "Your shift, on one screen." or Rik's own line.
+
+## Rik's answers (2026-12-16)
+- Outline and the five proposals: approved ("Akkoord met voorstellen"). So: English only; the outlook line "More is on the way: faster ways to stay up to date on your room, and to report a problem"; ten seconds of The Alchemist as second room; the voice "Harriet - British Actress" after the first cut is approved; the title "Your shift, on one screen."
+- Added by Rik: explain Sherlocked OS. It is an operating system in the real sense: the base layer that is taken care of, with the creative delivery running on top like apps, and a different face for each group of users. Line chosen by Rik ("the 14 second is great"): see cue `c0-os` in `VOICEOVER.md`.
+- Fonts: Rik supplied Freight Big Pro files for the recording (not in git).
+
+## First cut v1 (2026-12-16, no voice)
+3 min 37 s, 1920x1080, English subtitles in a band under the picture, no audio. Sources in `src` (see its README), script in `VOICEOVER.md`, subtitles in `subtitles-v1.srt`. The MP4 (17.6 MB) is sent to Rik as a file, not in git.
+
+What changed against the chapter table above:
+- Length 3:37 instead of about 3:05. A first take with the full outline text ran 3:51; the script was shortened, and the Sherlocked OS line added about 20 seconds. The timing is an estimate (15 characters per second) until the voice exists.
+- New cue after the title: Sherlocked OS, on the title card with "Part of Sherlocked OS".
+- Chapter 1 shows the four sources one by one with a gold ring and a label (Quinbook, Roster, Host desk phone, Team messages).
+- Chapter 2 also clicks The Architect, and shows "To pay on arrival" on a card without naming it.
+- Chapter 3: the tab is called "Game", not "Game messages". Shown: the four steps, the invite with 15:33 for a 15:30 start, the QR code, the SMS/WhatsApp switch, the codename typed into step 4, then The Alchemist's invite.
+- Chapter 4: the incoming call shows the booker's first name because the number matches a booking of today. "Send message" is not opened; "Call now" is.
+- Chapter 5: the notice detail and the handover note use made-up staff text; the next morning is a cut with a title card "The next morning".
+- Chapter 6: one sentence; the full contact list is not opened, "Open in Trello" is highlighted and not clicked.
+- Chapter 7: the three questions appear as large lines over the page, then a short feedback is typed and sent (no mail leaves the recording).
+- The picture is the page at 1.25x so the text can be read; the subtitles sit in a band below it, not over the page.
+
+Not proven or still open:
+- The pace of the real voice; the length will move with it.
+- The hotline number in the picture is made up (020 000 0000). The real desk number could be shown if Rik wants it.
+- Body text is not Freight Sans (not supplied).

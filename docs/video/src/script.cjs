@@ -5,6 +5,7 @@ const C1 = "1 · One page for your shift", C2 = "2 · Your room at a glance", C3
   C4 = "4 · The host desk phone", C5 = "5 · Messages for the team", C6 = "6 · Who to contact", C7 = "7 · Your turn";
 module.exports = [
   { id: "c0-title", chapter: "", text: "Everything you need for your shift, on one screen." },
+  { id: "c0-os", chapter: "", text: "The cockpit is part of Sherlocked OS, our operating system. Like the one on your phone, it is the layer underneath that simply has to work, so that what runs on top can shine: our rooms, and the experience we give our guests. It has a different face for everyone who uses it. This one is yours." },
 
   { id: "c1-open", chapter: C1, text: "This is the host desk cockpit. It opens by itself on your room computer." },
   { id: "c1-hub", chapter: C1, text: "One page brings together what used to live in four places." },
