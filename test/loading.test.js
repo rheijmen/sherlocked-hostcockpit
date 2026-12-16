@@ -1,0 +1,51 @@
+// Part 1 of 2026-12-16: staged loading, streamed first load, date next to the clock, voicemail opens Call history,
+// notice change animation. Fake data only.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { streamPage, pageHead, bootScreen, loaderHtml, dayDate, renderPage } from '../lib/render.js';
+import { buildModel } from '../lib/view.js';
+import { resolveView } from '../lib/rooms.js';
+
+const read = async (stream, until) => {
+  const r = stream.getReader(); const dec = new TextDecoder(); const parts = [];
+  for (;;) { const { value, done } = await r.read(); if (done) break; parts.push(dec.decode(value)); if (until && parts.length >= until) break; }
+  return parts;
+};
+
+test('first load: head and loading screen go out before the page is ready, then the page replaces it', async () => {
+  let resolve; const pageP = new Promise((r) => { resolve = r; });
+  const s = streamPage(pageHead('The Vault', 'en'), bootScreen('en'), pageP);
+  const [first] = await read(s, 1).then((x) => x);
+  assert.match(first, /^<!doctype html><html lang="en">/);
+  assert.match(first, /<div id="boot" class="boot">[\s\S]*Looking up your bookings\.\.\./);
+  assert.match(first, /Hmm, this is taking a little longer\./);
+  const s2 = streamPage(pageHead('The Vault', 'nl'), bootScreen('nl'), Promise.resolve('<!doctype html><html><head></head><body><main id="main">ok</main></body></html>'));
+  const all = (await read(s2)).join('');
+  assert.match(all, /Even je boekingen opzoeken/);
+  assert.match(all, /getElementById\('boot'\)\?\.remove\(\)<\/script><main id="main">ok<\/main>/);
+  assert.equal((all.match(/<body>/g) || []).length, 1, 'one body tag');
+  resolve('<body>x</body>');
+  const s3 = streamPage('h', '<body>', Promise.reject(new Error('boom')));
+  const orig = console.log; console.log = () => {};
+  try { assert.match((await read(s3)).join(''), /Could not load bookings[\s\S]*href="\/refresh"/, 'never a blank page'); } finally { console.log = orig; }
+});
+
+test('staged loader markup and texts, EN and NL', () => {
+  assert.match(loaderHtml('ldPerson'), /data-ld="ldPerson"[\s\S]*class="ld-dots"[\s\S]*Looking up this number in Quinbook/);
+  assert.equal(dayDate('2026-12-16', 'en'), 'Wed 16 Dec');
+  assert.equal(dayDate('2026-12-16', 'nl'), 'wo 16 dec');
+});
+
+test('page: date left of the clock, voicemail data on the snippet, typewriter only on request', () => {
+  const D = '2026-12-16';
+  const vm = { kind: 'voicemail', id: 'v1', at: `${D}T13:05:00.000Z`, number: '+31600000000', transcript: 'First line.\nSecond line.' };
+  const m = buildModel({ view: resolveView({ room: 'vault' }), now: `${D}T15:00:00`, today: D, tomorrowDate: '2026-12-17', hour: 15, bookings: [], tomorrow: [], shifts: [], notices: [], settings: null, missed: [vm], hotline: '+31500000000' });
+  const page = renderPage(m, 'room=vault');
+  assert.match(page, /<span class="today-date" id="today-date">Wed 16 Dec<\/span><span id="clock">/);
+  assert.match(page, /data-vm="First line\.\nSecond line\." data-vm-head="[0-9:]+ · Voicemail"/);
+  assert.match(page, /setTab\(d\.vm\?'hist':/);
+  assert.match(page, /const TKA="a"/);
+  assert.ok(page.includes("DFMT.format(new Date()).replace(/\\./g,'')"), 'client keeps the escaped dot');
+  assert.match(renderPage(m, 'room=vault', { tkAnim: 'b' }), /const TKA="b"/);
+  assert.match(page, /stages\(pc,'ldPerson'\)/);
+});
