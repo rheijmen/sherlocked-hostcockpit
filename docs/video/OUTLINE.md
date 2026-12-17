@@ -107,3 +107,11 @@ Not proven or still open:
 - Voice: ElevenLabs "Harriet - British Actress" (aAsWcN5jdLdiYG7Hq0YL), model eleven_v4, generated in ten blocks (one per chapter, so the intonation carries through) and cut into one file per cue on ElevenLabs' word timestamps. 1,335 credits.
 - The picture is the v3 picture with shorter silent stretches (typing the note and the feedback, the Alchemist detour); the OS card lines follow the voice.
 - Not proven: nobody has listened to it yet. Checked by machine only: every cue file has sound, the longest stretch without voice is 5 s (typing the handover note), loudness about -16 LUFS. Cut points between cues sit in pauses of 0.04 to 0.5 s, so a clipped word edge is possible.
+
+## Fifth cut v5 (2026-12-17, with voice)
+3 min 44 s. Subtitles in `subtitles-v5.srt`. Rik's feedback on v4 and what was done:
+- "Animate a generic Android smartphone that reads the QR code, and a simple tap on the link that appears opens up the SMS chat, with the correct text and recipient phone number filled in": at the Vault invite a phone slides in next to the QR code: camera with the code and a scan line, the link "Send SMS to +31 6 00000002", a tap, then the messages screen with the number and the invite text. The QR code, number and text on the phone are read from the cockpit page at that moment. The phone is a drawing in `src/shell.html`, not a real device; real phones word the link differently per brand.
+- New voice lines there (Rik: the most secure way to start the conversation, the right number and the right time; a little time saved, but above all two small points of failure gone): cues `c3-qr`, `c3-tap`, `c3-safe`; `c3-why` shortened to "And every team gets the same strong start, whoever is hosting."
+- "The cockpit is part of Sherlocked OS. Our operating system, then move on to 'This is a start'": cue `c7-os` is now that one sentence; the OS card shows "Sherlocked OS" and "Our operating system."
+- Credits: 212 for the four changed cues (three generations), 1,547 in total.
+- Not proven: nobody has listened to the voice yet; checked by machine only (every cue file has sound, longest stretch without voice 4.7 s).

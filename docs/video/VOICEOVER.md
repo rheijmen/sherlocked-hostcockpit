@@ -1,6 +1,6 @@
-# Voice-over script (v4, English)
+# Voice-over script (v5, English)
 
-One block per cue; the cue id is the file name of the audio (`audio/<id>.mp3`) . Audio: `audio/<id>.mp3`, ElevenLabs voice "Harriet - British Actress", model eleven_v4. Source of truth: `src/script.cjs`.
+One block per cue; the cue id is the file name of the audio (`audio/<id>.mp3`). Audio: ElevenLabs voice "Harriet - British Actress", model eleven_v4. Source of truth: `src/script.cjs`.
 
 ## Cold open and title
 
@@ -68,13 +68,19 @@ The start messages are ready, in the right order.
 The invite already carries the right meeting time, also on a Turbo day.
 
 **c3-qr**  
-Scan the QR code with the host desk phone, and the message is ready to send.
+Scan the QR code with the host desk phone.
+
+**c3-tap**  
+Tap the link, and the text message opens: the right number, the right text, the right time.
+
+**c3-safe**  
+It is the most secure way to start the conversation. It saves a little time, but above all it takes away two small points of failure: a wrong number, and a wrong time.
 
 **c3-walkie**  
 For the last message, type the team's codename once.
 
 **c3-why**  
-No copying, no typing, no wrong time. It saves time. But above all, every team gets the same strong start, whoever is hosting.
+And every team gets the same strong start, whoever is hosting.
 
 **c3-control**  
 The cockpit sends nothing by itself. You stay in control.
@@ -115,7 +121,7 @@ Need someone? Who to contact shows who you can reach right now, and how.
 ## Sherlocked OS
 
 **c7-os**  
-The cockpit is part of Sherlocked OS, our operating system. Like the one on your phone, it is the layer underneath that simply has to work, so that what runs on top can shine: our rooms, and the experience we give our guests. It has a different face for everyone who uses it. This one is yours.
+The cockpit is part of Sherlocked OS, our operating system.
 
 ## 7 · Your turn
 
@@ -142,4 +148,4 @@ Tell us with the Feedback button at the side.
 **c8-end**  
 Sherlocked OS Cockpit. Your command center for magical moments.
 
-Characters in total: 2616.
+Characters in total: 2541.
