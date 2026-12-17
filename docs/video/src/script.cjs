@@ -26,9 +26,11 @@ module.exports = [
   { id: "c3-click", chapter: C3, text: "The best example is The Vault. Click the time or the name on your next booking." },
   { id: "c3-steps", chapter: C3, text: "The start messages are ready, in the right order." },
   { id: "c3-time", chapter: C3, text: "The invite already carries the right meeting time, also on a Turbo day." },
-  { id: "c3-qr", chapter: C3, text: "Scan the QR code with the host desk phone, and the message is ready to send." },
+  { id: "c3-qr", chapter: C3, text: "Scan the QR code with the host desk phone." },
+  { id: "c3-tap", chapter: C3, text: "Tap the link, and the text message opens: the right number, the right text, the right time." },
+  { id: "c3-safe", chapter: C3, text: "It is the most secure way to start the conversation. It saves a little time, but above all it takes away two small points of failure: a wrong number, and a wrong time." },
   { id: "c3-walkie", chapter: C3, text: "For the last message, type the team's codename once." },
-  { id: "c3-why", chapter: C3, text: "No copying, no typing, no wrong time. It saves time. But above all, every team gets the same strong start, whoever is hosting." },
+  { id: "c3-why", chapter: C3, text: "And every team gets the same strong start, whoever is hosting." },
   { id: "c3-control", chapter: C3, text: "The cockpit sends nothing by itself. You stay in control." },
   { id: "c3-alch", chapter: C3, text: "The Alchemist has its invite ready in the same way." },
 
@@ -43,7 +45,7 @@ module.exports = [
 
   { id: "c6-who", chapter: C6, text: "Need someone? Who to contact shows who you can reach right now, and how." },
 
-  { id: "c7-os", chapter: "Sherlocked OS", text: "The cockpit is part of Sherlocked OS, our operating system. Like the one on your phone, it is the layer underneath that simply has to work, so that what runs on top can shine: our rooms, and the experience we give our guests. It has a different face for everyone who uses it. This one is yours." },
+  { id: "c7-os", chapter: "Sherlocked OS", text: "The cockpit is part of Sherlocked OS, our operating system." },
 
   { id: "c7-more", chapter: C7, text: "This is a start. More is on the way: faster ways to stay up to date on your room, and to report a problem." },
   { id: "c7-ask", chapter: C7, text: "What we most want to know is what you run into in your work as a host." },

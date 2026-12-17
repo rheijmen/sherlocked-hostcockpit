@@ -165,9 +165,24 @@ function chunksOf(text, seconds) {
     await say("c3-click", async () => { await hl(main(".game.small")); await wait(1900); await hl(null); await tap(main(".game.small .g-name"), { after: 600 }); await $("#tel-qrcode svg").waitFor(); });
     await say("c3-steps", async () => { await wait(300); await hl("#gm-head"); });
     await say("c3-time", () => hl("#tel-text"));
-    await say("c3-qr", async () => { await hl("#tel-qrcode", "Scan with the host desk phone"); await wait(2600); await hl(null); await tap('#tel [data-ch="wa"]', { after: 1100 }); await tap('#tel [data-ch="sms"]'); });
+    await say("c3-qr", async () => {
+      await hl("#tel-qrcode", "Scan with the host desk phone"); await wait(700);
+      const data = await frame().evaluate(() => ({ qr: document.querySelector("#tel-qrcode").innerHTML, number: document.querySelector("#tel-num").textContent.trim(), text: document.querySelector("#tel-text").value, clock: document.querySelector("#clock").textContent.trim() }));
+      await V("phone", data); await wait(1900);
+    });
+    await hl(null);
+    await say("c3-tap", async () => {
+      await V("phoneStep", "chip"); await wait(650);
+      const b = await page.locator("#ph-chip").boundingBox();
+      await V("finger", b.x + b.width / 2, b.y + b.height / 2, 480); await wait(520);
+      await V("press"); await V("phoneStep", "press"); await wait(260);
+      await V("phoneStep", "sms"); await wait(500); await V("fingerAway");
+      await wait(700); await V("phoneStep", "num"); await wait(2300); await V("phoneStep", "time");
+    });
+    await say("c3-safe", async () => { await wait(1800); await V("phoneStep", "plain"); await wait(6900); await V("phoneStep", "num"); await wait(1300); await V("phoneStep", "time"); });
+    await V("phone", null); await wait(450);
     await say("c3-walkie", async () => { await tap('#tel [data-gm="3"]', { after: 400 }); await point($("#gm-name")); await V("press"); await type($("#gm-name"), CODENAME, 120); await wait(300); await hl("#tel-text"); });
-    await say("c3-why", async () => { await wait(1500); await hl(null); await tap('#tel [data-gm="0"]'); });
+    await say("c3-why", async () => { await wait(900); await hl(null); await tap('#tel [data-gm="0"]'); });
     await say("c3-control", async () => { await wait(1800); await tap("#tel-close"); });
     await say("c3-alch", async () => {
       await tap('[data-card="alchemist"]', { after: 500 });
@@ -210,7 +225,7 @@ function chunksOf(text, seconds) {
 
     // ---- 7 · your turn ----
     await V("osShow", -1); await V("card", "oscard", true); await wait(500);
-    await say("c7-os", async () => { await wait(5700); await V("osShow", 0); await wait(3300); await V("osShow", 1); await wait(5900); await V("osShow", 2); });
+    await say("c7-os", async () => { await wait(2700); await V("osShow", 0); });
     await V("card", "oscard", false); await wait(400);
     await say("c7-more");
     await say("c7-ask", async () => { await wait(1200); await tap("#fb-tab", { after: 500 }); await V("ask", ["What do you <b>repeat</b> every shift?", "What goes <b>wrong</b> easily?", "What would make your work more <b>fun</b>?"]); });
