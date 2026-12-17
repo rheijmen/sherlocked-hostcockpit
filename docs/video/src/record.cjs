@@ -210,7 +210,7 @@ function chunksOf(text, seconds) {
 
     // ---- 7 · your turn ----
     await V("osShow", -1); await V("card", "oscard", true); await wait(500);
-    await say("c7-os", async () => { await wait(4200); await V("osShow", 0); await wait(4300); await V("osShow", 1); await wait(6200); await V("osShow", 2); });
+    await say("c7-os", async () => { await wait(5700); await V("osShow", 0); await wait(3300); await V("osShow", 1); await wait(5900); await V("osShow", 2); });
     await V("card", "oscard", false); await wait(400);
     await say("c7-more");
     await say("c7-ask", async () => { await wait(1200); await tap("#fb-tab", { after: 500 }); await V("ask", ["What do you <b>repeat</b> every shift?", "What goes <b>wrong</b> easily?", "What would make your work more <b>fun</b>?"]); });
