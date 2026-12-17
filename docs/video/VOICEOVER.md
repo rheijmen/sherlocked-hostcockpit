@@ -1,6 +1,6 @@
-# Voice-over script (v3, English)
+# Voice-over script (v4, English)
 
-One block per cue; the cue id is the file name of the audio (`audio/<id>.mp3`) once the voice-over is made. No audio exists yet: the cuts so far have subtitles only. Source of truth: `src/script.cjs`.
+One block per cue; the cue id is the file name of the audio (`audio/<id>.mp3`) . Audio: `audio/<id>.mp3`, ElevenLabs voice "Harriet - British Actress", model eleven_v4. Source of truth: `src/script.cjs`.
 
 ## Cold open and title
 

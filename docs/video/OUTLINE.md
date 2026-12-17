@@ -100,3 +100,10 @@ Not proven or still open:
 - Rik's pay-off (2026-12-16): "Sherlocked OS Cockpit. Your command center for magical moments." It is the end card and the last spoken line; the title card carries "Sherlocked OS Cockpit" under "Your shift, on one screen."
 - Rik on the rest of v2: "Verder: Gaan". The cold open, the OS card and the feedback part are unchanged.
 - Still open: Rik's explicit OK to spend ElevenLabs credits on the voice-over; the length (target was 2 to 3 minutes).
+
+## Fourth cut v4 (2026-12-17, with voice)
+3 min 50 s, 1920x1080, English voice-over and subtitles. The MP4 (23 MB) is sent to Rik as a file, not in git. Audio per cue in `audio/`, subtitles in `subtitles-v4.srt`.
+- Rik's OK for the credits: "Stem inspreken" (2026-12-17).
+- Voice: ElevenLabs "Harriet - British Actress" (aAsWcN5jdLdiYG7Hq0YL), model eleven_v4, generated in ten blocks (one per chapter, so the intonation carries through) and cut into one file per cue on ElevenLabs' word timestamps. 1,335 credits.
+- The picture is the v3 picture with shorter silent stretches (typing the note and the feedback, the Alchemist detour); the OS card lines follow the voice.
+- Not proven: nobody has listened to it yet. Checked by machine only: every cue file has sound, the longest stretch without voice is 5 s (typing the handover note), loudness about -16 LUFS. Cut points between cues sit in pauses of 0.04 to 0.5 s, so a clipped word edge is possible.

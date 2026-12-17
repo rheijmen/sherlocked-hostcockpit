@@ -42,6 +42,14 @@ Big Pro files from Rik, v2 the container's fallback fonts, because the old Adobe
 - The page is recorded at 1536x864 CSS pixels, scaled 1.25x, so the text is readable in a video. The bottom 86 pixels are the subtitle band.
 - The handover note is shown the next morning by switching the fake clock; the live page keeps it in the store for 48 hours.
 
+## Voice-over
+ElevenLabs, voice "Harriet - British Actress", model eleven_v4 (2026-12-17, 1,335 credits, Rik's OK first). Generated
+in ten blocks, one per chapter, and cut into `../audio/<cue id>.mp3` on ElevenLabs' word timestamps: cut in the middle
+of the pause between two cues, decode to wav first, and put `-ss` before `-i` so the fade times count from the start
+of each cue (with `-ss` after `-i` the fade-out silenced every cue but the first of a block). `record.cjs` holds each
+cue for the length of its file and mixes the files at the cue starts. To change a line: change it in `script.cjs`,
+generate that cue again, replace its file, record again. The audio download needs the host `elevenlabsusercontent.com`.
+
 ## To change something
 - A line: change it in `script.cjs`, then record again (`UNTIL=<cue id>` stops after that cue for a quick look).
 - What is clicked or highlighted: the scenes in `record.cjs`, one block per chapter.
