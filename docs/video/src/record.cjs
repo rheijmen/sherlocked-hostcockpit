@@ -172,7 +172,7 @@ function chunksOf(text, seconds) {
     await say("c3-alch", async () => {
       await tap('[data-card="alchemist"]', { after: 500 });
       await tap('.room-full[data-room="alchemist"] .game .g-name', { after: 600 });
-      await $("#tel-qrcode svg").waitFor(); await wait(1900);
+      await $("#tel-qrcode svg").waitFor(); await wait(900);
       await tap("#tel-close", { after: 300 });
       await tap('[data-card="vault"]', { after: 200 });
     });
@@ -184,22 +184,22 @@ function chunksOf(text, seconds) {
     await hl(null);
     await say("c4-list", async () => { await $("#live-call").waitFor({ state: "hidden", timeout: 8000 }).catch(() => {}); await hl("#missed-calls .mc-list"); await wait(2300); await hl("#missed-calls .mc-row.voicemail"); });
     await hl(null);
-    await say("c4-person", async () => { await tap("#missed-calls .mc-row.voicemail .mc-vm", { after: 1300 }); await hl("#tel-pane-hist"); await wait(1500); await hl("#tel-person"); await wait(1400); await hl(null); await tap("#tel-tab-call", { after: 1500 }); });
+    await say("c4-person", async () => { await tap("#missed-calls .mc-row.voicemail .mc-vm", { after: 1300 }); await hl("#tel-pane-hist"); await wait(1500); await hl("#tel-person"); await wait(1400); await hl(null); await tap("#tel-tab-call", { after: 900 }); });
     await tap("#tel-close", { after: 300 });
 
     // ---- 5 · messages for the team ----
     await say("c5-bar", async () => { await hl("#notices"); await wait(2400); await hl(null); await $("#notices .notice.fault.on").waitFor({ timeout: 10000 }); await tap("#notices .notice.fault.on", { after: 2200 }); });
     await tap('#ntc-dlg button[type="submit"]', { after: 300 });
     await say("c5-env", async () => { await scrollTo(".room-full.is-main .ho-btn"); await hl(main(".later-block .label")); await wait(2200); await hl(null); await tap(main(".ho-btn"), { after: 400 }); });
-    await say("c5-write", async () => { await type($("#ho-text"), NOTE, 30); await wait(350); await tap("#ho-save", { after: 1700 }); });
+    await say("c5-write", async () => { await type($("#ho-text"), NOTE, 14); await wait(300); await tap("#ho-save", { after: 1300 }); });
     const outgoing = (await setState({})).outgoing;
     await tap('#ho-dlg button[type="submit"]', { after: 200 });
     // the next morning: the same note arrives for the next host
-    await V("fingerAway"); await V("chapter", ""); await V("fade", "The next morning"); await wait(700);
+    await V("fingerAway"); await V("chapter", ""); await V("fade", "The next morning"); await wait(500);
     await setState({ day: 2, bootDelay: 250, incoming: { ...outgoing, readAt: null }, outgoing: null });
     await open("vault");
     await $("#ho-env:not([hidden])").waitFor({ timeout: 15000 });
-    await wait(900);
+    await wait(600);
     await V("fade", null);
     await say("c5-next", async () => { await wait(1500); await tap("#ho-card", { after: 1400 }); await $("#ntc-dlg[open]").waitFor(); await wait(1400); });
     await tap('#ntc-dlg button[type="submit"]', { after: 400 });
@@ -219,9 +219,9 @@ function chunksOf(text, seconds) {
     await say("c7-q3", () => V("askShow", 2));
     await wait(500); await V("ask", null);
     await say("c7-send", async () => {
-      await type($("#fb-form textarea"), FEEDBACK, 28);
-      await type($('#fb-form input[name="name"]'), "Jesse", 60);
-      await wait(500);
+      await type($("#fb-form textarea"), FEEDBACK, 14);
+      await type($('#fb-form input[name="name"]'), "Jesse", 40);
+      await wait(300);
       await tap('#fb-form button[type="submit"]', { after: 1500 });
     });
     await V("fingerAway");
