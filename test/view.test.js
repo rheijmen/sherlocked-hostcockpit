@@ -54,7 +54,7 @@ test('render: own room as main card, other rooms as cards; escaping, note, unpai
   assert.ok(page.includes('room-card is-main" data-card="vault"'), 'vault card hidden while main');
   assert.equal((page.match(/data-card="/g) || []).length, 4);
   assert.ok(!/data-msg-employee|data-link-employee|id="msg"|id="lnk"/.test(page), 'host messaging removed: names are plain text');
-  assert.ok(page.includes('Bel Gunnar')); assert.ok(page.includes('Captain: <span class="h">Sanne</span>'));
+  assert.ok(page.includes('Bel Gunnar')); assert.ok(!page.includes('Captain:'), 'no captain in the host line (Rik, 2026-12-18)');
 });
 
 test('Quinbook down: page still renders roster with links to Quinbook, never blank', async () => {
@@ -126,4 +126,13 @@ test('shift change-over: both hosts during the overlap, the staying host is "the
   const html = renderMain(m);
   assert.match(html, /[Hh]ost now: <span class="host-leaving">Dalia<\/span> <span class="dim">until 18:00<\/span> · <span class="host-plain">Guido<\/span> <span class="dim">until 00:00<\/span>/);
   assert.match(html, /Host: <span class="host-plain">Aaron, Alessandra<\/span>/, 'side card lists both');
+});
+
+test('host line: "Next:" for the coming host, no captain', () => {
+  const D = '2026-12-14';
+  const sh = [{ room: 'vault', firstName: 'Aaron', date: D, start: `${D}T09:15:00`, end: `${D}T18:00:00` }, { room: 'vault', firstName: 'Alessandra', date: D, start: `${D}T17:30:00`, end: '2026-12-15T00:00:00' }];
+  const m = buildModel({ view: resolveView({ room: 'vault' }), now: `${D}T12:00:00`, today: D, tomorrowDate: '2026-12-15', hour: 12, bookings: [], tomorrow: [], shifts: sh, notices: [], settings: { staticTexts: { captains: { vault: 'Sanne' } } } });
+  const html = renderMain(m);
+  assert.match(html, /· Next: <span class="host-plain">Alessandra<\/span>/);
+  assert.doesNotMatch(html, /Later:|Captain:/);
 });
