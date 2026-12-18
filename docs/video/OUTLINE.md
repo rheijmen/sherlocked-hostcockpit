@@ -118,3 +118,6 @@ Not proven or still open:
 
 ## Sixth cut v6 (2026-12-18, with voice)
 3 min 45 s. Subtitles in `subtitles-v6.srt`. Rik on v5: the top of the phone with its camera sat over crucial elements, "haal de camera gewoon weg"; the rest "Top". Done: the camera hole is gone from the phone drawing. Same voice files, no credits.
+
+## Seventh cut v7 (2026-12-18, with voice)
+3 min 45 s. Subtitles in `subtitles-v7.srt`. Rik on v6, with a screenshot: the top edge of the phone showed in the subtitle band during the whole video. Cause: the phone waits below the picture until its scene, and after it was enlarged its top edge reached into the band. Fixed: it waits further down and is invisible until it slides in. This was also what Rik meant on v5 (I had removed the camera dot instead; that stays removed). Checked on eleven frames across the video: the band is clear. Same voice files, no credits.
