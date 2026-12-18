@@ -1,208 +1,208 @@
 1
-00:00:00,563 --> 00:00:04,272
+00:00:00,566 --> 00:00:04,275
 A busy afternoon. Your team is still in the room.
 
 2
-00:00:04,871 --> 00:00:07,431
+00:00:04,893 --> 00:00:07,453
 The next group needs its start message.
 
 3
-00:00:08,030 --> 00:00:10,355
+00:00:08,073 --> 00:00:10,398
 The desk phone rings. Who is it?
 
 4
-00:00:10,960 --> 00:00:13,337
+00:00:10,997 --> 00:00:13,374
 And lock three is stuck.
 
 5
-00:00:13,940 --> 00:00:16,866
+00:00:13,983 --> 00:00:16,909
 What if all of that was on one screen?
 
 6
-00:00:17,824 --> 00:00:19,992
+00:00:17,880 --> 00:00:20,048
 This is the host desk cockpit.
 
 7
-00:00:20,602 --> 00:00:23,554
+00:00:20,655 --> 00:00:23,607
 It opens by itself on your room computer.
 
 8
-00:00:26,646 --> 00:00:30,878
+00:00:26,742 --> 00:00:30,974
 One page brings together what used to live in four places.
 
 9
-00:00:31,477 --> 00:00:33,488
+00:00:31,574 --> 00:00:33,585
 Your bookings from Quinbook.
 
 10
-00:00:34,083 --> 00:00:37,871
+00:00:34,207 --> 00:00:37,995
 The roster: who is hosting now, and who comes next.
 
 11
-00:00:38,464 --> 00:00:41,573
+00:00:38,602 --> 00:00:41,711
 The calls and voicemails of the host desk phone.
 
 12
-00:00:42,171 --> 00:00:44,313
+00:00:42,313 --> 00:00:44,455
 And the messages from the team.
 
 13
-00:00:44,923 --> 00:00:50,200
+00:00:45,067 --> 00:00:50,344
 Your room at a glance. Who is playing now, and how much time is left.
 
 14
-00:00:50,800 --> 00:00:52,425
+00:00:50,947 --> 00:00:52,572
 How long your reset is.
 
 15
-00:00:52,425 --> 00:00:57,722
+00:00:52,572 --> 00:00:57,869
 And who comes next: players, language, and the booking note in plain sight.
 
 16
-00:00:58,326 --> 00:01:03,890
+00:00:58,471 --> 00:01:04,035
 The other rooms are one click away. Every room has its own page, in its own colour.
 
 17
-00:01:04,845 --> 00:01:08,029
+00:01:05,043 --> 00:01:08,227
 Need the booking itself? Open it in Quinbook.
 
 18
-00:01:08,029 --> 00:01:11,637
+00:01:08,227 --> 00:01:11,835
 The cockpit only reads: it never changes a booking.
 
 19
-00:01:12,245 --> 00:01:17,548
+00:01:12,442 --> 00:01:17,745
 The best example is The Vault. Click the time or the name on your next booking.
 
 20
-00:01:18,142 --> 00:01:21,068
+00:01:18,358 --> 00:01:21,284
 The start messages are ready, in the right order.
 
 21
-00:01:21,668 --> 00:01:26,501
+00:01:21,889 --> 00:01:26,722
 The invite already carries the right meeting time, also on a Turbo day.
 
 22
-00:01:27,100 --> 00:01:30,052
+00:01:27,331 --> 00:01:30,283
 Scan the QR code with the host desk phone.
 
 23
-00:01:30,659 --> 00:01:34,923
+00:01:30,935 --> 00:01:35,199
 Tap the link, and the text message opens: the right number,
 
 24
-00:01:34,923 --> 00:01:37,163
+00:01:35,199 --> 00:01:37,439
 the right text, the right time.
 
 25
-00:01:37,759 --> 00:01:41,291
+00:01:38,039 --> 00:01:41,571
 It is the most secure way to start the conversation.
 
 26
-00:01:41,291 --> 00:01:46,724
+00:01:41,571 --> 00:01:47,004
 It saves a little time, but above all it takes away two small points of failure:
 
 27
-00:01:46,724 --> 00:01:48,966
+00:01:47,004 --> 00:01:49,246
 a wrong number, and a wrong time.
 
 28
-00:01:50,013 --> 00:01:53,487
+00:01:50,312 --> 00:01:53,786
 For the last message, type the team's codename once.
 
 29
-00:01:54,087 --> 00:01:58,371
+00:01:54,389 --> 00:01:58,673
 And every team gets the same strong start, whoever is hosting.
 
 30
-00:01:58,968 --> 00:02:03,409
+00:01:59,284 --> 00:02:03,725
 The cockpit sends nothing by itself. You stay in control.
 
 31
-00:02:04,007 --> 00:02:06,750
+00:02:04,325 --> 00:02:07,068
 The Alchemist has its invite ready in the same way.
 
 32
-00:02:10,037 --> 00:02:13,266
+00:02:10,517 --> 00:02:13,746
 Remember the phone? It is on your screen too.
 
 33
-00:02:13,266 --> 00:02:16,280
+00:02:13,746 --> 00:02:16,760
 You see the call coming in, and who it is.
 
 34
-00:02:16,940 --> 00:02:21,929
+00:02:17,409 --> 00:02:22,398
 You see what was missed or answered. A voicemail is written out for you.
 
 35
-00:02:22,599 --> 00:02:26,343
+00:02:23,043 --> 00:02:26,787
 One click shows the full message, the booking it is about,
 
 36
-00:02:26,343 --> 00:02:28,215
+00:02:26,787 --> 00:02:28,659
 and how to call or text back.
 
 37
-00:02:30,794 --> 00:02:34,272
+00:02:31,459 --> 00:02:34,937
 The yellow bar at the top is for the whole host team.
 
 38
-00:02:34,272 --> 00:02:36,306
+00:02:34,937 --> 00:02:36,971
 Click a notice for the details.
 
 39
-00:02:38,475 --> 00:02:41,637
+00:02:38,749 --> 00:02:41,911
 You can also leave a note for the host after you.
 
 40
-00:02:41,637 --> 00:02:43,961
+00:02:41,911 --> 00:02:44,235
 Click the envelope next to Tomorrow.
 
 41
-00:02:44,553 --> 00:02:46,486
+00:02:44,850 --> 00:02:46,783
 Write it, and save.
 
 42
-00:02:51,186 --> 00:02:54,556
+00:02:51,892 --> 00:02:55,262
 The next morning, your colleague finds the note waiting.
 
 43
-00:02:57,750 --> 00:03:02,739
+00:02:58,537 --> 00:03:03,526
 Need someone? Who to contact shows who you can reach right now, and how.
 
 44
-00:03:03,846 --> 00:03:08,208
+00:03:04,654 --> 00:03:09,016
 The cockpit is part of Sherlocked OS, our operating system.
 
 45
-00:03:09,215 --> 00:03:14,676
+00:03:10,024 --> 00:03:15,485
 This is a start. More is on the way: faster ways to stay up to date on your room,
 
 46
-00:03:14,676 --> 00:03:16,294
+00:03:15,485 --> 00:03:17,103
 and to report a problem.
 
 47
-00:03:16,888 --> 00:03:21,407
+00:03:17,713 --> 00:03:22,232
 What we most want to know is what you run into in your work as a host.
 
 48
-00:03:22,006 --> 00:03:24,409
+00:03:22,837 --> 00:03:25,240
 What do you do again and again?
 
 49
-00:03:25,011 --> 00:03:26,735
+00:03:25,847 --> 00:03:27,571
 What goes wrong easily?
 
 50
-00:03:27,333 --> 00:03:29,945
+00:03:28,182 --> 00:03:30,794
 And what would make your shift more fun?
 
 51
-00:03:31,048 --> 00:03:33,504
+00:03:31,914 --> 00:03:34,370
 Tell us with the Feedback button at the side.
 
 52
-00:03:35,760 --> 00:03:41,089
+00:03:36,781 --> 00:03:42,110
 Sherlocked OS Cockpit. Your command center for magical moments.
 

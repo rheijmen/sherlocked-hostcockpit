@@ -115,3 +115,6 @@ Not proven or still open:
 - "The cockpit is part of Sherlocked OS. Our operating system, then move on to 'This is a start'": cue `c7-os` is now that one sentence; the OS card shows "Sherlocked OS" and "Our operating system."
 - Credits: 212 for the four changed cues (three generations), 1,547 in total.
 - Not proven: nobody has listened to the voice yet; checked by machine only (every cue file has sound, longest stretch without voice 4.7 s).
+
+## Sixth cut v6 (2026-12-18, with voice)
+3 min 45 s. Subtitles in `subtitles-v6.srt`. Rik on v5: the top of the phone with its camera sat over crucial elements, "haal de camera gewoon weg"; the rest "Top". Done: the camera hole is gone from the phone drawing. Same voice files, no credits.
