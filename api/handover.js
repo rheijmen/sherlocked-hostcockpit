@@ -2,7 +2,7 @@
 // POST { room, action: 'write', text, from } or { room, action: 'read' }. Behind HANDOVER_ENABLED (or the preview demo).
 import { json } from '../lib/http.js';
 import { demoAllowed } from '../lib/demo.js';
-import { handoverEnabled, incomingNote, outgoingNote, writeNote, markRead, markUnread, publicNote } from '../lib/handover.js';
+import { handoverEnabled, incomingNote, outgoingNote, writeNote, markRead, deleteIncoming, publicNote } from '../lib/handover.js';
 
 const demoOf = (q) => (demoAllowed() ? q.get('demo') : null);
 
@@ -25,7 +25,7 @@ export async function POST(request) {
   let body; try { body = JSON.parse(raw); } catch { return json({ error: 'bad_json' }, 400); }
   const opts = { demo: demo === 'handover' };
   if (body.action === 'read') return json({ note: publicNote(await markRead(body.room, opts)) });
-  if (body.action === 'unread') return json({ note: publicNote(await markUnread(body.room, opts)) });
+  if (body.action === 'delete') return json({ deleted: !!(await deleteIncoming(body.room, opts)) });
   if (body.action === 'write') {
     const r = await writeNote(body.room, body, opts);
     if (r.error) return json({ error: r.error, message: r.message || null }, 422);

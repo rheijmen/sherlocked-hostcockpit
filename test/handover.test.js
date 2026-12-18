@@ -70,32 +70,28 @@ test('page: Tomorrow label with tomorrow\'s host, envelope on the home room, pro
   assert.match(html, /no guest names/);
 });
 
-test('put back in envelope: a read note becomes unread again, expiry not extended; none = null; demo works', async () => {
-  const { markUnread } = await import('../lib/handover.js');
-  const sets = [];
-  const base = createMemoryKv({ now: () => Date.now() });
-  const kv = { get: (k) => base.get(k), del: (k) => base.del(k), set: (k, v, o) => { sets.push({ k, ttl: o?.ttlSec }); return base.set(k, v, o); } };
+test('close and delete: removes only today\'s incoming note, keeps the one written for tomorrow; none = null; demo', async () => {
+  const { deleteIncoming } = await import('../lib/handover.js');
+  const kv = createMemoryKv({ now: () => Date.now() });
   const o = (d) => ({ kv, now: at(d) });
   await writeNote('architect', { text: 'All set for the Dutch reset.', from: 'Alex' }, o('2026-12-17T21:00:00Z'));
   await markRead('architect', o('2026-12-18T09:00:00Z'));
-  assert.ok((await incomingNote('architect', o('2026-12-18T10:00:00Z'))).readAt, 'read');
-  sets.length = 0;
-  const n = await markUnread('architect', o('2026-12-18T12:00:00Z'));
-  assert.equal(n.readAt, null);
-  assert.equal((await incomingNote('architect', o('2026-12-18T12:01:00Z'))).readAt, null, 'envelope again');
-  assert.ok(sets[0].ttl <= 48 * 3600 - 15 * 3600 + 1, `expiry kept at 48 h after writing (ttl ${sets[0].ttl})`);
-  assert.equal(await markUnread('vault', o('2026-12-18T12:00:00Z')), null, 'no note: null');
-  await markUnread('architect', o('2026-12-18T12:05:00Z'));
-  assert.equal(sets.length, 1, 'already unread: no write');
+  await writeNote('architect', { text: 'For tomorrow: new batteries in drawer 2.', from: 'Sam' }, o('2026-12-18T11:00:00Z'));
+  const gone = await deleteIncoming('architect', o('2026-12-18T12:00:00Z'));
+  assert.equal(gone.text, 'All set for the Dutch reset.');
+  assert.equal(await incomingNote('architect', o('2026-12-18T12:01:00Z')), null, 'gone from the bar and the envelope');
+  assert.equal((await outgoingNote('architect', o('2026-12-18T12:01:00Z'))).text, 'For tomorrow: new batteries in drawer 2.', 'outgoing kept');
+  assert.equal(await deleteIncoming('architect', o('2026-12-18T12:02:00Z')), null, 'nothing left: no-op');
+  assert.equal(await deleteIncoming('vault', o('2026-12-18T12:00:00Z')), null);
+  const env = { HANDOVER_ENABLED: '1' };
+  assert.equal((await withHandoverNotice([], resolveView({ room: 'architect' }), { env, kv, now: at('2026-12-18T12:05:00Z') })).length, 0, 'no bar item after delete');
   const dkv = createMemoryKv({ now: () => Date.now() });
   const d = { kv: dkv, now: at('2026-12-18T10:00:00Z'), demo: true };
   await markRead('vault', d);
-  assert.ok((await incomingNote('vault', d)).readAt);
-  await markUnread('vault', d);
-  assert.equal((await incomingNote('vault', d)).readAt, null, 'demo: open, put back, open again');
+  assert.ok(await deleteIncoming('vault', d));
 });
 
-test('put-back button only on the handover note; writer warning is plain text', () => {
+test('both buttons only on the handover note; writer warning says the screen is public', () => {
   const D = '2026-12-18';
   const m = buildModel({ view: resolveView({ room: 'architect' }), now: `${D}T12:00:00`, today: D, tomorrowDate: '2026-12-19', hour: 12, bookings: [], tomorrow: [], shifts: [],
     notices: [{ id: 'handover', text: 'Note from Alex', priority: 'normal', rooms: ['architect'], detail: { body: 'All set.', url: '' } }, { id: 'n2', text: 'Lock 3', priority: 'normal', rooms: [], detail: { body: 'Spare key', url: '' } }], settings: null });
@@ -103,10 +99,11 @@ test('put-back button only on the handover note; writer warning is plain text', 
   const html = renderPage(m, 'room=architect');
   assert.match(html, /data-detail-title="Note from Alex" data-handover="1"/);
   assert.doesNotMatch(html, /data-detail-title="Lock 3" data-handover/);
-  assert.match(html, /<button type="button" id="ntc-unread" class="btn-quiet" title="Opened by mistake\? The note stays closed for the next host\." hidden>Put back in envelope<\/button>/);
-  assert.match(html, /ub\.hidden=!el\.dataset\.handover/);
-  assert.match(html, /action:'unread'/);
-  assert.match(html, /<p class="ho-rule">Anyone at this computer can open this note\. Staff information only: nothing private/);
+  assert.match(html, /<button type="submit" id="ntc-close" autofocus>Close<\/button><button type="button" id="ntc-delete" class="btn-quiet ho-del" hidden>Close and delete note<\/button>/);
+  assert.match(html, /db\.hidden=!hd2/); assert.match(html, /textContent=hd2\?L\.hoCloseNote:L\.close/);
+  assert.match(html, /action:'delete'/); assert.match(html, /L\.hoDeleteConfirm/, 'two-step');
+  assert.doesNotMatch(html, /unread/);
+  assert.match(html, /<p class="ho-rule">Everyone at this computer can read this note\. You can address a colleague by name, but keep it about the work: nothing personal or sensitive/);
   m.handover = false;
-  assert.doesNotMatch(renderPage(m, 'room=architect'), /id="ntc-unread"/, 'feature off: no button');
+  assert.doesNotMatch(renderPage(m, 'room=architect'), /id="ntc-delete"/, 'feature off: no button');
 });
