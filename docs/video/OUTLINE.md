@@ -1,6 +1,6 @@
 # Introduction video: the host desk cockpit
 
-Status: outline approved by Rik on 2026-12-16; first cut v1 (no voice) sent to him the same day. Owner: the `video` stream (branch `stream/video`, briefing decision 35).
+Status: finished. Rik approved the seventh cut with voice on 2026-12-18 ("Video is klaar"). Owner: the `video` stream (branch `stream/video`, briefing decision 35).
 Nothing is recorded and no credits are spent before Rik says yes.
 
 ## Goal
@@ -121,3 +121,6 @@ Not proven or still open:
 
 ## Seventh cut v7 (2026-12-18, with voice)
 3 min 45 s. Subtitles in `subtitles-v7.srt`. Rik on v6, with a screenshot: the top edge of the phone showed in the subtitle band during the whole video. Cause: the phone waits below the picture until its scene, and after it was enlarged its top edge reached into the band. Fixed: it waits further down and is invisible until it slides in. This was also what Rik meant on v5 (I had removed the camera dot instead; that stays removed). Checked on eleven frames across the video: the band is clear. Same voice files, no credits.
+
+## Approved (2026-12-18)
+Rik approved the seventh cut ("Video is klaar"): 3 min 45 s, 1920x1080, voice-over and subtitles. The MP4 was sent to him as a file and is not in git; `src/run.sh` records it again from these sources and the audio in `audio/`. ElevenLabs credits used in total: 1,547.
