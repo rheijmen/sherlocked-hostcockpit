@@ -63,8 +63,8 @@
   #oscard h2.on { opacity:1; transform:none; }
   #oscard h2.gold { color:var(--gold); }
   /* a generic Android phone that scans the QR code and opens the text message */
-  #phone { position:absolute; left:150px; top:38px; width:340px; height:702px; border-radius:40px; background:#0c0c0e; border:3px solid #34343a; box-shadow:0 30px 80px rgba(0,0,0,.8), 0 0 0 1px #000, 0 0 60px rgba(218,165,32,.12); z-index:46; transform:translateY(780px) rotate(-5deg); transition:transform .65s cubic-bezier(.2,.8,.2,1); pointer-events:none; font-family:var(--sans); }
-  #phone.on { transform:none; }
+  #phone { position:absolute; left:150px; top:38px; width:340px; height:702px; border-radius:40px; background:#0c0c0e; border:3px solid #34343a; box-shadow:0 30px 80px rgba(0,0,0,.8), 0 0 0 1px #000, 0 0 60px rgba(218,165,32,.12); z-index:46; transform:translateY(980px) rotate(-5deg); visibility:hidden; transition:transform .65s cubic-bezier(.2,.8,.2,1), visibility 0s .65s; pointer-events:none; font-family:var(--sans); }
+  #phone.on { transform:none; visibility:visible; transition:transform .65s cubic-bezier(.2,.8,.2,1), visibility 0s; }
   #phone .scr { position:absolute; inset:7px; border-radius:33px; overflow:hidden; background:#000; }
   #phone .sb { position:absolute; left:0; right:0; top:0; height:40px; padding:0 22px; display:flex; align-items:center; justify-content:space-between; font:700 13px/1 var(--sans); color:#fff; z-index:4; }
   #phone .sb i { display:inline-block; width:22px; height:10px; border:1.5px solid #fff; border-radius:3px; position:relative; }
