@@ -72,6 +72,11 @@ test('staff phone numbers and e-mail addresses never reach the snapshot', () => 
   for (const e of demoSnapshot()) assert.ok(!/\d{7,}|@/.test(`${e.title} ${e.text}`.replace(/\s/g, '')), e.id);
 });
 
+test('a member-posted update has a readable label in both languages', () => {
+  assert.equal(HUDSON_STRINGS.en.by_member, 'Team');
+  assert.equal(HUDSON_STRINGS.nl.by_member, 'Team');
+});
+
 test('search finds the right card, own room first, nothing for unknown words', () => {
   const snap = demoSnapshot();
   assert.equal(search(snap, 'door sticks', { room: 'vault' })[0].id, 'demo-v1');

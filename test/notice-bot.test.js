@@ -157,7 +157,7 @@ test('plain words become one short line in the right room', async () => {
   const ai = aiReturns({ is_notice: true, rooms: ['vault'], kind: 'fault', line: 'Vault: einddeur klemt, stevig duwen.', reason: 'fault report' });
   const out = await processUpdate(msg(CAPTAIN, 'de einddeur in de vault klemt weer een beetje, even stevig duwen'), { config, store, ai });
   assert.equal(out.accepted, true); assert.equal(out.via, 'ai');
-  assert.deepEqual(ai.calls[0], { text: 'de einddeur in de vault klemt weer een beetje, even stevig duwen', sender_role: 'member', allowed_rooms: ['alchemist', 'architect', 'vault', 'brainfog', 'all'] });
+  assert.deepEqual(ai.calls[0], { text: 'de einddeur in de vault klemt weer een beetje, even stevig duwen', sender_role: 'management', allowed_rooms: ['alchemist', 'architect', 'vault', 'brainfog', 'all'] });
   const [n] = store.forRoom('vault');
   assert.equal(n.kind, 'fault'); assert.equal(n.text, 'Vault: einddeur klemt, stevig duwen.');
   assert.match(out.replies[0], /Fault on screen \(The Vault/); assert.match(out.replies[0], /\/delete/);
