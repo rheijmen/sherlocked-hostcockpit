@@ -59,3 +59,22 @@ test('L1nda cache: 2 minutes; fresh flag only on a real fetch; logs counts and n
   assert.deepEqual(lines.slice(1).map((l) => JSON.parse(l).room), ['vault', 'architect', 'alchemist'], 'Beurs rooms without a current host; not Brain Fog');
   assert.doesNotMatch(lines.join(''), /Secretname|Othername/);
 });
+
+test('overlaps: earlier host drawn as leaving only in the last 45 minutes; one .host-plain for hosts.now', () => {
+  const line = (shifts, now) => {
+    const m = buildModel({ view: resolveView({ room: 'architect' }), now, today: D, tomorrowDate: T, hour: 12, bookings: [], tomorrow: [], shifts, notices: [], settings: null });
+    return renderMain(m).match(/<section class="panel room-full[^"]*" data-room="architect"[\s\S]*?<div class="hostline">([\s\S]*?)<\/div>/)[1];
+  };
+  const handover = [sh('architect', D, `${D}T09:15:00`, `${D}T18:00:00`, 'Dalia'), sh('architect', D, `${D}T17:30:00`, `${T}T00:00:00`, 'Guido')];
+  let h = line(handover, `${D}T17:40:00`);
+  assert.match(h, /<span class="host-leaving">Dalia<\/span> <span class="dim">until 18:00<\/span> · <span class="host-plain">Guido<\/span>/, '30-minute handover');
+  const training = [sh('architect', D, `${D}T09:00:00`, `${D}T17:00:00`, 'Dalia'), sh('architect', D, `${D}T13:00:00`, `${D}T21:00:00`, 'Guido')];
+  h = line(training, `${D}T13:00:00`);
+  assert.match(h, /<span class="host-co">Dalia<\/span> <span class="dim">until 17:00<\/span> · <span class="host-plain">Guido<\/span> <span class="dim">until 21:00<\/span>/, '4-hour overlap at its start: equal');
+  h = line(training, `${D}T16:20:00`);
+  assert.match(h, /<span class="host-leaving">Dalia<\/span>/, '40 minutes before the end: leaving');
+  const three = [...training, sh('architect', D, `${D}T11:00:00`, `${D}T16:30:00`, 'Sam')];
+  h = line(three, `${D}T15:50:00`);
+  assert.match(h, /<span class="host-co">Dalia<\/span>[\s\S]*<span class="host-leaving">Sam<\/span>[\s\S]*<span class="host-plain">Guido<\/span>/, 'three hosts, rule per host');
+  assert.equal((h.match(/host-plain/g) || []).length, 1, 'exactly one .host-plain (hosts.now)');
+});
