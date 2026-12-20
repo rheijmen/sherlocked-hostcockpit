@@ -252,7 +252,7 @@ test('draft flow: plain words get room buttons as a reply; only the author taps;
   assert.equal((await listNotices({}, { kv: h.kv })).length, 0);
 });
 
-test('draft flow: a typed reply sets the time; others and commands pass by; wrong chat and l: taps are only answered', async () => {
+test('draft flow: a typed reply sets the time; others and commands pass by; wrong chat and malformed l: taps are only answered', async () => {
   const h = harness();
   h.deps.now = Date.parse('2026-12-20T10:00:00Z'); // 11:00 in Amsterdam, so 18:00 is later today
   const out = await h.run(msg(CAPTAIN, 'lamp 3 in the vault flickers'));
@@ -271,7 +271,7 @@ test('draft flow: a typed reply sets the time; others and commands pass by; wron
 
   const answered = h.answers.length;
   assert.equal(await h.tap(CAPTAIN, `d:${out.draftId}:cancel`, bot, -1009876543210), null);
-  assert.equal(await h.tap(CAPTAIN, 'l:ntc_X:rm'), null);
+  assert.equal(await h.tap(CAPTAIN, 'l:ntc_X'), null);
   assert.equal(await h.tap(CAPTAIN, 'garbage'), null);
   assert.equal(h.answers.length, answered + 3, 'ignored taps are answered too');
   await h.tap(CAPTAIN, `d:${out.draftId}:cancel`);

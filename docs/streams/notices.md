@@ -51,11 +51,11 @@ Order of checks on every incoming update. Silent = ignored without a reply; othe
 | 7 | Privacy filter: no phone numbers (9+ digits), no e-mail addresses. Keeps customer data off the screen. Times like 18:30 pass. | Reply |
 | 8 | No links (nobody clicks unknown links on room computers). | Reply |
 | 9 | No duplicate of the same text for the same room within 10 minutes. | Reply |
-| 10 | Max 5 notices per room at once; remove one with `/weg` first. | Reply |
+| 10 | Max 50 notices per room at once (`LIMITS.maxPerRoom`); remove one with `/delete` or `/live` first. | Reply |
 | 11 | Every accepted command gets a confirmation: "Op het scherm: The Vault, 48 uur." | - |
 | 12 | The endpoint always answers 200 to Telegram, also on a refusal, so Telegram does not resend refused messages. | - |
 
-All rule choices confirmed by Rik (see Decisions). Edits pass the same filter. `/help` is built; `/lijst` (what is on screen now) is not yet, it is small.
+All rule choices confirmed by Rik (see Decisions). Edits of room commands pass the same filter (plain words and drafts get their checks when the author taps Post). `/help` and `/live` (alias `/nu`: what is on screen now, with a Remove button per notice) are built.
 
 New env names for `.env.example` (orchestrator, not my file): `TELEGRAM_ALLOWED_CHAT_ID`, `TELEGRAM_CAPTAIN_ROOMS` (format `111:vault,alchemist;222:architect`), `TELEGRAM_CS_IDS`, `TELEGRAM_ADMIN_IDS` (comma-separated Telegram user ids). `TELEGRAM_CAPTAIN_ROOMS` replaces the earlier `TELEGRAM_CAPTAIN_IDS`. The bot replies through `sendMessage`, so the cockpit needs `TELEGRAM_BOT_TOKEN` at runtime as well.
 

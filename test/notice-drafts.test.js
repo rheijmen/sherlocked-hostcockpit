@@ -233,3 +233,47 @@ test('a double tap posts once: the second tap, even on a stale copy of the draft
   assert.equal([a, b].filter((x) => x.refused === 'done').length, 1);
   assert.equal((await listNotices({}, { kv: s.kv, now: s.now() })).length, 1);
 });
+
+// ---- Task 3 review fixes ----
+test('cancel claims the same done key as post: a claim already taken answers done and keeps the draft', async () => {
+  const s = setup();
+  const d = await begin(s);
+  await s.kv.set(`tgdraftdone:${d.id}`, 1, { ttlSec: 600 }); // a post is in flight
+  assert.deepEqual(await tap(s, d, 'cancel'), { refused: 'done' });
+  assert.ok(await s.kv.get(`tgdraft:${d.id}`), 'the draft is still there');
+  const d2 = await begin(s);
+  assert.match((await tap(s, d2, 'cancel')).view.text, /Cancelled/);
+  assert.deepEqual(await tap(s, d2, 'post'), { refused: 'expired' }, 'after a cancel no post can follow on a stale copy');
+});
+
+test('a post that validation refuses sends the draft back to the end step with the reason', async () => {
+  const s = setup();
+  const d = await begin(s);
+  await tap(s, d, 'next'); await tap(s, d, 'times'); await tap(s, d, 's:1h');
+  await applyText(d.id, AUTHOR, '12:30', { kv: s.kv, now: s.now() });
+  const stored = await s.kv.get(`tgdraft:${d.id}`);
+  assert.equal(stored.step, 'confirm');
+  s.at(T0 + 2 * H); // the planned end is now before "now": createNotice refuses the dates
+  await s.kv.set(`tgdraft:${d.id}`, { ...stored, expiresAt: s.now() + 600000 }, { ttlSec: 600 });
+  const r = await tap(s, d, 'post');
+  assert.equal(r.notice, undefined);
+  assert.match(r.answer, /after|future/i);
+  assert.match(r.view.text, /Pick an end/);
+  assert.equal((await s.kv.get(`tgdraft:${d.id}`)).step, 'end');
+  assert.equal((await s.kv.get(`tgdraft:${d.id}`)).end, null);
+  assert.equal((await listNotices({}, { kv: s.kv, now: s.now() })).length, 0);
+  const again = await tap(s, d, 'e:4h');
+  assert.equal(again.draft.step, 'confirm', 'the author can pick a new end and post');
+  assert.ok((await tap(s, d, 'post')).notice);
+});
+
+test('an error after createNotice keeps the claim: a second tap cannot post twice', async () => {
+  const s = setup();
+  const d = await begin(s);
+  await tap(s, d, 'next');
+  const flaky = { ...s.kv, del: async (k) => { if (k.startsWith('tgdraft:')) throw new Error('kv down'); return s.kv.del(k); } };
+  await assert.rejects(applyTap(d.id, AUTHOR, 'now48', { kv: flaky, now: s.now() }), /kv down/);
+  assert.equal((await listNotices({}, { kv: s.kv, now: s.now() })).length, 1);
+  assert.deepEqual(await tap(s, d, 'now48'), { refused: 'done' });
+  assert.equal((await listNotices({}, { kv: s.kv, now: s.now() })).length, 1);
+});
