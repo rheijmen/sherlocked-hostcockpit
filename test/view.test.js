@@ -124,7 +124,7 @@ test('shift change-over: both hosts during the overlap, the staying host is "the
   const m = buildModel({ view: resolveView({ room: 'architect' }), now: `${D}T17:40:00`, today: D, tomorrowDate: '2026-12-13', hour: 17, bookings: [], tomorrow: [], shifts: sh, notices: [], settings: null });
   assert.deepEqual(m.greeting.names, ['Dalia', 'Guido']);
   const html = renderMain(m);
-  assert.match(html, /[Hh]ost now: <span class="host-leaving">Dalia<\/span> <span class="dim">until 18:00<\/span> · <span class="host-plain">Guido<\/span> <span class="dim">until 00:00<\/span>/);
+  assert.match(html, /[Hh]ost now: <span class="host-leaving">Dalia<\/span> <span class="dim">until 18:00<\/span><span class="host-sep"> \| <\/span><span class="host-plain">Guido<\/span> <span class="dim">until 00:00<\/span>/);
   assert.match(html, /Host: <span class="host-plain">Aaron, Alessandra<\/span>/, 'side card lists both');
 });
 

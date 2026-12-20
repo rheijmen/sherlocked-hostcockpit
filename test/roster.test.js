@@ -67,10 +67,10 @@ test('overlaps: earlier host drawn as leaving only in the last 45 minutes; one .
   };
   const handover = [sh('architect', D, `${D}T09:15:00`, `${D}T18:00:00`, 'Dalia'), sh('architect', D, `${D}T17:30:00`, `${T}T00:00:00`, 'Guido')];
   let h = line(handover, `${D}T17:40:00`);
-  assert.match(h, /<span class="host-leaving">Dalia<\/span> <span class="dim">until 18:00<\/span> · <span class="host-plain">Guido<\/span>/, '30-minute handover');
+  assert.match(h, /<span class="host-leaving">Dalia<\/span> <span class="dim">until 18:00<\/span><span class="host-sep"> \| <\/span><span class="host-plain">Guido<\/span>/, '30-minute handover');
   const training = [sh('architect', D, `${D}T09:00:00`, `${D}T17:00:00`, 'Dalia'), sh('architect', D, `${D}T13:00:00`, `${D}T21:00:00`, 'Guido')];
   h = line(training, `${D}T13:00:00`);
-  assert.match(h, /<span class="host-co">Dalia<\/span> <span class="dim">until 17:00<\/span> · <span class="host-plain">Guido<\/span> <span class="dim">until 21:00<\/span>/, '4-hour overlap at its start: equal');
+  assert.match(h, /<span class="host-co">Dalia<\/span> <span class="dim">until 17:00<\/span><span class="host-sep"> \| <\/span><span class="host-plain">Guido<\/span> <span class="dim">until 21:00<\/span>/, '4-hour overlap at its start: equal');
   h = line(training, `${D}T16:20:00`);
   assert.match(h, /<span class="host-leaving">Dalia<\/span>/, '40 minutes before the end: leaving');
   const three = [...training, sh('architect', D, `${D}T11:00:00`, `${D}T16:30:00`, 'Sam')];
