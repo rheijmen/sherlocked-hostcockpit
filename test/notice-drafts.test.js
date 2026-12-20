@@ -109,7 +109,7 @@ test('change times: s:tom9 is 09:00 Amsterdam tomorrow; end of day; summary; pos
   assert.deepEqual(labels(start.view), ['Now', 'In 1 hour', 'Today 18:00', 'Tomorrow 09:00', 'Cancel']);
   const end = await tap(s, d, 's:tom9');
   assert.equal(end.draft.start, Date.parse('2026-12-21T08:00:00Z'));
-  assert.deepEqual(labels(end.view), ['4 hours', 'End of day', '48 hours', '7 days', 'Until solved', 'Cancel']);
+  assert.deepEqual(labels(end.view), ['4 hours', 'End of day', '48 hours', 'Until solved', 'Cancel']);
   const sum = await tap(s, d, 'e:eod');
   assert.deepEqual(labels(sum.view), ['Post', 'Cancel']);
   const out = await tap(s, d, 'post');
@@ -136,12 +136,15 @@ test('Today 18:00 in the past is refused; 4 hours is relative to the chosen star
   assert.equal(n.startAt, '2026-12-20T18:30:00.000Z');
 });
 
-test('7 days is more than a normal notice may last: refused with a short reason, nothing posted', async () => {
+test('no 7 days: the button and action are gone; a typed end over 48 hours is refused, nothing posted', async () => {
   const s = setup();
   const d = await begin(s);
-  await tap(s, d, 'next'); await tap(s, d, 'times'); await tap(s, d, 's:now');
-  const r = await tap(s, d, 'e:7d');
-  assert.match(r.answer, /48 hours/); assert.equal(r.draft.step, 'end');
+  await tap(s, d, 'next'); await tap(s, d, 'times');
+  const end = await tap(s, d, 's:now');
+  assert.ok(!data(end.view).includes(`d:${d.id}:e:7d`));
+  assert.equal((await tap(s, d, 'e:7d')).draft.step, 'end', 'an old 7d tap changes nothing');
+  const r = await applyText(d.id, AUTHOR, '23-12 10:00', { kv: s.kv, now: s.now() });
+  assert.match(r.answer, /at most 48 hours/); assert.equal(r.draft.step, 'end');
   assert.equal((await listNotices({ status: 'all' }, { kv: s.kv, now: s.now() })).length, 0);
 });
 
