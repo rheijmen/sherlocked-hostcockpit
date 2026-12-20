@@ -51,3 +51,12 @@ test('/api/view part=tomorrow: one room, phone-free html, free slots from one ca
   assert.doesNotMatch(html, /99990/);
   assert.equal(await tomorrowPanel(resolveView({ room: 'vault' }), 'lobby', { deps: { quinbook: qb } }), null);
 });
+
+test('tomorrow panel client: refresh drops the cached list and refetches; late answers cannot overwrite newer content', () => {
+  const page = renderPage(model([g('vault', T, '10:00', '11:00')]), 'room=vault');
+  assert.match(page, /function tmReapply\(\)\{for\(const k of Object\.keys\(tmFull\)\)delete tmFull\[k\];tmOpen\.forEach\(id=>\{tmApply\(id\);tmFetch\(id\);\}\);\}/);
+  assert.match(page, /const s=tmSeq\[id\]=\(tmSeq\[id\]\|\|0\)\+1;/);
+  assert.match(page, /if\(tmSeq\[id\]!==s\)return;/, 'stale fetch ignored');
+  assert.match(page, /if\(html&&tmOpen\.has\(id\)\)\{tmFull\[id\]=html;b2\.innerHTML=html;\}/, 'failed fetch keeps the booked rows');
+  assert.match(page, /g\.textContent=on\?L\.tmHide:f\(L\.tmShow,\{n:g\.dataset\.n\}\)/, 'count comes back when closed');
+});
