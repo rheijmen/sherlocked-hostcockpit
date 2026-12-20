@@ -10,7 +10,10 @@ A read-only start page on each Sherlocked Beurs room computer. Read `README.md` 
 
 - Read-only toward every source system (Quinbook, L1nda, Voys). Never write, cancel, edit or send anything in them.
 - Store nothing about customers beyond about 48 hours, and only for the notices bar, host desk hotline calls (missed and answered) and voicemail transcripts. Bookings are read live; keep no copy. (Rik, 2026-12-11)
-- Show minimal customer data: first name and phone for today's bookings. Exception: the person card of a caller may show that number's bookings from 7 days back to upcoming (name, room, date/time, Quinbook link); the hotline list and person card may show the booker's first and last name when known (Rik, 2026-12-11). No revenue, no counts across days. (Rik, 2026-12-11)
+- Room updates for Mrs. Hudson are staff information about a room, never customer data: no guest names (not even first names), no phone number, e-mail or link. They may be kept up to 8 weeks and are shown at once, with delete afterwards by management. (Rik, 2026-12-16)
+- Handover notes between hosts are staff information, never customer data: no guest names, no phone number, e-mail or link, max 300 characters, one note per room. They are kept 48 hours after writing and then deleted. (Rik, 2026-12-16)
+- The cockpit is a public screen: anyone who walks up to a room computer can read it. Every text that staff write into it (handover notes, notices, room updates) may be addressed to a colleague by first name, but must not be personal or contain sensitive information of any kind (health, absence reasons, conflicts, private matters, money). Say so at every place where staff type text; the automatic check only catches phone numbers, e-mail addresses and links. (Rik, 2026-12-18)
+- Show minimal customer data: first name and phone for today's bookings. Exception: the person card of a caller may show that number's bookings from 7 days back to upcoming (name, room, date/time, Quinbook link); the hotline list and person card may show the booker's first and last name when known (Rik, 2026-12-11). The person card (only there) may also show the booker's email as a mailto link when Quinbook has it, read live and never stored (Rik, 2026-12-15). No revenue, no counts across days. (Rik, 2026-12-11)
 - Access: IP whitelist of the two fixed Beurs IPs plus an admin login from elsewhere. Do not ship an open URL.
 - Polling about every 5 minutes. Quinbook webhooks are not enabled on our account.
 - Target Quinbook 26 now; keep the Quinbook client in one module so the January move to 27 touches one place.
@@ -34,7 +37,8 @@ A read-only start page on each Sherlocked Beurs room computer. Read `README.md` 
 ## Deploys
 
 - One deploy owner per project (Rik, 2026-12-11). Cockpit production deploys and promotions: only the hostcockpit orchestrator session. Streams build previews and hand over sha, preview id, tests, env steps and Rik's quoted OK. Sherlocked OS (`sherlocked-crm-portal`): only the OS orchestrator merges to main, runs migrations and deploys.
-- Temporary (Rik, 2026-12-12): while no host uses the cockpit yet, the orchestrator promotes every ready, tested build straight to production without asking first, and then tells Rik what changed and how to test it. Ends when Rik says hosts are using it.
+- Promoting a stream build to production by redeploy also moves the git-branch alias (`...-git-stream-mvp-...vercel.app`) to the production deployment, where `?demo=` is switched off. For anything Rik tests on a preview, give the unique deployment URL of that preview, never the branch alias, and check the page footer (version and deployment suffix) to see which build answers. (Found 2026-12-15)
+- The orchestrator promotes every ready, tested build straight to production without asking first, and then tells Rik what changed and how to test it. Set as temporary on 2026-12-12 while no host used the cockpit; hosts use it now and Rik chose to keep it ("Keep promoting", 2026-12-18). Because hosts are on the page, keep a rollback deployment id with every promotion and say plainly what was not seen live. Ends when Rik says so.
 
 ## Commits
 
