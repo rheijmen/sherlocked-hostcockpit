@@ -22,6 +22,12 @@ export async function GET(request) {
     notices = await withHandoverNotice(notices, view, { demo: deps.handoverDemo ? 'handover' : null, lang }).catch(() => notices);
     return json({ notices: renderNotices(notices, lang) });
   }
+  if (q.get('part') === 'tomorrow') {
+    // Tomorrow panel, on first open: that room's bookings plus free slots (one Quinbook slots call, cached 2 min).
+    const { tomorrowPanel } = await import('../lib/load.js');
+    const html = await tomorrowPanel(view, q.get('tmroom'), { lang: q.get('lang'), deps }).catch(() => null);
+    return json({ html });
+  }
   if (q.get('part') === 'hotline') {
     const m = await loadHotline(view, { lang: q.get('lang'), scope: q.get('scope') === 'near' ? 'near' : 'wide' }).catch(() => null);
     return json({ hotline: m ? renderHotline(m) : null, complete: !!m?.hotlineComplete });

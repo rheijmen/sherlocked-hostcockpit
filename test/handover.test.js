@@ -62,7 +62,7 @@ test('page: Tomorrow label with tomorrow\'s host, envelope on the home room, pro
   assert.doesNotMatch(renderMain(m), /ho-btn/, 'off: nothing');
   m.handover = true;
   const html = renderPage(m, 'room=vault');
-  assert.match(html, /Tomorrow <span class="ho-who">· Host: <b>Sanne<\/b> 10:00<\/span><button type="button" class="ho-btn" data-ho-write/);
+  assert.match(html, /Tomorrow · <span class="tm-date">Thu 17 Dec<\/span> <span class="ho-who">· Host: <b>Sanne<\/b> 10:00<\/span><button type="button" class="ho-btn" data-ho-write/);
   assert.match(html, /data-ho-from-name="Jeroen"/);
   assert.match(html, /class="ho-prompt"[^>]*data-ho-after="2026-12-16T22:00:00" hidden/);
   assert.match(html, /<dialog class="msg ho-dlg" id="ho-dlg">/); assert.match(html, /id="ho-env" class="ho-env" hidden/);

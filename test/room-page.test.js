@@ -113,12 +113,12 @@ test('calendar link for today; room colours per Rik; main card uses the room col
   assert.match(html, /data-room="architect"[^>]*style="--accent:#e8c21a"/);
 });
 
-test('game cards carry no relative countdown (the big time says it); tomorrow cards say tomorrow', () => {
+test('game cards carry no relative countdown (the big time says it); tomorrow cards in their own box', () => {
   const rows = [g('vault', '18:00', '19:20'), g('vault', '20:00', '21:20')];
   const html = renderMain(model(rows, '17:00', { tomorrow: [g('vault', '11:00', '12:20')] }));
   assert.doesNotMatch(html, /data-rel-start/);
   assert.match(html, /class="tleft side" data-bar-label/, 'side cards keep their "in 0 h 30" label');
-  assert.match(html, /class="g-day">Tomorrow</);
+  assert.match(html, /data-tm-box="vault" hidden><div class="game small dim tomorrow">/, 'tomorrow cards sit in the tomorrow box');
 });
 
 test('game length is a setting (OS, later Ms Adler) with the current defaults', async () => {
