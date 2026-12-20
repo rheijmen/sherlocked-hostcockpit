@@ -21,7 +21,8 @@ test('rooms not on the cockpit are refused: command, fault, plain words and AI a
     const out = await processUpdate(msg(ADMIN, t), { config, store, ai: down });
     assert.equal(out.accepted, false); assert.match(out.replies[0], /is not on the cockpit/);
   }
-  const plain = await processUpdate(msg(CS, 'lamp in time crimes is kapot'), { config, store, ai: down });
+  const says = async () => ({ is_notice: true, rooms: ['vault'], kind: 'message', line: 'Lamp kapot.' });
+  const plain = await processUpdate(msg(CS, 'lamp in time crimes is kapot'), { config, store, ai: says });
   assert.match(plain.replies[0], /Time Crimes is not on the cockpit/);
   const ai = async () => ({ is_notice: true, rooms: ['parlay'], kind: 'message', line: 'Parlay: lamp kapot.' });
   const viaAi = await processUpdate(msg(CS, 'lamp boven is kapot'), { config, store, ai });
@@ -295,4 +296,37 @@ test('draft flow: a scheduled notice (Change times) is removed by a reply /delet
   assert.equal(del.accepted, true);
   const [gone] = await listNotices({ status: 'all' }, { kv, now: T });
   assert.ok(gone.deletedAt, 'deleted before it ever reached the screen');
+});
+
+test('a tap on a draft whose posting could not be confirmed says so and points to /live', async () => {
+  const h = harness();
+  const out = await h.run(msg(CAPTAIN, 'lamp 3 in the vault flickers'));
+  await h.tap(CAPTAIN, `d:${out.draftId}:next`);
+  await h.kv.set(`tgdraftdone:${out.draftId}`, 'pending', { ttlSec: 600 }); // a claim without a notice id
+  await h.tap(CAPTAIN, `d:${out.draftId}:now48`);
+  assert.equal(h.answers.at(-1).text, 'Could not confirm. Check /live.');
+  assert.equal((await listNotices({}, { kv: h.kv })).length, 0);
+});
+
+test('the draft message fails to send: the author gets a plain fallback and the draft is dropped', async () => {
+  const h = harness();
+  const sent = [];
+  const send = async (chatId, text, opts = {}) => { sent.push({ text, ...opts }); if (opts.replyMarkup) throw new Error('Telegram HTTP 400'); return 9001; };
+  const u = msg(CAPTAIN, 'lamp 3 in the vault flickers');
+  const out = await handleTelegramUpdate(u, { env: {}, send, edit: async () => {}, answer: async () => {}, deps: h.deps });
+  assert.equal(sent.length, 2);
+  assert.equal(sent[1].text, 'Could not show the buttons. Try again, or use a room command like /vault text.');
+  assert.equal(sent[1].replyTo, u.message.message_id); assert.equal(sent[1].replyMarkup, undefined);
+  assert.equal(out.draftId, undefined);
+  assert.equal((await listNotices({}, { kv: h.kv })).length, 0);
+  assert.ok(out.droppedDraftId, 'the orphan draft id is reported');
+  assert.equal(await h.kv.get(`tgdraft:${out.droppedDraftId}`), null);
+});
+
+test('the fallback itself failing is swallowed: no throw, the draft is still dropped', async () => {
+  const h = harness();
+  const send = async () => { throw new Error('Telegram down'); };
+  const out = await handleTelegramUpdate(msg(CAPTAIN, 'lamp 3 in the vault flickers'), { env: {}, send, edit: async () => {}, answer: async () => {}, deps: h.deps });
+  assert.ok(out.droppedDraftId);
+  assert.equal(await h.kv.get(`tgdraft:${out.droppedDraftId}`), null);
 });

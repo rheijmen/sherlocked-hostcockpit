@@ -152,3 +152,13 @@ test('HELP_TEXT mentions /live and the type, tap, times flow; no dashes', () => 
   assert.match(HELP_TEXT, /type the notice, tap the rooms, then the times/i);
   assert.ok(!/[\u2013\u2014]/.test(HELP_TEXT));
 });
+
+test('two Remove taps at the same moment: exactly one says Removed., the other Already removed.', async () => {
+  const s = setup();
+  const n = await post(s);
+  const [a, b] = await Promise.all([handleNoticeUpdate(tapUpdate(n.id, { from: MEMBER }), s.io), handleNoticeUpdate(tapUpdate(n.id, { from: MEMBER + 1 }), s.io)]);
+  assert.deepEqual([a.removed, b.removed].sort(), [false, true]);
+  assert.deepEqual(s.log.answered.map((x) => x.text).sort(), ['Already removed.', 'Removed.']);
+  const [rec] = await listNotices({ status: 'all' }, { kv: s.kv, now: T0 });
+  assert.equal(rec.deletedBy, `telegram:${[a, b][0].removed ? MEMBER : MEMBER + 1}`, 'deletedBy is the tap that won');
+});

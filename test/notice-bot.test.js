@@ -191,20 +191,74 @@ test('AI line must pass the fixed rules again', async () => {
   assert.equal(store.size(), 0);
 });
 
-test('fixed rules run before the AI is ever called', async () => {
+test('the AI never sees a phone number, e-mail address or link; a notice with one is refused after the verdict', async () => {
   const store = createStore();
-  const ai = aiReturns({ is_notice: true, rooms: ['vault'], kind: 'message', line: 'x x x', reason: '' });
-  await processUpdate(msg(CAPTAIN, 'bel de gast op 06-12345678'), { config, store, ai });
-  await processUpdate(msg(CAPTAIN, 'zie https://example.com'), { config, store, ai });
+  const ai = aiReturns({ is_notice: true, rooms: ['vault'], kind: 'message', line: 'Vault: bel de gast.', reason: '' });
+  const a = await processUpdate(msg(CAPTAIN, 'bel de gast op 06-12345678'), { config, store, ai });
+  const b = await processUpdate(msg(CAPTAIN, 'zie https://example.com/x en mail test@example.com'), { config, store, ai });
+  assert.equal(ai.calls.length, 2);
+  for (const c of ai.calls) { assert.doesNotMatch(c.text, /12345678|example\.com|@/); }
+  assert.match(a.replies[0], /privacy/); assert.match(b.replies[0], /privacy|links/);
+  assert.equal(a.draft, undefined); assert.equal(store.size(), 0);
+});
+
+test('ordinary chat stays quiet: "ok" three times gets no reply and does not reach the AI', async () => {
+  const store = createStore();
+  const ai = aiReturns({ is_notice: false, rooms: [], kind: 'message', line: '', reason: 'chat' });
+  for (const t of ['ok', 'ok', 'ok', 'ja', '\u{1F44D}']) {
+    const out = await processUpdate(msg(CAPTAIN, t), { config, store, ai });
+    assert.deepEqual(out.replies, []); assert.equal(out.draft, undefined);
+  }
   assert.equal(ai.calls.length, 0);
 });
 
-test('not a notice: nothing posted, redirect at most once per hour', async () => {
+test('AI down: two plain messages from one member get exactly one retry reply', async () => {
+  const store = createStore();
+  const down = async () => { throw new Error('timeout'); };
+  const a = await processUpdate(msg(CAPTAIN, 'einddeur klemt'), { config, store, ai: down });
+  const b = await processUpdate(msg(CAPTAIN, 'lamp 3 is kapot'), { config, store, ai: down });
+  assert.deepEqual([...a.replies, ...b.replies], [RETRY_TEXT]);
+  const bad = aiReturns({ nonsense: true }); // an invalid answer counts the same, per sender
+  assert.deepEqual((await processUpdate(msg(CAPTAIN, 'nog een bericht'), { config, store, ai: bad })).replies, []);
+  assert.deepEqual((await processUpdate(msg(STRANGER, 'nog een bericht'), { config, store, ai: bad })).replies, [RETRY_TEXT]);
+});
+
+test('chat with a phone number that the AI calls no notice gets no reply', async () => {
+  const store = createStore();
+  const ai = aiReturns({ is_notice: false, rooms: [], kind: 'message', line: '', reason: 'chat' });
+  const a = await processUpdate(msg(CAPTAIN, 'mijn nieuwe nummer is 06-12345678, sla maar op'), { config, store, ai });
+  const c = await processUpdate(msg(CAPTAIN, 'ik speel vanavond zelf time crimes'), { config, store, ai });
+  assert.deepEqual([...a.replies, ...c.replies], []);
+  assert.equal(ai.calls.length, 2);
+});
+
+test('overlong plain chat is silent and never reaches the AI', async () => {
+  const store = createStore();
+  const ai = aiReturns({ is_notice: true, rooms: ['vault'], kind: 'message', line: 'Vault: lamp kapot.', reason: '' });
+  const a = await processUpdate(msg(CAPTAIN, 'lamp kapot in de vault '.repeat(30)), { config, store, ai });
+  const b = await processUpdate(msg(CAPTAIN, 'lang verhaal '.repeat(50)), { config, store, ai });
+  assert.deepEqual([...a.replies, ...b.replies], []); assert.equal(a.draft, undefined);
+  assert.equal(ai.calls.length, 0);
+});
+
+test('a forwarded plain message never reaches the AI; its refusal comes at most once per sender per hour', async () => {
+  const store = createStore();
+  const ai = aiReturns({ is_notice: true, rooms: ['vault'], kind: 'message', line: 'Vault: lamp kapot.', reason: '' });
+  const fwd = { forward_origin: { type: 'user', date: 1 } };
+  const a = await processUpdate(msg(CAPTAIN, 'lamp in de vault is kapot', fwd), { config, store, ai });
+  const b = await processUpdate(msg(CAPTAIN, 'nog een doorgestuurd bericht', { forward_date: 1 }), { config, store, ai });
+  const c = await processUpdate(msg(STRANGER, 'lamp in de vault is kapot', fwd), { config, store, ai });
+  assert.deepEqual(a.replies, ['Forwarded messages do not go on the screen. Type the notice yourself.']);
+  assert.deepEqual(b.replies, []); assert.equal(c.replies.length, 1);
+  assert.equal(ai.calls.length, 0);
+});
+
+test('not a notice: nothing posted and no reply, the group is a staff chat (2026-12-20)', async () => {
   const store = createStore();
   const ai = aiReturns({ is_notice: false, rooms: [], kind: 'message', line: '', reason: 'personal chat' });
   const a = await processUpdate(msg(CAPTAIN, 'wie gaat er vanavond mee eten?'), { config, store, ai });
   const b = await processUpdate(msg(CAPTAIN, 'en morgen?'), { config, store, ai });
-  assert.deepEqual(a.replies, [REDIRECT_TEXT]); assert.deepEqual(b.replies, []); assert.equal(store.size(), 0);
+  assert.deepEqual(a.replies, []); assert.deepEqual(b.replies, []); assert.equal(store.size(), 0);
 });
 
 test('AI down or slow: plain words get a retry message, a room command posts the original', async () => {

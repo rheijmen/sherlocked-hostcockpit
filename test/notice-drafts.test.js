@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { createMemoryKv } from '../lib/kv.js';
 import { listNotices, loadNoticeRecords, FAULT_MAX_MS } from '../lib/notices.js';
 import { amsterdamToMs } from '../lib/time.js';
-import { startDraft, applyTap, applyText, draftView, draftForReply, setDraftMessage, DRAFT_TTL_MS } from '../lib/notice-drafts.js';
+import { startDraft, applyTap, applyText, draftView, draftForReply, setDraftMessage, parseTypedTime, DRAFT_TTL_MS } from '../lib/notice-drafts.js';
 import { WEBHOOK_ALLOWED_UPDATES, sendTelegram, editTelegram, answerCallback } from '../lib/telegram.js';
 
 const T0 = Date.parse('2026-12-20T10:00:00.000Z'); // 11:00 in Amsterdam
@@ -154,7 +154,7 @@ test('typed times: 18:00 today, 21-12 18:00 that date; past, too far and end bef
   await tap(s, d, 'next'); await tap(s, d, 'times');
   assert.match((await applyText(d.id, AUTHOR, '09:00', { kv: s.kv, now: s.now() })).answer, /passed/);
   assert.match((await applyText(d.id, AUTHOR, '25-01 10:00', { kv: s.kv, now: s.now() })).answer, /30 days/);
-  assert.match((await applyText(d.id, AUTHOR, '19-12 10:00', { kv: s.kv, now: s.now() })).answer, /30 days/, 'a passed date means next year');
+  assert.match((await applyText(d.id, AUTHOR, '19-12 10:00', { kv: s.kv, now: s.now() })).answer, /^That time has passed\.$/, 'yesterday is not next year');
   assert.match((await applyText(d.id, AUTHOR, 'tonight', { kv: s.kv, now: s.now() })).answer, /18:00/);
   const a = await applyText(d.id, AUTHOR, '18:00', { kv: s.kv, now: s.now() });
   assert.equal(a.draft.start, Date.parse('2026-12-20T17:00:00Z')); assert.equal(a.draft.step, 'end');
@@ -224,22 +224,22 @@ test('Telegram calls: send returns the message id and replies with buttons; edit
   assert.deepEqual(calls.at(-1).body, { callback_query_id: 'cq1', text: 'Only Testa can choose here.' });
 });
 
-test('a double tap posts once: the second tap, even on a stale copy of the draft, is refused as done', async () => {
+test('a double tap posts once: the second tap, while the first is still posting, cannot confirm', async () => {
   const s = setup();
   const d = await begin(s);
   await tap(s, d, 'next');
   const [a, b] = await Promise.all([tap(s, d, 'now48'), tap(s, d, 'now48')]);
   assert.equal([a, b].filter((x) => x.notice).length, 1);
-  assert.equal([a, b].filter((x) => x.refused === 'done').length, 1);
+  assert.equal([a, b].filter((x) => x.refused === 'unconfirmed').length, 1, 'no notice id yet: the bot does not claim it is posted');
   assert.equal((await listNotices({}, { kv: s.kv, now: s.now() })).length, 1);
 });
 
 // ---- Task 3 review fixes ----
-test('cancel claims the same done key as post: a claim already taken answers done and keeps the draft', async () => {
+test('cancel claims the same done key as post: a claim already taken is refused and keeps the draft', async () => {
   const s = setup();
   const d = await begin(s);
-  await s.kv.set(`tgdraftdone:${d.id}`, 1, { ttlSec: 600 }); // a post is in flight
-  assert.deepEqual(await tap(s, d, 'cancel'), { refused: 'done' });
+  await s.kv.set(`tgdraftdone:${d.id}`, 'pending', { ttlSec: 600 }); // a post is in flight
+  assert.deepEqual(await tap(s, d, 'cancel'), { refused: 'unconfirmed' });
   assert.ok(await s.kv.get(`tgdraft:${d.id}`), 'the draft is still there');
   const d2 = await begin(s);
   assert.match((await tap(s, d2, 'cancel')).view.text, /Cancelled/);
@@ -276,4 +276,37 @@ test('an error after createNotice keeps the claim: a second tap cannot post twic
   assert.equal((await listNotices({}, { kv: s.kv, now: s.now() })).length, 1);
   assert.deepEqual(await tap(s, d, 'now48'), { refused: 'done' });
   assert.equal((await listNotices({}, { kv: s.kv, now: s.now() })).length, 1);
+});
+
+test('a typed date: a few days back has passed, a date far back is next year, a January date late in December is next year', () => {
+  const dec20 = Date.parse('2026-12-20T10:00:00Z'), dec30 = Date.parse('2026-12-30T10:00:00Z');
+  assert.deepEqual(parseTypedTime('19-12 10:00', dec20), { problem: 'That time has passed.' });
+  assert.deepEqual(parseTypedTime('20-11 12:00', dec20), { problem: 'That time has passed.' }, 'just under 30 days back');
+  assert.deepEqual(parseTypedTime('19-11 10:00', dec20), { problem: 'At most 30 days ahead.' }, 'more than 30 days back means next year');
+  assert.deepEqual(parseTypedTime('02-01 10:00', dec30), { ms: amsterdamToMs('2027-01-02', '10:00') });
+  assert.deepEqual(parseTypedTime('31-02 10:00', dec20), { problem: 'Use a time like 18:00 or 21-12 18:00.' });
+});
+
+test('a KV error before anything is posted: the next tap says it could not confirm, not "Already posted"', async () => {
+  const s = setup();
+  const d = await begin(s);
+  await tap(s, d, 'next');
+  let fail = true;
+  const flaky = { ...s.kv, zrange: async (k) => { if (fail) { fail = false; throw new Error('kv down'); } return s.kv.zrange(k); } };
+  await assert.rejects(applyTap(d.id, AUTHOR, 'now48', { kv: flaky, now: s.now() }), /kv down/);
+  assert.equal((await listNotices({}, { kv: s.kv, now: s.now() })).length, 0, 'nothing was posted');
+  assert.deepEqual(await tap(s, d, 'now48'), { refused: 'unconfirmed' });
+  assert.equal((await listNotices({}, { kv: s.kv, now: s.now() })).length, 0);
+});
+
+test('the posting claim holds the notice id, so a late tap after the draft is gone still says posted', async () => {
+  const s = setup();
+  const d = await begin(s);
+  await tap(s, d, 'next');
+  const r = await tap(s, d, 'now48');
+  assert.equal(await s.kv.get(`tgdraftdone:${d.id}`), r.notice.id);
+  assert.deepEqual(await tap(s, d, 'now48'), { refused: 'done' });
+  const c = await begin(s);
+  await tap(s, c, 'cancel');
+  assert.deepEqual(await tap(s, c, 'next'), { refused: 'expired' });
 });
