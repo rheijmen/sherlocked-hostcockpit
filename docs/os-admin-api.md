@@ -176,6 +176,7 @@ One settings document with one integer `version`. Every successful write increme
 - `rooms` is the read-only room catalog the cockpit knows; OS uses it for pickers and labels and never sends it back.
 - `ipWhitelist[].ip`: one IPv4 or IPv6 address in canonical text form. No CIDR ranges in v1. `label`: free text,
   max 60 characters, may be empty.
+- **No longer used for access since 2026-12-20 (Rik: the group is the access).** Every human member of the Telegram group may post for every room and for all rooms; the cockpit still stores and returns `posters` but does not read it to decide who may post. Do not build new OS screens on it.
 - `posters[].role`: `captain` | `customer_service` | `management`.
 - `posters[].rooms`: for `captain` at least one known room id; for the other roles always `[]` (they post for all rooms).
 - `posters[].telegramUserId`: positive integer, unique in the list. `name`: 1 to 60 characters.

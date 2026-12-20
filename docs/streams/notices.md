@@ -73,7 +73,7 @@ Hosts and colleagues type plain words; the cockpit asks an AI (Claude, via a Mak
 Order per message (the AI can never widen what the fixed rules allow):
 1. Gate: right group, listed sender, private chat gets the redirect. Control commands (`/opgelost`, `/weg`, `/help`) never go to the AI.
 2. Fixed rules on the raw text: not forwarded, 3 to 500 characters typed, no phone numbers, e-mail addresses or links. A captain whose text names another room is refused here, so the AI cannot quietly move it to the captain's own room.
-3. Cockpit POSTs `{text, sender_role, allowed_rooms}` to the Make webhook (header `x-make-apikey`), timeout 8 s. `allowed_rooms` = the captain's own rooms, or every room plus `all` for customer service and management.
+3. Cockpit POSTs `{text, sender_role, allowed_rooms}` to the Make webhook (header `x-make-apikey`), timeout 8 s. `sender_role` is `member` and `allowed_rooms` is every room plus `all` (the group is the access, 2026-12-20).
 4. Validate the answer: JSON shape; `rooms` non-empty and all within `allowed_rooms` (`all` wins over a list); `kind` is `fault` or `message`; `line` 3 to 200 characters and passes the fixed rules again. Anything else counts as a failed AI call.
 5. Notice: per room the duplicate and max-5 checks, then store; the bot replies with the exact line and "Fout? Antwoord op je bericht met /weg." One message can land in several rooms; `/weg` removes all of them. An edit replaces the earlier version.
 6. Not a notice: nothing stored; redirect at most once per sender per hour.

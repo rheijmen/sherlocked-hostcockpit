@@ -24,7 +24,7 @@ test('a captain posts an update for the own room: saved, confirmed, shown at onc
   assert.equal(out.accepted, true);
   assert.match(out.replies[0], /^Update saved \(The Vault, 8 weeks\): "New lock on chest 2, code card in the drawer" No guest names/);
   const [u] = await listUpdates({ kv: s.kv });
-  assert.deepEqual({ room: u.room, text: u.text, by: u.by, source: u.source }, { room: 'vault', text: 'New lock on chest 2, code card in the drawer', by: 'captain', source: 'telegram' });
+  assert.deepEqual({ room: u.room, text: u.text, by: u.by, source: u.source }, { room: 'vault', text: 'New lock on chest 2, code card in the drawer', by: 'member', source: 'telegram' });
   assert.ok(!('author' in u) && !JSON.stringify(u).includes('Testa'), 'no name is stored');
   const shown = updatesFor(await listUpdates({ kv: s.kv }), ['vault'], T0);
   assert.equal(shown.length, 1);
@@ -46,21 +46,16 @@ test('not ours: other commands, plain text, another chat, a private chat', async
   assert.equal(parseUpdateCommand({}), null);
 });
 
-test('only listed posters; unknown senders get no reply and nothing is stored', async () => {
+test('every member of the group may post, also for all rooms; bots are ignored', async () => {
   const s = setup();
-  const out = await run(s, msg(99, '/update vault I am not on the list'));
+  assert.equal((await run(s, msg(99, '/update vault I am on no list'))).accepted, true);
+  assert.equal((await run(s, msg(99, '/update architect Projector replaced'))).accepted, true);
+  assert.equal((await run(s, msg(99, '/update alle New walkies at every desk'))).accepted, true);
+  assert.deepEqual((await listUpdates({ kv: s.kv })).map((u) => u.room).sort(), ['all', 'architect', 'vault']);
+  const bot = msg(98, '/update vault From a bot'); bot.message.from.is_bot = true;
+  const out = await run(s, bot);
   assert.deepEqual([out.accepted, out.replies], [false, []]);
-  assert.deepEqual(await listUpdates({ kv: s.kv }), []);
-});
-
-test('captains post for their own rooms only; /update all is for customer service and management', async () => {
-  const s = setup();
-  assert.match((await run(s, msg(11, '/update architect Projector replaced'))).replies[0], /only post updates for your own room\(s\): The Vault/);
-  assert.match((await run(s, msg(11, '/update all New walkies at every desk'))).replies[0], /customer service and management only/);
-  assert.equal((await run(s, msg(21, '/update architect Projector replaced'))).accepted, true);
-  assert.equal((await run(s, msg(31, '/update alle New walkies at every desk'))).accepted, true);
-  assert.equal((await run(s, msg(12, '/update brainfog Door bell fixed'))).accepted, true);
-  assert.deepEqual((await listUpdates({ kv: s.kv })).map((u) => u.room).sort(), ['all', 'architect', 'brain-fog']);
+  assert.equal((await listUpdates({ kv: s.kv })).length, 3);
 });
 
 test('fixed rules: no phone number, e-mail address or link, no forwards, length limits, known rooms', async () => {
@@ -105,18 +100,16 @@ test('kept eight weeks, then gone from the store by itself', async () => {
   assert.equal(await saveUpdate({ id: 'old', room: 'vault', text: 'Too old to keep', postedAt: new Date(T0 - 57 * DAY).toISOString() }, { kv: s.kv, now: T0 }), false);
 });
 
-test('/delete as a reply removes an update: the poster, the room captain, customer service or management', async () => {
+test('/delete as a reply removes an update: any member of the group', async () => {
   const s = setup();
   const post = msg(21, '/update vault Walkie on the charger please');
   await run(s, post);
   const reply = (uid) => msg(uid, '/delete', { reply_to_message: { message_id: post.message.message_id } });
-  assert.match((await run(s, reply(12))).replies[0], /only remove updates for your own room/);
-  assert.equal((await listUpdates({ kv: s.kv })).length, 1);
-  const out = await run(s, reply(11));
+  const out = await run(s, reply(12));
   assert.deepEqual([out.accepted, out.replies], [true, ['Update removed.']]);
   assert.deepEqual(await listUpdates({ kv: s.kv }), []);
   await run(s, post);
-  assert.equal((await run(s, reply(31))).accepted, true, 'management can always delete');
+  assert.equal((await run(s, reply(99))).accepted, true, 'a member on no list can delete too');
   assert.equal(await run(s, msg(31, '/delete', { reply_to_message: { message_id: 1 } })), null, '/delete on something else goes to the notices bot');
   await deleteUpdate('missing', { kv: s.kv });
 });

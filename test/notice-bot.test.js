@@ -1,7 +1,7 @@
 // Ported from spikes/notices/notices.test.mjs (synthetic updates only, no real chats or people).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseUpdate, createStore, checkRules, NOTICE_TTL_MS, LIMITS, HELP_TEXT, REDIRECT_TEXT } from '../lib/notice-bot.js';
+import { parseUpdate, createStore, checkRules, gate, NOTICE_TTL_MS, LIMITS, HELP_TEXT, REDIRECT_TEXT } from '../lib/notice-bot.js';
 
 const CHAT = -1001234567890;
 let nextId = 1;
@@ -52,8 +52,8 @@ const cfg = { allowedChatId: CHAT, captainRooms: { [CAPTAIN]: ['vault', 'archite
 const as = (uid, text, extra = {}) => { const u = upd(text, extra, Math.floor(Date.now() / 1000)); u.message.from.id = uid; return u; };
 const check = async (u, store = createStore()) => checkRules(u, parseUpdate(u), cfg, store);
 
-test('only the allowed group and listed senders', async () => {
-  assert.equal((await check(as(STRANGER, '/vault Lamp kapot'))).silent, true);
+test('only the allowed group, and no bots: everyone in it may post (Rik, 2026-12-20)', async () => {
+  assert.equal((await check(as(STRANGER, '/vault Lamp kapot'))).ok, true, 'not on any list, still posts');
   const other = as(CAPTAIN, '/vault Lamp kapot'); other.message.chat.id = 42;
   assert.equal((await check(other)).silent, true);
   const bot = as(CAPTAIN, '/vault Lamp kapot'); bot.message.from.is_bot = true;
@@ -65,7 +65,7 @@ test('plain chat gets the redirect once per hour, a typo gets help', async () =>
   const s = createStore();
   assert.equal((await check(as(CAPTAIN, 'wie heeft de sleutel?'), s)).reason, REDIRECT_TEXT);
   assert.equal((await check(as(CAPTAIN, 'en de lamp?'), s)).silent, true);       // no spam within the hour
-  assert.equal((await check(as(STRANGER, 'hoi allemaal'), s)).silent, true);    // not on a list: silent in the group
+  assert.equal((await check(as(STRANGER, 'hoi allemaal'), s)).reason, REDIRECT_TEXT);   // any member gets the redirect once
   const typo = (await check(as(CAPTAIN, '/valt Lamp kapot')));
   assert.notEqual(typo.silent, true); assert.match(typo.reason, /help/);
 });
@@ -73,22 +73,29 @@ test('plain chat gets the redirect once per hour, a typo gets help', async () =>
 test('/help gives the house rules to anyone in the allowed group; other chats get nothing', async () => {
   const h = (await check(as(CAPTAIN, '/help')));
   assert.equal(h.help, true); assert.equal(h.reason, HELP_TEXT);
-  assert.equal((await check(as(STRANGER, '/help'))).reason, HELP_TEXT, 'not on a poster list yet: still gets the rules');
+  assert.equal((await check(as(STRANGER, '/help'))).reason, HELP_TEXT);
+  assert.doesNotMatch(HELP_TEXT, /captain|own room/i, 'no captain wording in the house rules');
   const other = as(STRANGER, '/help'); other.message.chat.id = 42;
   assert.equal((await check(other)).silent, true);
 });
 
-test('customer service may use /alle but not clear all faults', async () => {
-  assert.equal((await check(as(CS, '/alle Telefoon ligt eruit, bel via mobiel'))).ok, true);
-  assert.equal((await check(as(CS, '/vault Groep van 18:30 komt 20 min later'))).ok, true);
-  assert.equal((await check(as(CS, '/opgelost alle'))).ok, false);
+test('every member may use /alle, /solved all and any room', async () => {
+  for (const uid of [STRANGER, CAPTAIN, CS, ADMIN]) {
+    assert.equal((await check(as(uid, '/alle Telefoon ligt eruit, bel via mobiel'))).ok, true, `/alle ${uid}`);
+    assert.equal((await check(as(uid, '/opgelost alle'))).ok, true, `/solved all ${uid}`);
+    assert.equal((await check(as(uid, '/alchemist Groep van 18:30 komt later'))).ok, true, `any room ${uid}`);
+  }
 });
 
-test('captains cannot use /alle; clearing all faults is management only', async () => {
-  assert.equal((await check(as(CAPTAIN, '/alle Iedereen opletten'))).ok, false);
-  assert.equal((await check(as(ADMIN, '/alle Iedereen opletten'))).ok, true);
-  assert.equal((await check(as(CAPTAIN, '/opgelost alle'))).ok, false);
-  assert.equal((await check(as(CAPTAIN, '/opgelost vault'))).ok, true);
+test('gate: a member of the allowed group gets every room plus all; bots and other chats stay out', async () => {
+  const g = await gate(as(STRANGER, '/vault x').message, cfg, createStore());
+  assert.deepEqual(g.who, { uid: STRANGER, role: 'member', allowedRooms: ['alchemist', 'architect', 'vault', 'brainfog', 'all'] });
+  const bot = as(STRANGER, '/vault x'); bot.message.from.is_bot = true;
+  assert.equal((await gate(bot.message, cfg, createStore())).stop.reason, 'from a bot');
+  const other = as(STRANGER, '/vault x'); other.message.chat.id = 42;
+  assert.equal((await gate(other.message, cfg, createStore())).stop.reason, 'wrong chat');
+  const dm = as(STRANGER, '/vault x'); dm.message.chat = { id: STRANGER, type: 'private' };
+  assert.equal((await gate(dm.message, cfg, createStore())).stop.reason, REDIRECT_TEXT);
 });
 
 test('privacy and content filter', async () => {
@@ -123,17 +130,16 @@ test('private chat: redirect reply, nothing stored, once per sender per hour', a
   assert.equal((await checkRules(dm(CAPTAIN, 'hoi'), parseUpdate(dm(CAPTAIN, 'hoi')), cfg, s, t0 + LIMITS.reminderMs)).reason, REDIRECT_TEXT);
 });
 
-test('captains only post, clear and remove in their own rooms', async () => {
+test('no room restriction: a member posts, clears and removes in any room', async () => {
   const s = createStore();
   const run = async (uid, text, extra) => { const u = as(uid, text, extra); const r = parseUpdate(u); const v = await checkRules(u, r, cfg, s); if (v.ok) s.apply(r); return { v, u }; };
-  assert.equal((await run(CAPTAIN, '/vault Lamp kapot')).v.ok, true);
-  assert.match((await run(CAPTAIN, '/alchemist Slot hapert')).v.reason, /own room/);
-  assert.match((await run(CAPTAIN, '/storing alchemist Slot hapert')).v.reason, /own room/);
-  assert.match((await run(CAPTAIN, '/opgelost alchemist')).v.reason, /own room/);
-  const csPost = await run(CS, '/alchemist Groep komt later');                          // CS may post anywhere
-  assert.equal(csPost.v.ok, true);
-  assert.match((await run(CAPTAIN, '/weg', { reply_to_message: { message_id: csPost.u.message.message_id } })).v.reason, /own room/);
-  assert.equal((await run(ADMIN, '/storing alchemist Slot hapert')).v.ok, true);           // management anywhere
+  assert.equal((await run(STRANGER, '/vault Lamp kapot')).v.ok, true);
+  assert.equal((await run(STRANGER, '/alchemist Slot hapert')).v.ok, true);
+  assert.equal((await run(STRANGER, '/storing alchemist Slot 4 klemt')).v.ok, true);
+  assert.equal((await run(STRANGER, '/opgelost alchemist')).v.ok, true);
+  const csPost = await run(CS, '/alchemist Groep komt later');
+  assert.equal((await run(STRANGER, '/weg', { reply_to_message: { message_id: csPost.u.message.message_id } })).v.ok, true);
+  assert.deepEqual(s.forRoom(null).map((n) => n.text).sort(), ['Lamp kapot', 'Slot hapert']);
 });
 
 
@@ -151,19 +157,22 @@ test('plain words become one short line in the right room', async () => {
   const ai = aiReturns({ is_notice: true, rooms: ['vault'], kind: 'fault', line: 'Vault: einddeur klemt, stevig duwen.', reason: 'fault report' });
   const out = await processUpdate(msg(CAPTAIN, 'de einddeur in de vault klemt weer een beetje, even stevig duwen'), { config, store, ai });
   assert.equal(out.accepted, true); assert.equal(out.via, 'ai');
-  assert.deepEqual(ai.calls[0], { text: 'de einddeur in de vault klemt weer een beetje, even stevig duwen', sender_role: 'captain', allowed_rooms: ['vault'] });
+  assert.deepEqual(ai.calls[0], { text: 'de einddeur in de vault klemt weer een beetje, even stevig duwen', sender_role: 'member', allowed_rooms: ['alchemist', 'architect', 'vault', 'brainfog', 'all'] });
   const [n] = store.forRoom('vault');
   assert.equal(n.kind, 'fault'); assert.equal(n.text, 'Vault: einddeur klemt, stevig duwen.');
   assert.match(out.replies[0], /Fault on screen \(The Vault/); assert.match(out.replies[0], /\/delete/);
 });
 
-test('AI may not pick a room outside the sender rights', async () => {
+test('AI may pick any room or all rooms, but not an unknown room', async () => {
   const store = createStore();
   const ai = aiReturns({ is_notice: true, rooms: ['alchemist'], kind: 'message', line: 'Alchemist: lamp kapot.', reason: '' });
   const out = await processUpdate(msg(CAPTAIN, 'lamp 2 is kapot'), { config, store, ai });
-  assert.equal(out.accepted, false); assert.deepEqual(out.replies, [RETRY_TEXT]); assert.equal(store.size(), 0);
+  assert.equal(out.accepted, true); assert.equal(store.forRoom('alchemist').length, 1);
   const all = aiReturns({ is_notice: true, rooms: ['all'], kind: 'message', line: 'Alle kamers: koffie op.', reason: '' });
-  assert.equal((await processUpdate(msg(CAPTAIN, 'koffie is op'), { config, store, ai: all })).accepted, false); // captain cannot reach all rooms
+  assert.equal((await processUpdate(msg(STRANGER, 'koffie is op'), { config, store, ai: all })).accepted, true);
+  const bad = aiReturns({ is_notice: true, rooms: ['cellar'], kind: 'message', line: 'Kelder: nat.', reason: '' });
+  const refused = await processUpdate(msg(STRANGER, 'kelder staat onder water'), { config, store, ai: bad });
+  assert.equal(refused.accepted, false); assert.deepEqual(refused.replies, [RETRY_TEXT]);
 });
 
 test('AI line must pass the fixed rules again', async () => {
@@ -177,7 +186,6 @@ test('fixed rules run before the AI is ever called', async () => {
   const store = createStore();
   const ai = aiReturns({ is_notice: true, rooms: ['vault'], kind: 'message', line: 'x x x', reason: '' });
   await processUpdate(msg(CAPTAIN, 'bel de gast op 06-12345678'), { config, store, ai });
-  await processUpdate(msg(STRANGER, 'vault lamp kapot'), { config, store, ai });
   await processUpdate(msg(CAPTAIN, 'zie https://example.com'), { config, store, ai });
   assert.equal(ai.calls.length, 0);
 });
@@ -206,14 +214,14 @@ test('a room command keeps its room and kind; the AI only rewrites the line', as
   const out = await processUpdate(msg(CAPTAIN, '/storing vault deur 2 klemt een beetje'), { config, store, ai });
   assert.equal(out.via, 'ai'); assert.deepEqual(ai.calls[0].allowed_rooms, ['vault']);
   const [n] = store.forRoom('vault'); assert.equal(n.kind, 'fault'); assert.equal(n.text, 'Vault: deur 2 klemt.');
-  const refused = await processUpdate(msg(CAPTAIN, '/alchemist lamp kapot'), { config, store, ai });
-  assert.equal(refused.accepted, false); assert.match(refused.replies[0], /own room/);
+  const other = await processUpdate(msg(CAPTAIN, '/alchemist lamp kapot'), { config, store, ai });
+  assert.equal(other.accepted, true, 'no own-room restriction any more');
 });
 
-test('customer service can reach all rooms; /weg removes every room of that message', async () => {
+test('a member can reach several rooms at once; /weg removes every room of that message', async () => {
   const store = createStore();
   const ai = aiReturns({ is_notice: true, rooms: ['vault', 'architect'], kind: 'message', line: 'Groep van 18:30 komt 20 min later.', reason: '' });
-  const u = msg(CS, 'de groep van half 7 in vault en architect is 20 minuten later');
+  const u = msg(STRANGER, 'de groep van half 7 in vault en architect is 20 minuten later');
   assert.equal((await processUpdate(u, { config, store, ai })).accepted, true);
   assert.equal(store.size(), 2);
   await processUpdate(msg(CS, '/weg', { reply_to_message: { message_id: u.message.message_id } }), { config, store, ai });
@@ -241,13 +249,11 @@ test('callMake: sends the key header, strips fences, times out', async () => {
   await assert.rejects(callMake({}, { url: 'x', apiKey: 'k', fetchImpl: accepted }));
 });
 
-test('a captain naming another room is refused before the AI runs', async () => {
+test('a member may name any room in plain words', async () => {
   const store = createStore();
-  const ai = aiReturns({ is_notice: true, rooms: ['vault'], kind: 'fault', line: 'Vault: lamp kapot.', reason: '' });
+  const ai = aiReturns({ is_notice: true, rooms: ['alchemist'], kind: 'fault', line: 'Alchemist: lamp kapot.', reason: '' });
   const out = await processUpdate(msg(CAPTAIN, 'lamp in de alchemist is kapot'), { config, store, ai });
-  assert.equal(out.accepted, false); assert.match(out.replies[0], /own room/);
-  assert.equal(ai.calls.length, 0); assert.equal(store.size(), 0);
-  assert.equal((await processUpdate(msg(CS, 'lamp in de alchemist is kapot'), { config, store, ai })).accepted, true); // CS may name any room
+  assert.equal(out.accepted, true); assert.equal(store.forRoom('alchemist').length, 1);
 });
 
 test('English control commands: /solved and /delete (Dutch ones still work)', async () => {
@@ -262,7 +268,7 @@ test('English control commands: /solved and /delete (Dutch ones still work)', as
   await processUpdate(msg(CAPTAIN, '/delete', { reply_to_message: { message_id: u.message.message_id } }), { config, store, ai });
   assert.equal(store.size(), 0);
   assert.equal((await processUpdate(msg(ADMIN, '/solved all'), { config, store, ai })).accepted, true);
-  assert.match((await processUpdate(msg(CAPTAIN, '/solved all'), { config, store, ai })).replies[0], /management/);
+  assert.equal((await processUpdate(msg(CAPTAIN, '/solved all'), { config, store, ai })).accepted, true);
 });
 
 test('English names /fault and /all; Dutch /storing, /alle, /opgelost, /weg and the "alle" argument stay as aliases', async () => {
@@ -278,7 +284,7 @@ test('English names /fault and /all; Dutch /storing, /alle, /opgelost, /weg and 
   const down = async () => { throw new Error('x'); };
   const store = createStore();
   const all = await processUpdate(msg(CAPTAIN, '/all Iedereen opletten'), { config, store, ai: down });
-  assert.match(all.replies[0], /\/all is for customer service and management only/);
+  assert.match(all.replies[0], /^On screen: all rooms, 48 hours\./);
   const fault = await processUpdate(msg(CAPTAIN, '/fault vault Deur klemt'), { config, store, ai: down });
   assert.match(fault.replies[0], /Stays until \/solved\./); assert.match(fault.replies[0], /with \/delete\./);
   assert.ok(!/\/(alle|storing|opgelost|weg)\b/.test(HELP_TEXT), 'help lists English commands only');
