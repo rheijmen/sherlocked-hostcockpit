@@ -141,3 +141,16 @@ Trigger: a host reported "when there is a conflict (overlapping, or the changes 
 Fixed in the cockpit, live as 1f6f3ce on 2026-12-20 (236 tests): the roster is read from yesterday to tomorrow, the roster cache is 2 minutes, and each fresh fetch logs the shift count per room plus a `no-host` line per Beurs room without a current host (no names). First fresh line in production: vault 2, architect 2, alchemist 2, reset 1. Open: how shifts without a planned block are entered in L1nda (question with Marcello), and how long overlaps are drawn (question with Rik).
 
 Limits: past days show the roster as it is now, after edits; what the feed returned at the time is only known for 2026-12-20 (from the logs). Whether a game was running during a gap was not checked.
+
+### Follow-up, same day: a shift with a conflict is left out of the feed
+
+Evidence from the L1nda screen (screenshot from Marcello, 2026-12-20, evening): Tuesday 2026-12-22, Architect, a day shift 09:15-18:00 with a warning triangle, plus the evening shift from 17:30.
+
+| Question | What was tried | Result | Conclusion |
+|---|---|---|---|
+| Was that day shift in the feed? | Layer 47 for 2026-12-22, fetched about 17:50 local | No: only the evening shift | The screen showed a shift the feed did not |
+| Why the triangle? | `GET /api/layers/` (10 layers, among them "Holidays", "Onbeschikbaar", "Beschikbaar", "Agenda"), then the Holidays layer for that day | The person on that day shift has an all-day holiday entry on 2026-12-22 | The triangle marks a shift that clashes with the person's holiday |
+| Is the shift in the feed now? | Layer 47 again, about 18:45 local | Yes, 09:15-18:00 under another person, with a planned block | The shift came back once it was given to someone without a clash |
+| Does the feed ever return a clashing shift? | All room and reset shifts from 2026-12-06 to 2027-01-05 against the Holidays and Onbeschikbaar layers, same person, overlapping times | 0 of 170 shifts overlap with any of 107 holiday or 13 unavailable entries | Consistent with: a clashing shift is never in the feed. Not proof on its own (planners seldom roster on a holiday), but it fits the one observed case |
+
+Working conclusion: a shift with a warning triangle in L1nda does not reach the cockpit until the clash is solved (another person, or the holiday entry removed). The late day shifts of 2026-12-20 did not clash with a holiday entry of the people who worked them; whether the originally rostered people had a clash cannot be seen afterwards.
