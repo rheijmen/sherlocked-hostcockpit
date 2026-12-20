@@ -53,7 +53,7 @@ test('a draft preselects the AI suggestion; r:vault toggles; next shows the time
   await tap(s, d, 'r:vault'); await tap(s, d, 'r:architect');
   const next = await tap(s, d, 'next');
   assert.deepEqual(next.draft.rooms, ['vault', 'architect']);
-  assert.deepEqual(labels(next.view), ['Now, 48 hours', 'Until solved', 'Change times', 'Cancel']);
+  assert.deepEqual(labels(next.view), ['Now, 48 hours', 'Change times', 'Cancel']);
 });
 
 test('r:all clears single rooms and a room clears all; r:all only appears when allowed', async () => {
@@ -85,7 +85,7 @@ test('now48 posts at once with startAt now, endAt now + 48 h and the chosen room
   assert.equal(rec.telegramRef, `${CHAT}:900`, 'a reply /delete to the original message still finds it');
   assert.match(out.view.text, /On screen \(The Vault, Sherlock's Brain Fog, 48 hours\)/);
   assert.equal(out.view.replyMarkup, null);
-  assert.deepEqual(await tap(s, d, 'now48'), { refused: 'expired' }, 'the draft is gone after posting');
+  assert.deepEqual(await tap(s, d, 'now48'), { refused: 'done' }, 'a second tap does not post again');
 });
 
 test('a fault suggestion makes Until solved the default; e:solved posts a fault capped at 14 days', async () => {
@@ -219,4 +219,14 @@ test('Telegram calls: send returns the message id and replies with buttons; edit
   await assert.rejects(editTelegram(CHAT, 55, 'x', { env, fetchImpl: fake(400, { ok: false, description: 'Bad Request: message to edit not found' }) }));
   await answerCallback('cq1', 'Only Testa can choose here.', { env, fetchImpl: fake(200, { ok: true }) });
   assert.deepEqual(calls.at(-1).body, { callback_query_id: 'cq1', text: 'Only Testa can choose here.' });
+});
+
+test('a double tap posts once: the second tap, even on a stale copy of the draft, is refused as done', async () => {
+  const s = setup();
+  const d = await begin(s);
+  await tap(s, d, 'next');
+  const [a, b] = await Promise.all([tap(s, d, 'now48'), tap(s, d, 'now48')]);
+  assert.equal([a, b].filter((x) => x.notice).length, 1);
+  assert.equal([a, b].filter((x) => x.refused === 'done').length, 1);
+  assert.equal((await listNotices({}, { kv: s.kv, now: s.now() })).length, 1);
 });

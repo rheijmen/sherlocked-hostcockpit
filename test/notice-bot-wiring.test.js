@@ -240,7 +240,11 @@ test('draft flow: plain words get room buttons as a reply; only the author taps;
   assert.deepEqual(n.rooms.sort(), ['architect', 'vault']);
   assert.equal((await loadNoticeRecords({ kv: h.kv }))[0].telegramRef, `${CHAT}:${u.message.message_id}`);
 
+  const edits = h.edits.length;
   await h.tap(CAPTAIN, `d:${out.draftId}:now48`);
+  assert.equal(h.answers.at(-1).text, 'Already posted.');
+  assert.equal(h.edits.length, edits, 'a late tap keeps the confirmation line');
+  await h.tap(CAPTAIN, 'd:ZZZZZZZZ:next');
   assert.equal(h.answers.at(-1).text, 'This draft expired. Send it again.');
   assert.equal(h.edits.at(-1).text, 'This draft expired. Send it again.');
 
@@ -272,4 +276,23 @@ test('draft flow: a typed reply sets the time; others and commands pass by; wron
   assert.equal(h.answers.length, answered + 3, 'ignored taps are answered too');
   await h.tap(CAPTAIN, `d:${out.draftId}:cancel`);
   assert.match(h.edits.at(-1).text, /Cancelled/);
+});
+
+test('draft flow: a scheduled notice (Change times) is removed by a reply /delete before it starts', async () => {
+  const T = Date.parse('2026-12-20T10:00:00Z');
+  const kv = createMemoryKv({ now: () => T });
+  const sent = [];
+  let botMsg = 8000;
+  const deps = { kv, now: T, config, store: createKvNoticeStore({ kv, now: () => T }), ai: aiSays({ is_notice: true, rooms: ['vault'], kind: 'message', line: 'Vault: new code tomorrow.', reason: '' }) };
+  const run = (u) => handleTelegramUpdate(u, { env: {}, send: async (c, t) => { sent.push(t); return ++botMsg; }, edit: async () => {}, answer: async () => {}, deps });
+  const tap = (a) => run({ update_id: 1, callback_query: { id: 'cq', from: { id: CAPTAIN }, message: { message_id: botMsg, chat: { id: CHAT, type: 'supergroup' } }, data: `d:${out.draftId}:${a}` } });
+  const u = msg(CAPTAIN, 'the vault gets a new code tomorrow');
+  const out = await run(u);
+  for (const a of ['next', 'times', 's:tom9', 'e:4h', 'post']) await tap(a);
+  const [n] = await listNotices({ status: 'all' }, { kv, now: T });
+  assert.equal(n.status, 'scheduled');
+  const del = await run(msg(CAPTAIN, '/delete', { reply_to_message: { message_id: u.message.message_id } }));
+  assert.equal(del.accepted, true);
+  const [gone] = await listNotices({ status: 'all' }, { kv, now: T });
+  assert.ok(gone.deletedAt, 'deleted before it ever reached the screen');
 });
