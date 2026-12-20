@@ -43,9 +43,9 @@ Order of checks on every incoming update. Silent = ignored without a reply; othe
 | # | Rule | On fail |
 |---|---|---|
 | 1 | Only the "Hostdesk meldingen" group (`TELEGRAM_ALLOWED_CHAT_ID`) can put anything on screen. A private message to the bot is never stored and gets the redirect reply (anyone, at most once per hour). Other groups: silent. | Redirect / silent |
-| 2 | Sender must be on a list: captains with their rooms (`TELEGRAM_CAPTAIN_ROOMS`), customer service (`TELEGRAM_CS_IDS`) or management (`TELEGRAM_ADMIN_IDS`). No bots. `/help` gives the house rules to anyone on a list. | Silent |
-| 3 | Plain chat (no `/`) from a listed sender gets the redirect reply, at most once per sender per hour; nothing is stored. A mistyped command (`/valt`) always gets "Niet begrepen ... stuur /help". | Redirect / help |
-| 4 | Roles: captains post, clear faults and `/weg` only in their own room(s); customer service any room plus `/alle`; management everything, including `/opgelost alle`. | Reply |
+| 2 | The group is the access (2026-12-20): every human member of the group may post. No bots; a message without a sender is ignored. `/help` gives the house rules to anyone in the group. | Silent |
+| 3 | Plain chat (no `/`) from a group member that the AI says is not a notice gets the redirect reply, at most once per sender per hour; nothing is stored. A mistyped command (`/valt`) always gets "Niet begrepen ... stuur /help". | Redirect / help |
+| 4 | No roles any more (2026-12-20): every member posts in any room and for all rooms, clears faults and uses `/delete`. | Reply |
 | 5 | Forwarded messages are refused: type the notice yourself. | Reply |
 | 6 | Length 3 to 200 characters. | Reply |
 | 7 | Privacy filter: no phone numbers (9+ digits), no e-mail addresses. Keeps customer data off the screen. Times like 18:30 pass. | Reply |
@@ -71,11 +71,11 @@ New env names for `.env.example` (orchestrator, not my file): `TELEGRAM_ALLOWED_
 Hosts and colleagues type plain words; the cockpit asks an AI (Claude, via a Make scenario) whether it is a notice, for which room(s), fault or message, and for one short line. Spike: `spikes/notices/ai-step.mjs`, tests in `ai-step.test.mjs` (11 tests, mocked Make reply). Make side, step by step with prompt and JSON schema: `spikes/notices/make-ai-scenario.md`.
 
 Order per message (the AI can never widen what the fixed rules allow):
-1. Gate: right group, listed sender, private chat gets the redirect. Control commands (`/opgelost`, `/weg`, `/help`) never go to the AI.
-2. Fixed rules on the raw text: not forwarded, 3 to 500 characters typed, no phone numbers, e-mail addresses or links. A captain whose text names another room is refused here, so the AI cannot quietly move it to the captain's own room.
-3. Cockpit POSTs `{text, sender_role, allowed_rooms}` to the Make webhook (header `x-make-apikey`), timeout 8 s. `sender_role` is `member` and `allowed_rooms` is every room plus `all` (the group is the access, 2026-12-20).
+1. Gate: right group, a human group member, private chat gets the redirect. Control commands (`/opgelost`, `/weg`, `/help`) never go to the AI.
+2. Fixed rules on the raw text: not forwarded, 3 to 500 characters typed, no phone numbers, e-mail addresses or links.
+3. Cockpit POSTs `{text, sender_role, allowed_rooms}` to the Make webhook (header `x-make-apikey`), timeout 8 s. `sender_role` is `management` (the Make prompt only knows captain, customer_service and management) and `allowed_rooms` is every room plus `all` (the group is the access, 2026-12-20).
 4. Validate the answer: JSON shape; `rooms` non-empty and all within `allowed_rooms` (`all` wins over a list); `kind` is `fault` or `message`; `line` 3 to 200 characters and passes the fixed rules again. Anything else counts as a failed AI call.
-5. Notice: per room the duplicate and max-5 checks, then store; the bot replies with the exact line and "Fout? Antwoord op je bericht met /weg." One message can land in several rooms; `/weg` removes all of them. An edit replaces the earlier version.
+5. Notice: nothing is posted yet. The bot replies to the message with a draft (2026-12-20, `lib/notice-drafts.js`): the rewritten line and room buttons, the AI's room ticked. After Next: "Now, 48 hours" (or "Until solved" first when the AI says fault) or "Change times": a start (Now, In 1 hour, Today 18:00, Tomorrow 09:00) and an end (4 hours, End of day, 48 hours, 7 days, Until solved), then Post (open question: "7 days" is refused for now, because a normal notice lasts at most 48 hours; only a fault may last longer). The author can also reply to the draft with a time, `18:00` or `21-12 18:00` (Amsterdam time). Only the author can tap; a draft expires 30 minutes after its last change. On Post: per room the duplicate and cap checks, then one notice for all chosen rooms; `/delete` as a reply to the original message removes it. An edited message does not touch a draft and is not posted again.
 6. Not a notice: nothing stored; redirect at most once per sender per hour.
 7. AI fails, times out, or answers badly: plain words get "Ik kon dit niet automatisch verwerken. Probeer het opnieuw, of gebruik een commando"; a room command (`/vault ...`) is posted with the original text. The notices bar never depends on the AI.
 

@@ -193,3 +193,83 @@ test('a Telegram fault renders with the Fault label, like an OS fault', async ()
   const html = renderNotices(await noticesForRooms(['vault'], { kv }), 'en');
   assert.match(html, /<div class="notice fault on"><b>Fault:<\/b> Deur 2 klemt<\/div>/);
 });
+
+// ---- Draft flow end to end (2026-12-20): plain words, room buttons, times, typed reply, /delete ----
+import { loadNoticeRecords } from '../lib/notices.js';
+
+const aiSays = (reply) => async () => reply;
+function harness() {
+  const kv = createMemoryKv();
+  const sent = [], edits = [], answers = [];
+  let botMsg = 7000;
+  const send = async (chatId, text, opts = {}) => { sent.push({ chatId, text, ...opts }); return ++botMsg; };
+  const edit = async (chatId, messageId, text, opts = {}) => { edits.push({ chatId, messageId, text, ...opts }); };
+  const answer = async (id, text) => { answers.push({ id, text }); };
+  const ai = aiSays({ is_notice: true, rooms: ['vault'], kind: 'message', line: 'Vault: lamp 3 flickers.', reason: '' });
+  const deps = { kv, config, ai, store: createKvNoticeStore({ kv }) };
+  const run = (u) => handleTelegramUpdate(u, { env: {}, send, edit, answer, deps });
+  let cqId = 1;
+  const tap = (uid, dataStr, messageId = botMsg, chatId = CHAT) => run({ update_id: 1, callback_query: { id: `cq${cqId++}`, from: { id: uid, first_name: 'Tapper' }, message: { message_id: messageId, chat: { id: chatId, type: 'supergroup' } }, data: dataStr } });
+  return { kv, sent, edits, answers, run, tap, deps, botId: () => botMsg };
+}
+
+test('draft flow: plain words get room buttons as a reply; only the author taps; now48 posts; /delete still removes it', async () => {
+  const h = harness();
+  const u = msg(CAPTAIN, 'lamp 3 in the vault flickers');
+  const out = await h.run(u);
+  assert.equal(out.accepted, false); assert.ok(out.draftId);
+  assert.equal(h.sent.length, 1);
+  assert.equal(h.sent[0].replyTo, u.message.message_id);
+  assert.match(h.sent[0].text, /Draft: "Vault: lamp 3 flickers\."/);
+  const datas = h.sent[0].replyMarkup.inline_keyboard.flat().map((b) => b.callback_data);
+  assert.ok(datas.includes(`d:${out.draftId}:r:architect`));
+  assert.equal((await listNotices({}, { kv: h.kv })).length, 0, 'nothing on screen before the author chooses');
+
+  await h.tap(ADMIN, `d:${out.draftId}:r:architect`);
+  assert.deepEqual(h.answers.at(-1), { id: 'cq1', text: 'Only Test can choose here.' });
+  assert.equal(h.edits.length, 0);
+
+  await h.tap(CAPTAIN, `d:${out.draftId}:r:architect`);
+  await h.tap(CAPTAIN, `d:${out.draftId}:next`);
+  assert.match(h.edits.at(-1).text, /When\?/); assert.equal(h.edits.at(-1).messageId, h.botId());
+  await h.tap(CAPTAIN, `d:${out.draftId}:now48`);
+  assert.match(h.edits.at(-1).text, /^On screen \(The Vault, The Architect, 48 hours\)/);
+  assert.equal(h.edits.at(-1).replyMarkup, undefined, 'the buttons go away');
+  assert.equal(h.answers.length, 4, 'every tap is answered');
+  const [n] = await listNotices({}, { kv: h.kv });
+  assert.deepEqual(n.rooms.sort(), ['architect', 'vault']);
+  assert.equal((await loadNoticeRecords({ kv: h.kv }))[0].telegramRef, `${CHAT}:${u.message.message_id}`);
+
+  await h.tap(CAPTAIN, `d:${out.draftId}:now48`);
+  assert.equal(h.answers.at(-1).text, 'This draft expired. Send it again.');
+  assert.equal(h.edits.at(-1).text, 'This draft expired. Send it again.');
+
+  await h.run(msg(CAPTAIN, '/delete', { reply_to_message: { message_id: u.message.message_id } }));
+  assert.equal((await listNotices({}, { kv: h.kv })).length, 0);
+});
+
+test('draft flow: a typed reply sets the time; others and commands pass by; wrong chat and l: taps are only answered', async () => {
+  const h = harness();
+  h.deps.now = Date.parse('2026-12-20T10:00:00Z'); // 11:00 in Amsterdam, so 18:00 is later today
+  const out = await h.run(msg(CAPTAIN, 'lamp 3 in the vault flickers'));
+  const bot = h.botId();
+  await h.tap(CAPTAIN, `d:${out.draftId}:next`);
+  await h.tap(CAPTAIN, `d:${out.draftId}:times`);
+  const typed = await h.run(msg(CAPTAIN, '18:00', { reply_to_message: { message_id: bot } }));
+  assert.equal(typed.via, 'draft'); assert.deepEqual(typed.replies, []);
+  assert.match(h.edits.at(-1).text, /Start: today 18:00\. Pick an end/);
+  const editsBefore = h.edits.length;
+  const other = await h.run(msg(ADMIN, '18:00', { reply_to_message: { message_id: bot } }));
+  assert.equal(h.edits.length, editsBefore, 'another member cannot type the time');
+  assert.notEqual(other.via, 'draft');
+  const bad = await h.run(msg(CAPTAIN, 'soon', { reply_to_message: { message_id: bot } }));
+  assert.equal(bad.via, 'draft'); assert.match(h.sent.at(-1).text, /18:00 or 21-12 18:00/);
+
+  const answered = h.answers.length;
+  assert.equal(await h.tap(CAPTAIN, `d:${out.draftId}:cancel`, bot, -1009876543210), null);
+  assert.equal(await h.tap(CAPTAIN, 'l:ntc_X:rm'), null);
+  assert.equal(await h.tap(CAPTAIN, 'garbage'), null);
+  assert.equal(h.answers.length, answered + 3, 'ignored taps are answered too');
+  await h.tap(CAPTAIN, `d:${out.draftId}:cancel`);
+  assert.match(h.edits.at(-1).text, /Cancelled/);
+});

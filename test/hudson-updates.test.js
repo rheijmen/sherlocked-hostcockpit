@@ -18,7 +18,7 @@ const msg = (uid, text, extra = {}) => ({ message: { message_id: ++mid, date: Ma
 const setup = () => { let now = T0; const kv = createMemoryKv({ now: () => now }); return { kv, store: createStore(), at: (t) => { now = t; }, now: () => now }; };
 const run = (s, update, env = ON) => handleHudsonUpdate(update, { config, store: s.store, kv: s.kv, now: s.now(), env });
 
-test('a captain posts an update for the own room: saved, confirmed, shown at once', async () => {
+test('a group member posts an update for a room: saved, confirmed, shown at once', async () => {
   const s = setup();
   const out = await run(s, msg(11, '/update vault New lock on chest 2, code card in the drawer'));
   assert.equal(out.accepted, true);

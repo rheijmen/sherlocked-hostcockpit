@@ -2,6 +2,7 @@
 // even on a whitelisted network. GET shows a button; POST calls Telegram setWebhook with the secret header.
 import { verifyAdminCookieValue, readCookie, ADMIN_COOKIE } from '../lib/access.js';
 import { html, esc } from '../lib/http.js';
+import { WEBHOOK_ALLOWED_UPDATES } from '../lib/telegram.js';
 
 async function isAdmin(request) {
   return verifyAdminCookieValue(process.env.COCKPIT_COOKIE_SECRET, readCookie(request.headers.get('cookie'), ADMIN_COOKIE));
@@ -24,7 +25,7 @@ export async function POST(request) {
   const base = String(process.env.COCKPIT_BASE_URL || 'https://cockpit.sherlocked.nl').replace(/\/$/, '');
   const res = await fetch(`https://api.telegram.org/bot${token}/setWebhook`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url: `${base}/api/telegram`, secret_token: secret, allowed_updates: ['message', 'edited_message'] }),
+    body: JSON.stringify({ url: `${base}/api/telegram`, secret_token: secret, allowed_updates: WEBHOOK_ALLOWED_UPDATES }),
     signal: AbortSignal.timeout(8000),
   }).catch(() => null);
   const j = res ? await res.json().catch(() => ({})) : {};
