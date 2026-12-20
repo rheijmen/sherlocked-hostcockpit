@@ -61,6 +61,7 @@ test('page: today line in the room, tomorrow line in the Tomorrow row, side mark
   const arch = html.slice(html.indexOf('data-room="architect"'), html.indexOf('</section>', html.indexOf('data-room="architect"')));
   assert.match(arch, /<div class="today-box"><div class="nohost" data-nohost><span class="nh-main">No host in the roster for the 14:00 game\.<\/span>/);
   assert.match(arch, /tm-toggle[^>]*>[^<]*<\/button><div class="nohost tm-nohost" data-nohost><span class="nh-main">No host in the roster for the 11:00 game\./);
+  assert.match(arch, /<a class="nh-link" href="https:\/\/sherlocked\.l1nda\.nl\/" target="_blank" rel="noopener">Check L1nda<\/a>: a shift with a warning triangle/);
   assert.match(arch, /Nobody rostered now|No host/i, 'host line still says nobody is rostered');
   assert.match(html, /data-card="vault"[\s\S]*?<span class="nh-side">Roster gap 16:00<\/span>/);
   for (const line of html.match(/<div class="nohost[^"]*"[^>]*>.*?<\/div>/g)) assert.doesNotMatch(line, /Zoravia|Quillon|Bertrix|Hostname|\+31/);
