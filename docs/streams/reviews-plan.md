@@ -1,6 +1,6 @@
 # Plan: Google reviews in the host cockpit (motivation, not pressure)
 
-Status: proposal for Rik, 2026-12-20. Not built. Needs Rik's (and Victor's/Gunnar's) decision on the fun chest rule, and Google API access (see `reviews.md`, parked since 2026-12-08).
+Status: proposal, 2026-12-20. **Rik chose option 1 (fixed chest budget) on 2026-12-20**; Victor and Gunnar still to agree. Not built. Needs Rik's (and Victor's/Gunnar's) decision on the fun chest rule, and Google API access (see `reviews.md`, parked since 2026-12-08).
 
 Goal: hosts feel good about their work and keep asking every group for a review, while staying inside Google's rules and Dutch consumer law.
 
@@ -77,7 +77,7 @@ Steps 3-6 are beyond the current MVP list (element 10 = highlights only; element
 - Booking match uses first names only, in memory, never written down.
 
 ## 5. Open questions for Rik
-1. Fun chest: option 1, 2 or 3?
+1. ~~Fun chest: option 1, 2 or 3?~~ Rik: option 1, fixed budget (2026-12-20). Open: amount and period (Gunnar), and what the screen shows (suggest: next team outing and its date, no euro amount).
 2. Room aliases: what do guests call each room?
 3. Can Quinbook send a post-game e-mail with a review link to every booking?
 4. Does Victor agree with "celebrate, don't count per host"?
