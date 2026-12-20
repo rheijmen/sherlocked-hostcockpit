@@ -124,3 +124,18 @@ Setup: own Vercel project `sherlocked-hostcockpit` in the Sherlocked team (separ
 | Consequence | Put each Architect image on a PUBLIC url (not behind the IP whitelist), put that link in the prefilled text, and test on a real phone. A Business API route would send real attachments but needs setup, a business number and approval; not needed for a first version. | n.a. |
 
 Open: where the public images live (cockpit domain path exempt from the whitelist, Vercel Blob, or the Sherlocked site) and whether a link preview is good enough for the hosts and guests. Needs a test with Rik's desk phone.
+
+## L1nda roster feed: why the cockpit sometimes shows no host (2026-12-20, read-only check)
+
+Trigger: a host reported "when there is a conflict (overlapping, or the changes we sometimes make) no host is shown", and Rik saw "Nobody rostered now" in The Vault while L1nda showed a host. Checked: the layer-metrics call for all five layers from 2026-12-06 to 2026-12-31 (GET only, first names and times only), replayed through `hostsFor`, plus the production logs of 2026-12-20.
+
+| Question | What was tried | Result | Evidence | Conclusion |
+|---|---|---|---|---|
+| What do the times in the feed mean? | Read `docs/vendor/l1nda-public-api.yaml` and compared fields | Top-level `datetime_from`/`datetime_to` are the worked (realized) hours; `planned` holds the roster values; `confirmed` means approved | 92 of 108 shifts have a `planned` block, 16 have `planned: null`; 46 of 46 future shifts have one | The cockpit shows worked hours as someone edits them, not the plan |
+| Does every shift reach the feed before it starts? | Counted shifts per fresh fetch in the production logs of 2026-12-20 | No. The feed had 9 shifts (today plus tomorrow) from at least 11:54 until 16:56 local, 10 at 17:00 and 11 at 17:04 | Exactly two of that day's shifts have `planned: null`: the day shifts in The Vault and The Architect, both ending 16:45 | Strong indication: a shift without a planned block is not in the feed while it is worked and only appears once hours are entered. Not proven on the L1nda side; how such shifts are entered in L1nda is unknown |
+| How often? | Counted `planned: null` shifts in the three Beurs rooms, 2026-12-06 to 2026-12-20 | 10 shifts on 7 of 15 days, day and evening shifts | Includes the Architect evening of 2026-12-16 (Rik reported a missing host that day) and a 16:00-18:00 Vault shift on 2026-12-15 (the day of the host's report) | About 1 shift in 9 |
+| Does the host stay visible after midnight? | Asked for one date and looked for the shift that started the day before | No. A shift is returned under its start date only; the cockpit asks from today | 9 room-days with 15 to 120 minutes of "nobody" after 00:00 in the replay (shifts until 00:15 to 02:00) | Cockpit bug: ask from yesterday |
+| Do screens agree with each other? | Compared counts across server instances | No, for up to 10 minutes after a roster change | 17:04 to 17:07 local: answers alternate between 9 and 11 shifts | The roster cache is 10 minutes per server instance; shorten it |
+| How long do two or more hosts overlap? | Replay in 5-minute steps | Usually 30 minutes (handover). Longer on 4 room-days: 2 h, 2.5 h, 4 h 15 and 6 h 45; three at once twice (15 and 30 minutes) | Training days and shifts added next to an existing one | Showing every current host is intended; marking the earlier one as "leaving" is wrong for long overlaps |
+
+Limits: past days show the roster as it is now, after edits; what the feed returned at the time is only known for 2026-12-20 (from the logs). Whether a game was running during a gap was not checked.
