@@ -6,11 +6,11 @@ Goal: hosts feel good about their work and keep asking every group for a review,
 
 ## 1. The rules that shape everything
 
-Checked via web search on 2026-12-20. Google's policy pages are blocked from this environment, so this comes from search snippets of the pages, not the full text. Read the two pages once before launch.
+Google policy text read in full on 2026-12-20 (support.google.com/contributionpolicy/answer/7400114). ACM from search results of acm.nl (guidelines date from 2016-2017; check they are still current).
 
 | Source | What it says (in short) | What it means for us |
 |---|---|---|
-| Google Maps contributed content policy ([7400114](https://support.google.com/contributionpolicy/answer/7400114)) | Not allowed: discouraging negative reviews or **selectively soliciting positive reviews**. Merchants may not **ask staff to hit a set number of reviews**, or to solicit reviews with particular content, **including naming a staff member**. No payment, discounts or freebies for a review. Allowed: asking for honest experiences. | Points per star or a review quota for staff is risky. Never ask guests to name a host. Ask every group. |
+| Google Maps contributed content policy ([7400114](https://support.google.com/contributionpolicy/answer/7400114)) | Quoted: merchants may not "selectively solicit positive reviews from customers"; "should not require or pressure users to leave ratings or write reviews while on the premises"; this includes "Merchants requesting that staff solicit a certain number of reviews" and "reviews that include specific content, including content that identifies a staff member". No "payment, discounts, free goods and/or services" in exchange for a review. Allowed: soliciting "a genuine experience, without offering incentives to do so or attempting to influence the rating". | Points per star or a review quota for staff breaks this. Never ask guests to name a host. Ask every group. No pressure to write it on the spot. |
 | ACM guidelines for online reviews ([acm.nl](https://www.acm.nl/nl/verkoop-aan-consumenten/reclame-en-verleiden/online-beinvloeden/reviews-en-beoordelingen-gebruiken)) | Do not ask selectively (only happy customers). Never steer tone or content. Do not pressure removal of negative reviews. | Same direction. |
 
 Consequence for the proposal "4 stars = 1 point, 5 stars = 2 points": it rewards staff for the rating, which pushes hosts to ask only happy groups. That is exactly the "selective soliciting" Google and the ACM forbid, and a review-driven chest is close to "a set number of reviews". Risk: Google can remove reviews or put a warning on the profile. The EUR 2 per review jar (decision 6) has the same problem, in a milder form.
@@ -54,7 +54,7 @@ My advice: Option 1. If the team wants the "earn it" feeling, Option 2. Avoid 3 
 
 ### F. Make asking easy and non-selective (where the review volume really comes from)
 - **Ask every group, same words.** A short host script at debrief: "If you enjoyed it, or have tips for us, we'd love a Google review." Covers both happy and unhappy guests.
-- **QR card / sign at the exit** with the Google review link (same for everyone).
+- **QR card / sign at the exit** with the Google review link (same for everyone). It is an invitation for later: Google forbids pressuring guests to write the review while still on the premises, so hosts must not stand by while guests type.
 - **Post-game e-mail from Quinbook to every booking** with the review link, if Quinbook supports it. Every guest gets it, so no selection by hosts. Check with Marcello.
 
 ## 3. What it takes
