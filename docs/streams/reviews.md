@@ -1,6 +1,6 @@
 # Stream: Google review highlights (spike test 7)
 
-Branch: `stream/reviews`. Status: **access request restarted by Rik on 2026-12-20** (parked 2026-12-08 to 2026-12-20). Rik submits the Google form himself (steps 1-3 below); not yet confirmed as submitted. Then 2-4 weeks for Google approval. Fun chest / review jar out of scope.
+Branch: `stream/reviews`. Status: **Google access request submitted by Rik on 2026-12-21** (parked 2026-12-08 to 2026-12-20). Waiting for Google: about 2-4 weeks, so expect an answer roughly between 4 and 18 January 2027. Check: project quota 0 QPM = waiting, 300 QPM = approved. Next: step 4 below. Fun chest / review jar out of scope.
 
 ## Goal
 Pass if we can fetch new Google reviews for the Sherlocked location(s) with rating, reviewer first name, text and date on a schedule, and know the access route and its lead time.
