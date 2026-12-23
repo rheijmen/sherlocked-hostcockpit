@@ -158,3 +158,19 @@ test('host names: from the rooms in the roster, not the reset layer; no roster s
   const off = await loadReviews({ kv: memKv(), now: NOW, fetcher, hosts: async () => { throw new Error('down'); } });
   assert.equal(off.items[0].text, 'Alex was <i>great</i>');
 });
+
+test('host names, misspelled: marked as written; ordinary words stay ordinary', () => {
+  const show = (x, n) => markHosts(x, n).replaceAll(HOST_ON, '[').replaceAll(HOST_OFF, ']');
+  const J = ['Julie'];
+  for (const w of ['Julia', 'Juli', 'Jullie', 'Julle', 'Juliet']) assert.equal(show(`We loved our time with ${w} today`, J), `We loved our time with [${w}] today`, w);
+  assert.equal(show('our host julia was great', J), 'our host [julia] was great');
+  assert.equal(show('Our host July was great', J), 'Our host [July] was great');
+  assert.equal(show('We played in July and it was fun', J), 'We played in July and it was fun');
+  assert.equal(show('Julia was great', J), '[Julia] was great');
+  for (const w of ['Ibraheem', 'Ebrahim', 'Ibrahem', 'Ibrahiem']) assert.equal(show(`Thanks ${w}!`, ['Ibrahim']), `Thanks [${w}]!`, w);
+  assert.equal(show('Sofie and Filip', ['Sophie', 'Philip']), '[Sofie] and [Filip]');
+  const plain = ['Like a movie. Very good, VERY good. Make time. Love it, Even better. We loved The Vault and The Architect.', 'Jullie waren top, wat hebben jullie gelachen',
+    'Das Team war toll, die Rätsel im Raum und der Abend waren super', 'Amsterdam is great and so is Sherlocked'];
+  for (const x of plain) assert.equal(show(x, ['Luke', 'Vera', 'Mike', 'Lova', 'Sven', 'Paul', 'Thea', 'Lena', 'Ada']), x);
+  assert.equal(show('Jullie waren top en jullie host ook', J), 'Jullie waren top en jullie host ook', 'the Dutch word for "you"');
+});
