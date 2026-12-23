@@ -102,7 +102,9 @@ Preview dpl_2rEgQWssMpcZEu5cp5RpeujVSKqF, log at 12:14:35Z after Rik opened it: 
 - Misspelled names count too (Rik, 2026-12-23: "een beetje 'fuzzy logic'"; Julie as Julia, Ibrahim as Ebrahim): same sound, or one letter off (two from eight letters). Only for words written like a name, or right after "host", "thanks to" and the like; short names of four letters not at the start of a sentence; a list of ordinary words is left out. The text stays as the guest wrote it.
 - Limits: a nickname is not marked; a guest or another person with a host's name, or nearly that name, is. Because only the text is coloured and nothing is counted or attributed, such a miss does no harm.
 - L1nda down: the reviews show without marked names until the next fetch.
-- Not proven: a 45-day roster request on the live L1nda API. The log then has `roster: true` and `withHostName`.
+- L1nda refuses more than 31 days per request (403; found by the orchestrator on the live API, 2026-12-23, and in docs/vendor/l1nda-public-api.yaml). The 45 days are read in two periods; one failing keeps the other. The log has `roster` with `rosterError`, `hostNames` and `withHostName`; a copy made without the roster is replaced after 5 minutes.
+- **Roster read PASS** on the live API (2026-12-23, read only, count only): both periods, 22 first names, 2.3 s.
+- Not proven: names on our real reviews.
 
 ## 6. Open questions for Rik
 1. Does the card feel right (place, one review at a time, browse by hand)?
