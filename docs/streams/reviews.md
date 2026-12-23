@@ -66,10 +66,14 @@ Do these in order. Nothing is submitted on your behalf. No keys in chat.
 
 - Submit. Expect an email; Google says check the quota: 0 QPM = waiting, 300 QPM = approved. Plan 2-4 weeks.
 
-**4. After approval (we guide you then, about 15 min)**
-- In the project: enable "Google My Business API", "My Business Account Management API" and "My Business Business Information API"; set up the OAuth consent screen (Internal if Workspace, otherwise External with yourself as test user) and an OAuth client.
-- You sign in once with the manager account; we keep the refresh token in Vercel environment variables only. Then we run the first live read (the actual pass/fail of this test).
-- Note: on an External consent screen left in "Testing", Google expires refresh tokens after 7 days (general Google OAuth rule, not re-checked here). We will publish the app (internal use) or use Internal on Workspace to avoid that.
+**4. After approval: connect Google (started by Rik, 2026-12-23)**
+Checked against Google's pages on 2026-12-23 (/my-business/content/basic-setup, support.google.com/cloud/answer/15549945).
+- A. In the approved project, enable: Google My Business API, My Business Account Management API, My Business Business Information API. The first one showing up in the library is itself a sign of approval.
+- B. OAuth audience: **Internal** if offered (project belongs to the Workspace organisation, sign in with an account of that organisation). Otherwise **Personal**: only the Google account that created it can sign in, no 7-day expiry, no verification, and it cannot be changed later. Not External/Testing (refresh token expires in 7 days).
+- C. OAuth client, type Web application, redirect URI `https://developers.google.com/oauthplayground`. The client secret is shown once: password manager only.
+- D. First call in the OAuth Playground, flow "Client-side" (needs the client ID only), scope `https://www.googleapis.com/auth/business.manage`: GET `https://mybusinessaccountmanagement.googleapis.com/v1/accounts`.
+- E. Then: locations (`mybusinessbusinessinformation.googleapis.com/v1/accounts/{id}/locations?readMask=name,title`), then one page of reviews (the pass/fail). No review text or names in chat.
+- F. Last: server-side flow for the refresh token; Rik enters client ID, secret and refresh token in Vercel himself.
 
 **Decision for you:** OK with the 5-stars-with-text rule and 30-minute polling? OK that the granted access technically allows replying to reviews (our code will never do it)?
 
