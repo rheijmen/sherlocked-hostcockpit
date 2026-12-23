@@ -1,6 +1,6 @@
 # Stream: Google review highlights (spike test 7)
 
-Branch: `stream/reviews`. Status: **Google approved the access request (Rik, 2026-12-23).** Approval seen by Rik, not checked by us: confirm that the project quota shows 300 QPM. Login and location call work (see "First live calls"). Next: the first reviews read, step 4E below, then the first live read. Integration design: `reviews-plan.md`, section 3. Fun chest / review jar out of scope.
+Branch: `stream/reviews`. Status: **Google approved the access request (Rik, 2026-12-23).** Approval seen by Rik, not checked by us: confirm that the project quota shows 300 QPM. First live reviews read passed on 2026-12-23 (see "First live calls"). Not proven yet: reading on a schedule with a refresh token, step 4F below, then the first live read. Integration design: `reviews-plan.md`, section 3. Fun chest / review jar out of scope.
 
 ## Goal
 Pass if we can fetch new Google reviews for the Sherlocked location(s) with rating, reviewer first name, text and date on a schedule, and know the access route and its lead time.
@@ -95,15 +95,16 @@ Checked against Google's pages on 2026-12-23 (/my-business/content/basic-setup, 
 |---|---|---|
 | Account Management, `GET /v1/accounts` | 200, one account of type PERSONAL (Rik's own login) | Login, scope and project work |
 | Business Information, `GET /v1/accounts/-/locations` | 200, `totalSize` 1: "Sherlocked \| Escape Room Amsterdam", `locations/12652808585838163393` | One profile for this login. No separate Brain Fog profile visible to it, so the room cannot come from the location |
-| Reviews v4, `GET .../reviews?pageSize=1` | Not done yet | This is the pass/fail of spike test 7 |
+| Reviews v4, `GET .../reviews?pageSize=1`, first try | 403 `SERVICE_DISABLED` | Google My Business API was not enabled yet; Rik enabled it |
+| Same call, second try | **200.** One review of the evening before, `starRating` "FIVE", `comment`, `reviewer.displayName`, `createTime`, `updateTime`, `nextPageToken`; `totalReviewCount` 1548, `averageRating` 4.8 (sent as 4.800000190734863, so round it) | **Spike test 7: the read passes.** All needed fields are there. No separate reviews allowlist needed: the forum claim is refuted for our project |
+
+Seen in that one review (no guest data recorded here): the text names the room, and the guest names a host unprompted. So the room match on text works in at least one real case. `isAnonymous` was absent, so treat absent as not anonymous.
 
 ## Not proven yet
-- A real call. Blocked on step 3 (Google approval). Until then the field list is documented, not observed.
-- Whether v4 reviews need anything beyond Basic API Access (forum claim, unconfirmed). First call after approval settles it.
+- Reading on a schedule: needs the refresh token (step 4F).
 - Exact format of translated comments ("(Translated by Google)" / "(Original)"): from memory and forum reports, not in the docs we could read. Code handles both cases and falls back to the raw text.
 - Places API price per 1,000 calls and free cap: pricing page blocked here.
 - Widget services' terms and whether they really return more than 5 reviews.
-- Number of Sherlocked Business Profile locations.
 
 ## Blockers recorded
 - Network: `developers.google.com` and `discuss.google.dev` are not reachable from this session (DNS). Worked around with Context7 and live discovery docs. If you want the pages checked directly, allow those hosts in the environment's network settings.

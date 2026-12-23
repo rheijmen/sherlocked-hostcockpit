@@ -61,16 +61,16 @@ Based on the code on `stream/mvp` (cec37e1). Same patterns as the hotline card a
 | Switch | `REVIEWS_ENABLED`, off by default; `?demo=reviews` on previews | Rik sees it with invented reviews before hosts do. |
 
 ### Which room
-1. **Location:** if Sherlock's Brain Fog has its own Business Profile, its reviews belong to that room for certain. To check at the first call.
+1. **Location: not usable.** Rik's login sees one Business Profile, so Brain Fog has no separate one there (checked 2026-12-23).
 2. **Text:** room name or alias in the review.
 3. **Booking match (later, only on Rik's yes):** reviewer name against the past days' bookings. It links a named guest to a public review, so it is a privacy decision, and it costs extra Quinbook list calls.
 4. Otherwise "Sherlocked". Never guess on screen.
 
 ### Order of work
-1. Live read: account, locations, one page of reviews. This is the pass/fail of spike test 7.
+1. ~~Live read: account, locations, one page of reviews.~~ Passed 2026-12-23.
 2. Client, rules, cache and card, on a preview with `?demo=reviews`.
 3. Rik approves the preview; the orchestrator puts it in production with real data.
-4. Room from location and text; line in the notices bar.
+4. Room from text; line in the notices bar.
 5. Optional: booking match.
 
 ## 4. Rules to keep
