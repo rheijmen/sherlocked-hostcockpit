@@ -1,6 +1,6 @@
 # Stream: Google review highlights (spike test 7)
 
-Branch: `stream/reviews`. Status: **Google approved the access request (Rik, 2026-12-23).** Approval seen by Rik, not checked by us: confirm that the project quota shows 300 QPM. No live call made yet. Next: step 4 below, then the first live read. Integration design: `reviews-plan.md`, section 3. Fun chest / review jar out of scope.
+Branch: `stream/reviews`. Status: **Google approved the access request (Rik, 2026-12-23).** Approval seen by Rik, not checked by us: confirm that the project quota shows 300 QPM. Login and location call work (see "First live calls"). Next: the first reviews read, step 4E below, then the first live read. Integration design: `reviews-plan.md`, section 3. Fun chest / review jar out of scope.
 
 ## Goal
 Pass if we can fetch new Google reviews for the Sherlocked location(s) with rating, reviewer first name, text and date on a schedule, and know the access route and its lead time.
@@ -89,6 +89,13 @@ Checked against Google's pages on 2026-12-23 (/my-business/content/basic-setup, 
 | Refresh token | Expires in 7 days while the consent screen is External and in "Testing" (/identity/protocols/oauth2) | Use Internal, or publish the app |
 | Push notifications | Work through Pub/Sub, ownership rule tightened per 2027-01-31 (/content/latest-updates) | Not needed; we poll |
 | Storage | At most 30 days, secure, "cannot be manipulated or aggregated in any way" (/content/policies) | Short cache only; no own statistics from stored reviews |
+
+## First live calls (Rik in the OAuth Playground, 2026-12-23)
+| Call | Result | Conclusion |
+|---|---|---|
+| Account Management, `GET /v1/accounts` | 200, one account of type PERSONAL (Rik's own login) | Login, scope and project work |
+| Business Information, `GET /v1/accounts/-/locations` | 200, `totalSize` 1: "Sherlocked \| Escape Room Amsterdam", `locations/12652808585838163393` | One profile for this login. No separate Brain Fog profile visible to it, so the room cannot come from the location |
+| Reviews v4, `GET .../reviews?pageSize=1` | Not done yet | This is the pass/fail of spike test 7 |
 
 ## Not proven yet
 - A real call. Blocked on step 3 (Google approval). Until then the field list is documented, not observed.
