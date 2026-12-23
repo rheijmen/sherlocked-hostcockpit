@@ -9,14 +9,17 @@ A read-only start page on each Sherlocked Beurs room computer. Read `README.md` 
 ## Hard constraints
 
 - Read-only toward every source system (Quinbook, L1nda, Voys). Never write, cancel, edit or send anything in them.
-- Store nothing about customers beyond about 48 hours, and only for the notices bar and missed calls. Bookings are read live; keep no copy.
-- Show minimal customer data: first name and phone for today's bookings only. No revenue, no counts across days.
+- Store nothing about customers beyond about 48 hours, and only for the notices bar, host desk hotline calls (missed and answered) and voicemail transcripts. Bookings are read live; keep no copy. (Rik, 2026-12-11)
+- Room updates for Mrs. Hudson are staff information about a room, never customer data: no guest names (not even first names), no phone number, e-mail or link. They may be kept up to 8 weeks and are shown at once, with delete afterwards by management. (Rik, 2026-12-16)
+- Handover notes between hosts are staff information, never customer data: no guest names, no phone number, e-mail or link, max 300 characters, one note per room. They are kept 48 hours after writing and then deleted. (Rik, 2026-12-16)
+- The cockpit is a public screen: anyone who walks up to a room computer can read it. Every text that staff write into it (handover notes, notices, room updates) may be addressed to a colleague by first name, but must not be personal or contain sensitive information of any kind (health, absence reasons, conflicts, private matters, money). Say so at every place where staff type text; the automatic check only catches phone numbers, e-mail addresses and links. (Rik, 2026-12-18)
+- Show minimal customer data: first name and phone for today's bookings. Exception: the person card of a caller may show that number's bookings from 7 days back to upcoming (name, room, date/time, Quinbook link); the hotline list and person card may show the booker's first and last name when known (Rik, 2026-12-11). The person card (only there) may also show the booker's email as a mailto link when Quinbook has it, read live and never stored (Rik, 2026-12-15). No revenue, no counts across days. (Rik, 2026-12-11)
 - Access: IP whitelist of the two fixed Beurs IPs plus an admin login from elsewhere. Do not ship an open URL.
 - Polling about every 5 minutes. Quinbook webhooks are not enabled on our account.
 - Target Quinbook 26 now; keep the Quinbook client in one module so the January move to 27 touches one place.
 - If the data feed fails, show the last known data with a timestamp and links to Quinbook. Never a blank page.
 - If a booking note cannot be parsed, show the raw note.
-- Keep this project separate from Sherlocked OS: own Vercel project, no dependency on OS auth or its database.
+- Sherlocked OS (repo `SherlockedTeam/sherlocked-crm-portal`) is the admin screen for the cockpit: live notices, who may post, IP whitelist, integration status. It talks to the cockpit through a secured server-to-server admin API. The cockpit stays its own Vercel project, caches its settings and keeps showing the page when OS is down: no dependency on OS auth or its database at page-render time. Keys stay in the cockpit's Vercel env; OS shows status only. (Rik, 2026-12-08)
 
 ## Secrets and data
 
@@ -27,7 +30,15 @@ A read-only start page on each Sherlocked Beurs room computer. Read `README.md` 
 
 - Small steps, one pass/fail test at a time, report what was proven and what was not.
 - Flag a better or simpler route when you see one, even if not asked.
-- Do not add features beyond the MVP list in `docs/briefing.md` (elements 1-8, plus 13, 14 and 10 as Google highlights, pulled forward on 2026-12-08) without asking.
+- When Rik has to do something himself (Vercel, OS, GitHub, Quinbook, Telegram), give click-by-click steps: which site, which project (name it, and say which one it is NOT when two look alike), which menu, which field, the exact key and value in a table, which boxes to tick, what he does not need to do, and what to tell you afterwards. (Rik, 2026-12-10)
+- With every preview or release, tell Rik how to test or see it: a URL, short click steps, or a screenshot/visual. Combine go-lives when Rik asks. (Rik, 2026-12-11)
+- Do not add features beyond the MVP list in `docs/briefing.md` (elements 1-8, plus 13 and 14, pulled forward on 2026-12-08; 10 is parked) without asking.
+
+## Deploys
+
+- One deploy owner per project (Rik, 2026-12-11). Cockpit production deploys and promotions: only the hostcockpit orchestrator session. Streams build previews and hand over sha, preview id, tests, env steps and Rik's quoted OK. Sherlocked OS (`sherlocked-crm-portal`): only the OS orchestrator merges to main, runs migrations and deploys.
+- Promoting a stream build to production by redeploy also moves the git-branch alias (`...-git-stream-mvp-...vercel.app`) to the production deployment, where `?demo=` is switched off. For anything Rik tests on a preview, give the unique deployment URL of that preview, never the branch alias, and check the page footer (version and deployment suffix) to see which build answers. (Found 2026-12-15)
+- The orchestrator promotes every ready, tested build straight to production without asking first, and then tells Rik what changed and how to test it. Set as temporary on 2026-12-12 while no host used the cockpit; hosts use it now and Rik chose to keep it ("Keep promoting", 2026-12-18). Because hosts are on the page, keep a rollback deployment id with every promotion and say plainly what was not seen live. Ends when Rik says so.
 
 ## Commits
 

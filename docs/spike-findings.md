@@ -91,3 +91,70 @@ Main source stays the orders route. Per refresh: one list call, then a detail ca
 
 ### Recommendation
 Roster source (decision 2): **L1nda API**, via the layer-metrics call, one call per room per refresh (or once every 15 to 30 minutes; rosters change less often than bookings). No calendar feed needed. Shift requests are not available by API.
+
+## Test 5: Access by IP whitelist
+
+**Result: PARTIAL (outside block proven; Beurs networks identified; inside test and fixed-IP check pending).** Run 2026-12-08 about 00:30 UTC, whitelist extended 10:30 UTC.
+
+Setup: own Vercel project `sherlocked-hostcockpit` in the Sherlocked team (separate from OS), Vercel Authentication off so only our check guards the page. Routing Middleware (`spikes/access/middleware.js`) compares the request IP (`ipAddress()` from `@vercel/functions`) with `ALLOWED_IPS` (env var, not in git) and returns 403 otherwise. `ALLOWED_IPS` now holds five addresses (values only in Vercel): the two Beurs wifi networks "Sherlocked" and "Hennes Gallery" (Rik confirmed both are Beurs wifi, 2026-12-08), the office network at Handboogstraat (added 2026-12-08 on Rik's request), plus Rik's hotspot and his mobile 5G for testing. The two mobile entries are temporary: mobile IPs change and may be shared by other customers of the carrier. Remove them once the admin login exists.
+
+| Question | What was tried | Result | Evidence |
+|---|---|---|---|
+| Does the page deploy? | Deploy of 3 files, target production | Yes | deployment READY, alias `sherlocked-hostcockpit.vercel.app` |
+| Is an outside visitor blocked? | Fetch from Vercel's own network (not whitelisted) | Blocked, page shows the visitor's IP | HTTP 403 |
+| Can the check be bypassed via the file path? | `/index.html` directly | Blocked | HTTP 403 |
+| Via the deployment's own URL? | `*-mazf43cjs-sherlocked.vercel.app` | Blocked | HTTP 403 |
+| Does a whitelisted visitor get in? | Rik opens the URL on his hotspot | Pending | |
+
+### Not proven yet
+- Whitelisted access: Rik opens the URL on one of the listed networks.
+- Whether the two Beurs wifi IPs are fixed (static at the provider) and Sherlocked's alone. "Hennes Gallery" sounds like a shared or neighbouring network: check that no other tenant uses it. Ask Marcello.
+- Redeploys must start from the live deployment, not from `spikes/access` alone: the missed-calls test receiver lives in the same project.
+- Admin login from elsewhere: not built yet.
+- Webhook routes for Telegram and Voys must be exempt from the whitelist and protected by a secret instead (streams notices and missed-calls).
+- Connection monitor idea (hostname plus uptime ping).
+
+## Known limitations (MVP, accepted)
+
+- Slot captains from the Internal Note (lib/slot-captains.js, 2026-12-12) are matched by start time only. If one order has two rooms starting at the same time, both rooms get the same captain from a line like "18:00 game: <Name> <phone>". Accepted by the orchestrator for now. Fix when it happens: let a captain line name the room ("18:00 Vault: ...") and match room plus time.
+
+## WhatsApp links and images for the Architect messages (2026-12-14, desk research, not tested on a phone)
+
+| Question | Finding | Source |
+|---|---|---|
+| Can a QR / click-to-chat link prefill text? | Yes: `https://wa.me/<number>?text=<url-encoded text>`; number in international format. The host still presses send. | WhatsApp FAQ "How to use click to chat" |
+| Can the same link attach an image? | No. Click-to-chat prefills text only. An image has to be attached by hand, or sent through the WhatsApp Business API. | WhatsApp FAQ, developer forums (third party) |
+| Can an image link show a picture in the chat? | Probably: a public https link to a page with `og:image` (absolute URL, under about 600 KB, at least 300 px wide) gets a link preview. Not guaranteed; previews are cached by WhatsApp. | Meta developer docs "link previews" |
+| Consequence | Put each Architect image on a PUBLIC url (not behind the IP whitelist), put that link in the prefilled text, and test on a real phone. A Business API route would send real attachments but needs setup, a business number and approval; not needed for a first version. | n.a. |
+
+Open: where the public images live (cockpit domain path exempt from the whitelist, Vercel Blob, or the Sherlocked site) and whether a link preview is good enough for the hosts and guests. Needs a test with Rik's desk phone.
+
+## L1nda roster feed: why the cockpit sometimes shows no host (2026-12-20, read-only check)
+
+Trigger: a host reported "when there is a conflict (overlapping, or the changes we sometimes make) no host is shown", and Rik saw "Nobody rostered now" in The Vault while L1nda showed a host. Checked: the layer-metrics call for all five layers from 2026-12-06 to 2026-12-31 (GET only, first names and times only), replayed through `hostsFor`, plus the production logs of 2026-12-20.
+
+| Question | What was tried | Result | Evidence | Conclusion |
+|---|---|---|---|---|
+| What do the times in the feed mean? | Read `docs/vendor/l1nda-public-api.yaml` and compared fields | Top-level `datetime_from`/`datetime_to` are the worked (realized) hours; `planned` holds the roster values; `confirmed` means approved | 92 of 108 shifts have a `planned` block, 16 have `planned: null`; 46 of 46 future shifts have one | The cockpit shows worked hours as someone edits them, not the plan |
+| Does every shift reach the feed before it starts? | Counted shifts per fresh fetch in the production logs of 2026-12-20 | No. The feed had 9 shifts (today plus tomorrow) from at least 11:54 until 16:56 local, 10 at 17:00 and 11 at 17:04 | Exactly two of that day's shifts have `planned: null`: the day shifts in The Vault and The Architect, both ending 16:45 | Strong indication: a shift without a planned block is not in the feed while it is worked and only appears once hours are entered. Not proven on the L1nda side; how such shifts are entered in L1nda is unknown |
+| How often? | Counted `planned: null` shifts in the three Beurs rooms, 2026-12-06 to 2026-12-20 | 10 shifts on 7 of 15 days, day and evening shifts | Includes the Architect evening of 2026-12-16 (Rik reported a missing host that day) and a 16:00-18:00 Vault shift on 2026-12-15 (the day of the host's report) | About 1 shift in 9 |
+| Does the host stay visible after midnight? | Asked for one date and looked for the shift that started the day before | No. A shift is returned under its start date only; the cockpit asks from today | 9 room-days with 15 to 120 minutes of "nobody" after 00:00 in the replay (shifts until 00:15 to 02:00) | Cockpit bug: ask from yesterday |
+| Do screens agree with each other? | Compared counts across server instances | No, for up to 10 minutes after a roster change | 17:04 to 17:07 local: answers alternate between 9 and 11 shifts | The roster cache is 10 minutes per server instance; shorten it |
+| How long do two or more hosts overlap? | Replay in 5-minute steps | Usually 30 minutes (handover). Longer on 4 room-days: 2 h, 2.5 h, 4 h 15 and 6 h 45; three at once twice (15 and 30 minutes) | Training days and shifts added next to an existing one | Showing every current host is intended; marking the earlier one as "leaving" is wrong for long overlaps |
+
+Fixed in the cockpit, live as 1f6f3ce on 2026-12-20 (236 tests): the roster is read from yesterday to tomorrow, the roster cache is 2 minutes, and each fresh fetch logs the shift count per room plus a `no-host` line per Beurs room without a current host (no names). First fresh line in production: vault 2, architect 2, alchemist 2, reset 1. Open: how shifts without a planned block are entered in L1nda (question with Marcello), and how long overlaps are drawn (question with Rik).
+
+Limits: past days show the roster as it is now, after edits; what the feed returned at the time is only known for 2026-12-20 (from the logs). Whether a game was running during a gap was not checked.
+
+### Follow-up, same day: a shift with a conflict is left out of the feed
+
+Evidence from the L1nda screen (screenshot from Marcello, 2026-12-20, evening): Tuesday 2026-12-22, Architect, a day shift 09:15-18:00 with a warning triangle, plus the evening shift from 17:30.
+
+| Question | What was tried | Result | Conclusion |
+|---|---|---|---|
+| Was that day shift in the feed? | Layer 47 for 2026-12-22, fetched about 17:50 local | No: only the evening shift | The screen showed a shift the feed did not |
+| Why the triangle? | `GET /api/layers/` (10 layers, among them "Holidays", "Onbeschikbaar", "Beschikbaar", "Agenda"), then the Holidays layer for that day | The person on that day shift has an all-day holiday entry on 2026-12-22 | The triangle marks a shift that clashes with the person's holiday |
+| Is the shift in the feed now? | Layer 47 again, about 18:45 local | Yes, 09:15-18:00 under another person, with a planned block | The shift came back once it was given to someone without a clash |
+| Does the feed ever return a clashing shift? | All room and reset shifts from 2026-12-06 to 2027-01-05 against the Holidays and Onbeschikbaar layers, same person, overlapping times | 0 of 170 shifts overlap with any of 107 holiday or 13 unavailable entries | Consistent with: a clashing shift is never in the feed. Not proof on its own (planners seldom roster on a holiday), but it fits the one observed case |
+
+Working conclusion: a shift with a warning triangle in L1nda does not reach the cockpit until the clash is solved (another person, or the holiday entry removed). The late day shifts of 2026-12-20 did not clash with a holiday entry of the people who worked them; whether the originally rostered people had a clash cannot be seen afterwards.
