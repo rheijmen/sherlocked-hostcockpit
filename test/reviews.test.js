@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { markHosts, hostNames, HOST_ON, HOST_OFF, roomOf, splitTranslation, isEnglish, translationCount, highlights, loadReviews, cachedReviews, forRooms, reviewNotice, withReviewNotice, reviewsEnabled, demoReviews, RV_TTL_SEC } from '../lib/reviews.js';
+import { markHosts, hostNames, HOST_PERIODS, HOST_ON, HOST_OFF, roomOf, splitTranslation, isEnglish, translationCount, highlights, loadReviews, cachedReviews, forRooms, reviewNotice, withReviewNotice, reviewsEnabled, demoReviews, RV_TTL_SEC } from '../lib/reviews.js';
 import { fetchGoogleReviews, googleConfig } from '../lib/google-reviews.js';
 import { renderReviews } from '../lib/render.js';
 
@@ -151,13 +151,17 @@ test('host names: marked as written, whole words only, ordinary words need a cap
 
 test('host names: from the rooms in the roster, not the reset layer; no roster still gives reviews', async () => {
   const DAY = 86400e3, ranges = [];
+  const roster = [['vault', 'Alex', '2027-01-09'], ['vault', 'Felix', '2026-11-18'], ['alchemist', 'Noor', '2027-01-20'], ['reset', 'Kim', '2027-01-09'], ['vault', null, '2027-01-09']];
   const l1nda = (broken = () => false) => ({ shiftsFor: async (r, from, to) => { // the real API: 403 above 31 days
-    if ((Date.parse(to) - Date.parse(from)) / DAY > 31 || broken(to)) throw new Error('L1nda layer HTTP 403');
+    if ((Date.parse(to) - Date.parse(from)) / DAY > 31 || broken(from)) throw new Error('L1nda layer HTTP 403');
     ranges.push([from, to]);
-    return [{ room: 'vault', firstName: to === '2027-01-10' ? 'Alex' : 'Noor' }, { room: 'vault', firstName: 'Alex' }, { room: 'reset', firstName: 'Kim' }, { room: 'vault', firstName: null }]; } });
-  assert.deepEqual(await hostNames(NOW, l1nda()), { names: ['Noor', 'Alex'], error: null });
-  assert.deepEqual(ranges, [['2026-11-26', '2026-12-26'], ['2026-12-27', '2027-01-10']], '45 days, no gap');
-  assert.deepEqual(await hostNames(NOW, l1nda((to) => to !== '2027-01-10')), { names: ['Alex'], error: 'L1nda layer HTTP 403' });
+    return roster.filter(([, , d]) => d >= from && d <= to).map(([room, firstName, date]) => ({ room, firstName, date })); } });
+  const all = await hostNames(NOW, l1nda());
+  assert.deepEqual([all.names.sort(), all.error], [['Alex', 'Felix', 'Noor'], null], 'last shift 53 days ago, or only in the coming weeks');
+  ranges.sort(); assert.equal(ranges.length, HOST_PERIODS.length);
+  for (let i = 1; i < ranges.length; i++) assert.equal(Date.parse(ranges[i][0]) - Date.parse(ranges[i - 1][1]), DAY, 'no gap, no overlap');
+  const part = await hostNames(NOW, l1nda((from) => from < '2026-12-01'));
+  assert.deepEqual([part.names.sort(), part.error], [['Alex', 'Noor'], 'L1nda layer HTTP 403']);
   const fetcher = async () => ({ average: 5, total: 1, reviews: [rev({ text: 'Alex was <i>great</i>' })] });
   const d = await loadReviews({ kv: memKv(), now: NOW, fetcher, hosts: async () => ({ names: ['Alex'], error: null }) });
   assert.ok(renderReviews(d, d.items, 'en').includes('<b class="rv-host">Alex</b> was &lt;i&gt;great'));
@@ -186,4 +190,14 @@ test('host names, misspelled: marked as written; ordinary words stay ordinary', 
   assert.equal(show('Thanks to Gido', ['Guido']), 'Thanks to [Gido]');
   assert.equal(show('thanks to jullie', J), 'thanks to jullie');
   assert.equal(show('Jullie waren top en jullie host ook', J), 'Jullie waren top en jullie host ook', 'the Dutch word for "you"');
+});
+
+test('two hosts in one review: both marked, on the card, in the dialog and in the translation', () => {
+  const d = { at: NOW.toISOString(), items: highlights({ reviews: [rev({ text: 'Het was erg leuk in The Vault. Met veel dank aan Felix en Julie voor de begeleiding\n\n(Translated by Google)\nIt was great fun. Many thanks to Felix and Julie for the guidance' })] }, NOW, ['Felix', 'Julie']) };
+  const h = renderReviews(d, d.items, 'en');
+  assert.ok(h.includes('<b class="rv-host">Felix</b> en <b class="rv-host">Julie</b>'));
+  const m = (n) => `${HOST_ON}${n}${HOST_OFF}`;
+  assert.ok(h.match(/data-detail-body="([^"]*)"/)[1].includes(`${m('Felix')} en ${m('Julie')}`));
+  assert.ok(h.match(/data-detail-tr="([^"]*)"/)[1].includes(`${m('Felix')} and ${m('Julie')}`));
+  assert.ok(h.match(/data-rv-tr="([^"]*)"/)[1].includes(`${m('Felix')} and ${m('Julie')}`));
 });

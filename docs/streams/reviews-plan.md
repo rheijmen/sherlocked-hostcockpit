@@ -97,14 +97,14 @@ Preview dpl_2rEgQWssMpcZEu5cp5RpeujVSKqF, log at 12:14:35Z after Rik opened it: 
 - The stored copy holds the translation next to the original: still one copy, at most 48 hours.
 
 ### Host names in bold gold (Rik, 2026-12-23: "de genoemde hostnamen te highlighten met bold en in geel")
-- Names come from the L1nda roster: first names on the room layers of the last 45 days, read when the reviews are fetched. A name is marked inside the stored review text; no list of names is stored and nothing is counted per host.
+- Names come from the L1nda roster: first names on the room layers from 90 days back to 30 days ahead (first 45 days back; widened after Rik saw "Felix en Julie" with only Julie marked, because the other host's last shift was 53 days ago), read when the reviews are fetched. A name is marked inside the stored review text; no list of names is stored and nothing is counted per host.
 - Whole words only, accents ignored. A name in small letters counts from five letters. Names that are ordinary words (Will, Mark, Max) count only with a capital inside a sentence.
 - Misspelled names count too (Rik, 2026-12-23: "een beetje 'fuzzy logic'"; Julie as Julia, Ibrahim as Ebrahim): same sound, or one letter off (two from eight letters). Only for words written like a name, or right after "host", "thanks to" and the like; short names of four letters not at the start of a sentence; a list of ordinary words is left out. The text stays as the guest wrote it.
 - Limits: a nickname is not marked; a guest or another person with a host's name, or nearly that name, is. Because only the text is coloured and nothing is counted or attributed, such a miss does no harm.
 - L1nda down: the reviews show without marked names until the next fetch.
-- L1nda refuses more than 31 days per request (403; found by the orchestrator on the live API, 2026-12-23, and in docs/vendor/l1nda-public-api.yaml). The 45 days are read in two periods; one failing keeps the other. The log has `roster` with `rosterError`, `hostNames` and `withHostName`; a copy made without the roster is replaced after 5 minutes.
+- L1nda refuses more than 31 days per request (403; found by the orchestrator on the live API, 2026-12-23, and in docs/vendor/l1nda-public-api.yaml). The roster is read in four periods; one failing keeps the rest. The log has `roster` with `rosterError`, `hostNames` and `withHostName`; a copy made without the roster is replaced after 5 minutes.
 - **Roster read PASS** on the live API (2026-12-23, read only, count only): both periods, 22 first names, 2.3 s.
-- Not proven: names on our real reviews.
+- **Names on real reviews: PASS** (dpl_75u9hQKurRtBiDwHijUJhUwzy8Ap, 12:32Z): 17 of 30 highlights name a host. The wider roster is not seen on a preview yet.
 
 ## 6. Open questions for Rik
 1. Does the card feel right (place, one review at a time, browse by hand)?
