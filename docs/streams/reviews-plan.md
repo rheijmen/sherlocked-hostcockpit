@@ -88,7 +88,7 @@ Based on the code on `stream/mvp` (cec37e1). Same patterns as the hotline card a
 
 ## 6. Open questions for Rik
 1. Does the card feel right (place, one review at a time, browse by hand)?
-2. Which Google account gets the permanent login: Rik's own or a separate one?
+2. ~~Which Google account gets the permanent login?~~ Rik's own (2026-12-23). If Rik withdraws the access or loses the manager role on the profile, the card stops.
 3. What do guests call each room (extra names)?
 4. Can Quinbook send a post-game e-mail with a review link to every booking?
 5. Does Victor agree with "celebrate, don't count per host"?
