@@ -1,6 +1,6 @@
 # Stream: Google review highlights (spike test 7)
 
-Branch: `stream/reviews`. Status: **Google access request submitted by Rik on 2026-12-21** (parked 2026-12-08 to 2026-12-20). Waiting for Google: about 2-4 weeks, so expect an answer roughly between 4 and 18 January 2027. Check: project quota 0 QPM = waiting, 300 QPM = approved. Next: step 4 below. Fun chest / review jar out of scope.
+Branch: `stream/reviews`. Status: **Google approved the access request (Rik, 2026-12-23).** Approval seen by Rik, not checked by us: confirm that the project quota shows 300 QPM. No live call made yet. Next: step 4 below, then the first live read. Integration design: `reviews-plan.md`, section 3. Fun chest / review jar out of scope.
 
 ## Goal
 Pass if we can fetch new Google reviews for the Sherlocked location(s) with rating, reviewer first name, text and date on a schedule, and know the access route and its lead time.
@@ -72,6 +72,19 @@ Do these in order. Nothing is submitted on your behalf. No keys in chat.
 - Note: on an External consent screen left in "Testing", Google expires refresh tokens after 7 days (general Google OAuth rule, not re-checked here). We will publish the app (internal use) or use Internal on Workspace to avoid that.
 
 **Decision for you:** OK with the 5-stars-with-text rule and 30-minute polling? OK that the granted access technically allows replying to reviews (our code will never do it)?
+
+## Update 2026-12-23: Google's pages read directly
+`developers.google.com` is now allowed, so the pages were read in full instead of through Context7.
+
+| Point | What Google's page says | Consequence |
+|---|---|---|
+| New Reviews API | `businessprofilereviews.googleapis.com`, `v1alpha`, announced 2026-12-08. Same scope and approval, no account id in the path, `starRating` as a number, separate summary call (/content/reviews-api, /content/reviews-migration) | Newer, but alpha |
+| Is alpha usable? | "Don't use alpha features in production integrations"; can change or stop with 30 days' notice (/content/api-versions) | **Build on v4.9.** "No deprecation of these methods is announced at this time" (/content/reviews-migration) |
+| Separate allowlist for reviews? | Approval gives the default quota for all seven APIs, Google My Business API included (/content/faq, /content/basic-setup) | The forum claim looks wrong; the first call settles it |
+| Workspace accounts | 403 PERMISSION DENIED if Google Business Profile is turned off for the account in the Workspace admin (/content/support) | Check this first if the call fails |
+| Refresh token | Expires in 7 days while the consent screen is External and in "Testing" (/identity/protocols/oauth2) | Use Internal, or publish the app |
+| Push notifications | Work through Pub/Sub, ownership rule tightened per 2027-01-31 (/content/latest-updates) | Not needed; we poll |
+| Storage | At most 30 days, secure, "cannot be manipulated or aggregated in any way" (/content/policies) | Short cache only; no own statistics from stored reviews |
 
 ## Not proven yet
 - A real call. Blocked on step 3 (Google approval). Until then the field list is documented, not observed.

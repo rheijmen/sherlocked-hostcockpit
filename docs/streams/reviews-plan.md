@@ -1,6 +1,6 @@
 # Plan: Google reviews in the host cockpit (motivation, not pressure)
 
-Status: proposal, 2026-12-20. Scope: reviews only. **The fun chest is out of scope for now (Rik, 2026-12-20)**; nothing in this plan touches it. Not built. Needs Google API access (see `reviews.md`, parked since 2026-12-08).
+Status: 2026-12-23. Google approved the API access (per Rik); integration design in section 3. Not built, waits for Rik's go. Scope: reviews only; the fun chest is out of scope (Rik, 2026-12-20).
 
 Goal: hosts feel good about their work and keep asking every group for a review, while staying inside Google's rules and Dutch consumer law.
 
@@ -38,34 +38,50 @@ Show "Shout-out for The Vault" on the review card. When a guest spontaneously na
 - Room shout-outs are kudos only, not points. Rooms with more games will get more shout-outs; that is fine because nothing is won with them.
 
 ### D. Overall progress
-- **Team rating card:** this year's average rating and number of reviews, next to last year's (from the same API call: all reviews carry a date). This is public information on Google anyway.
-- **Milestones without a target:** "Review number 1,000 just came in" as a celebration. No "we need 50 this month".
+- **Rating line:** the average rating and total number of reviews as Google returns them in the same call.
+- **This year next to last year: not now.** It needs our own statistics over all reviews, and Google's policy says stored content "cannot be manipulated or aggregated in any way". Ask Google support first. (Corrects the 2026-12-20 version, which assumed computing it live settled this.)
 
 ### E. Make asking easy and non-selective (where the review volume really comes from)
 - **Ask every group, same words.** A short host script at debrief: "If you enjoyed it, or have tips for us, we'd love a Google review." Covers both happy and unhappy guests.
 - **QR card / sign at the exit** with the Google review link (same for everyone). It is an invitation for later: Google forbids pressuring guests to write the review while still on the premises, so hosts must not stand by while guests type.
 - **Post-game e-mail from Quinbook to every booking** with the review link, if Quinbook supports it. Every guest gets it, so no selection by hosts. Check with Marcello.
 
-## 3. What it takes
+## 3. Integration in the live cockpit (design, 2026-12-23)
 
-| Step | Needs | Effort |
+Based on the code on `stream/mvp` (cec37e1). Same patterns as the hotline card and the handover note.
+
+| Part | Where | How |
 |---|---|---|
-| 1. Google API access | Rik: steps 1-3 in `reviews.md` (Business Profile manager account, Cloud project, access form). Google: 2-4 weeks. | Rik 30 min |
-| 2. Highlights wall + celebration banner | API access; done in the cockpit | 1-2 days |
-| 3. Room text match | Alias list per room from Rik/Marcello | 0.5 day |
-| 4. Booking match | Uses the Quinbook client we already have; privacy check (first name matching in memory only) | 1 day |
-| 5. Team rating card this year vs last year | API access | 0.5 day |
-| 6. Asking routine (script, QR, Quinbook e-mail) | Victor and captains; Marcello for the e-mail | outside the cockpit |
+| Google client | new `lib/google-reviews.js` | The only file that talks to Google. GET only, on v4.9 (`mybusiness.googleapis.com`), because Google advises against alpha in production. Moving to the new Reviews API later touches this file only. |
+| Highlight rules | new `lib/reviews.js` | From the spike: 5 stars with text, last 30 days, newest first by `createTime`, first name only, max 5. |
+| Cache | existing `lib/kv.js` | Last good answer, refreshed at most every 30 minutes, gone after 48 hours. No other storage. |
+| Loading | `/api/view?part=reviews` | Loaded after the page, like the hotline names, so Google can never slow down the bookings. |
+| Card "Guests about us" | right column in `lib/render.js`, below hotline and contacts | One review at a time, this room's reviews first, then the rest. Rating line below. On error: last known with time; nothing cached: card hidden. |
+| New 5-star review | notices bar | One quiet line for the rest of that day, below faults and normal notices, derived like the handover note (not stored as a notice). No sound, no overlay. |
+| Switch | `REVIEWS_ENABLED`, off by default; `?demo=reviews` on previews | Rik sees it with invented reviews before hosts do. |
 
-Steps 3-5 are beyond the current MVP list (element 10 = highlights only; element 11 = on hold). Build them only after Rik says go.
+### Which room
+1. **Location:** if Sherlock's Brain Fog has its own Business Profile, its reviews belong to that room for certain. To check at the first call.
+2. **Text:** room name or alias in the review.
+3. **Booking match (later, only on Rik's yes):** reviewer name against the past days' bookings. It links a named guest to a public review, so it is a privacy decision, and it costs extra Quinbook list calls.
+4. Otherwise "Sherlocked". Never guess on screen.
 
-## 4. Data and privacy
-- Read reviews live every 30 minutes; store no review text in a database.
-- Store only what we derive ourselves, if needed: review id, date, stars, guessed room. No names, no text. Check this against Google's API policy ("no storing Content beyond 30 days, not aggregated") before building the year-on-year card from a store; computing it live from the API avoids the question.
-- Booking match uses first names only, in memory, never written down.
+### Order of work
+1. Live read: account, locations, one page of reviews. This is the pass/fail of spike test 7.
+2. Client, rules, cache and card, on a preview with `?demo=reviews`.
+3. Rik approves the preview; the orchestrator puts it in production with real data.
+4. Room from location and text; line in the notices bar.
+5. Optional: booking match.
+
+## 4. Rules to keep
+- Google content: at most 30 days, secure, not aggregated. We keep 48 hours. CLAUDE.md allows storing customer data only for notices and missed calls, so this cache (first name and review text) needs Rik's explicit yes.
+- The Google permission also allows replying to reviews. The code only reads.
+- **No public statement or press release about our use of the API that suggests partnership with, sponsorship by or endorsement by Google, without its prior written approval** (Rik, 2026-12-23). Applies to the cockpit, videos and any other publication.
+- No review targets for staff, no points per star (section 1).
 
 ## 5. Open questions for Rik
-1. Room aliases: what do guests call each room?
-2. Can Quinbook send a post-game e-mail with a review link to every booking?
-3. Does Victor agree with "celebrate, don't count per host"?
-4. Restart the Google access request now (lead time 2-4 weeks)?
+1. Go for the card on a preview?
+2. OK with the 48-hour cache of first name and review text?
+3. What do guests call each room (aliases)?
+4. Can Quinbook send a post-game e-mail with a review link to every booking?
+5. Does Victor agree with "celebrate, don't count per host"?
