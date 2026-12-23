@@ -1,6 +1,6 @@
 # Plan: Google reviews in the host cockpit (motivation, not pressure)
 
-Status: 2026-12-23. **Built on `stream/reviews`, off by default** (Rik: "Bouwen met 48 uur"), on top of `stream/mvp` cec37e1. Waiting for a preview, Rik's look at it, and the permanent Google login. Scope: reviews only; the fun chest is out of scope (Rik, 2026-12-20).
+Status: 2026-12-23. **LIVE** on cockpit.sherlocked.nl as e3cb492 (dpl_CdAo6C5g1gPCgfxaeYK56hqt4aA2; Rik to the orchestrator: "Reviewkaart live zetten"). Rollback: dpl_3Qaw37U6uwZ9CvsSrJhHRXDbYVgt. Switch off: `REVIEWS_ENABLED` to 0 in Production and redeploy. Base new work on `stream/mvp`. Scope: reviews only; the fun chest is out of scope (Rik, 2026-12-20).
 
 Goal: hosts feel good about their work and keep asking every group for a review, while staying inside Google's rules and Dutch consumer law.
 

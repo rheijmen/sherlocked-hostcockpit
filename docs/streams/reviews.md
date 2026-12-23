@@ -1,6 +1,6 @@
 # Stream: Google review highlights (spike test 7)
 
-Branch: `stream/reviews`. Status: **Google approved the access request (Rik, 2026-12-23).** Approval seen by Rik, not checked by us: confirm that the project quota shows 300 QPM. First live reviews read passed on 2026-12-23 (see "First live calls"). Not proven yet: reading on a schedule with a refresh token, step 4F below, then the first live read. Integration design: `reviews-plan.md`, section 3. Fun chest / review jar out of scope.
+Branch: `stream/reviews`. Status: **done, live since 2026-12-23.** Spike test 7 passed: scheduled reads with the refresh token work. What was built and how: `reviews-plan.md`.
 
 ## Goal
 Pass if we can fetch new Google reviews for the Sherlocked location(s) with rating, reviewer first name, text and date on a schedule, and know the access route and its lead time.
@@ -101,7 +101,6 @@ Checked against Google's pages on 2026-12-23 (/my-business/content/basic-setup, 
 Seen in that one review (no guest data recorded here): the text names the room, and the guest names a host unprompted. So the room match on text works in at least one real case. `isAnonymous` was absent, so treat absent as not anonymous.
 
 ## Not proven yet
-- Reading on a schedule: needs the refresh token (step 4F).
 - Exact format of translated comments ("(Translated by Google)" / "(Original)"): from memory and forum reports, not in the docs we could read. Code handles both cases and falls back to the raw text.
 - Places API price per 1,000 calls and free cap: pricing page blocked here.
 - Widget services' terms and whether they really return more than 5 reviews.
