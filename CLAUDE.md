@@ -19,6 +19,7 @@ A read-only start page on each Sherlocked Beurs room computer. Read `README.md` 
 - Target Quinbook 26 now; keep the Quinbook client in one module so the January move to 27 touches one place.
 - If the data feed fails, show the last known data with a timestamp and links to Quinbook. Never a blank page.
 - If a booking note cannot be parsed, show the raw note.
+- Google Business Profile API: never make a public statement or press release about our use of the API that suggests a partnership with, sponsorship by or endorsement by Google without its prior written approval. This covers the cockpit, videos and anything else we publish. (Rik, quoting Google's terms, 2026-12-23)
 - Sherlocked OS (repo `SherlockedTeam/sherlocked-crm-portal`) is the admin screen for the cockpit: live notices, who may post, IP whitelist, integration status. It talks to the cockpit through a secured server-to-server admin API. The cockpit stays its own Vercel project, caches its settings and keeps showing the page when OS is down: no dependency on OS auth or its database at page-render time. Keys stay in the cockpit's Vercel env; OS shows status only. (Rik, 2026-12-08)
 
 ## Secrets and data
