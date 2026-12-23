@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { roomOf, splitTranslation, isEnglish, translationCount, highlights, loadReviews, cachedReviews, forRooms, reviewNotice, withReviewNotice, reviewsEnabled, demoReviews, RV_TTL_SEC } from '../lib/reviews.js';
+import { markHosts, hostNames, HOST_ON, HOST_OFF, roomOf, splitTranslation, isEnglish, translationCount, highlights, loadReviews, cachedReviews, forRooms, reviewNotice, withReviewNotice, reviewsEnabled, demoReviews, RV_TTL_SEC } from '../lib/reviews.js';
 import { fetchGoogleReviews, googleConfig } from '../lib/google-reviews.js';
 import { renderReviews } from '../lib/render.js';
 
@@ -51,7 +51,7 @@ test('language guess and button label: English only when it is English; no butto
 
 test('a copy in the old shape is replaced at once', async () => {
   const kv = memKv(); await kv.set('reviews:last', { at: NOW.toISOString(), items: [] });
-  const d = await loadReviews({ kv, now: NOW, fetcher: async () => ({ average: 5, total: 1, reviews: [rev({})] }) });
+  const d = await loadReviews({ kv, now: NOW, fetcher: async () => ({ average: 5, total: 1, reviews: [rev({})] }), hosts: async () => [] });
   assert.equal(d.items.length, 1);
 });
 
@@ -67,19 +67,19 @@ test('highlights: 5 stars with text, 30 days, by writing date, first name only',
 test('cache: 48 hours, one fetch per half hour, last copy when Google fails', async () => {
   const kv = memKv(); let calls = 0;
   const fetcher = async () => { calls++; return { average: 4.8, total: 10, reviews: [rev({})] }; };
-  await loadReviews({ kv, now: NOW, fetcher });
+  await loadReviews({ kv, now: NOW, fetcher, hosts: async () => [] });
   assert.equal(kv.ttl.get('reviews:last'), RV_TTL_SEC); assert.equal(RV_TTL_SEC, 48 * 3600);
-  await loadReviews({ kv, now: new Date(NOW.getTime() + 29 * 60e3), fetcher });
+  await loadReviews({ kv, now: new Date(NOW.getTime() + 29 * 60e3), fetcher, hosts: async () => [] });
   assert.equal(calls, 1);
-  await loadReviews({ kv, now: new Date(NOW.getTime() + 31 * 60e3), fetcher });
+  await loadReviews({ kv, now: new Date(NOW.getTime() + 31 * 60e3), fetcher, hosts: async () => [] });
   assert.equal(calls, 2);
   let bad = 0; const fail = async () => { bad++; throw new Error('HTTP 500'); };
   const late = new Date(NOW.getTime() + 5 * 3600e3);
-  const s = await loadReviews({ kv, now: late, fetcher: fail });
+  const s = await loadReviews({ kv, now: late, fetcher: fail, hosts: async () => [] });
   assert.equal(s.stale, true); assert.equal(s.items.length, 1);
-  await loadReviews({ kv, now: late, fetcher: fail });
+  await loadReviews({ kv, now: late, fetcher: fail, hosts: async () => [] });
   assert.equal(bad, 1, 'waits before trying again');
-  assert.equal(await loadReviews({ kv: memKv(), now: NOW, fetcher: fail }), null);
+  assert.equal(await loadReviews({ kv: memKv(), now: NOW, fetcher: fail, hosts: async () => [] }), null);
 });
 
 test('own room first', () => {
@@ -134,6 +134,27 @@ test('Google client: GET only, token reuse, one retry on 401, no secrets in erro
 
 test('stored copy holds no last name', async () => {
   const kv = memKv();
-  await loadReviews({ kv, now: NOW, fetcher: async () => ({ average: 5, total: 1, reviews: [rev({})] }) });
+  await loadReviews({ kv, now: NOW, fetcher: async () => ({ average: 5, total: 1, reviews: [rev({})] }), hosts: async () => [] });
   assert.ok(!JSON.stringify(await cachedReviews({ kv })).includes('Voorbeeld'));
+});
+
+test('host names: marked as written, whole words only, ordinary words need a capital in a sentence', () => {
+  const show = (x, n) => markHosts(x, n).replaceAll(HOST_ON, '[').replaceAll(HOST_OFF, ']');
+  assert.equal(show('our host ibrahim, who was brilliant', ['Ibrahim']), 'our host [ibrahim], who was brilliant');
+  assert.equal(show("Thanks to Zoe and Noor's team", ['Zoë', 'Noor']), "Thanks to [Zoe] and [Noor]'s team");
+  assert.equal(show('Host Jan Willem and Anne-Marie', ['Jan Willem', 'Anne-Marie']), 'Host [Jan Willem] and [Anne-Marie]');
+  assert.equal(show('Samantha is not Sam', ['Sam']), 'Samantha is not [Sam]');
+  assert.equal(show('Will come back! Our host Will was fun, we will return', ['Will']), 'Will come back! Our host [Will] was fun, we will return');
+  assert.equal(show('the same sam', ['Sam']), 'the same sam');
+  assert.equal(show('Nobody here', []), 'Nobody here');
+});
+
+test('host names: from the rooms in the roster, not the reset layer; no roster still gives reviews', async () => {
+  let range; const l1nda = { shiftsFor: async (r, from, to) => { range = [from, to]; return [{ room: 'vault', firstName: 'Alex' }, { room: 'vault', firstName: 'Alex' }, { room: 'reset', firstName: 'Kim' }, { room: 'vault', firstName: null }]; } };
+  assert.deepEqual(await hostNames(NOW, l1nda), ['Alex']); assert.deepEqual(range, ['2026-11-26', '2027-01-10']);
+  const fetcher = async () => ({ average: 5, total: 1, reviews: [rev({ text: 'Alex was <i>great</i>' })] });
+  const d = await loadReviews({ kv: memKv(), now: NOW, fetcher, hosts: async () => ['Alex'] });
+  assert.ok(renderReviews(d, d.items, 'en').includes('<b class="rv-host">Alex</b> was &lt;i&gt;great'));
+  const off = await loadReviews({ kv: memKv(), now: NOW, fetcher, hosts: async () => { throw new Error('down'); } });
+  assert.equal(off.items[0].text, 'Alex was <i>great</i>');
 });

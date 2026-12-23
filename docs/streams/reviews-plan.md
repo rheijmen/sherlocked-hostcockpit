@@ -93,8 +93,15 @@ Preview dpl_2rEgQWssMpcZEu5cp5RpeujVSKqF, log at 12:14:35Z after Rik opened it: 
 - Uses only the translation Google already puts in the review text. No translation service, no text sent anywhere new. The v4.9 call has no language parameter (checked in Google's reference), so we cannot ask for a language.
 - The guest's own words show first; the button switches to the translation and back, on the card and in the dialog. It says "Translate to English" only when the translation is English, else "Show translation". No button on English reviews or when Google sent no translation.
 - The language is guessed from common words in five languages, in our own code. Very short reviews can stay "cannot tell".
-- Not proven: whether Google sends translations for our reviews at all, and in which language. The next preview logs counts only: `translated`, `toEnglish`, `foreignWithout`, `unclearWithout`.
+- **PASS on real reviews** (dpl_BWHK3LTnz6JguoDAVKTdAUKRn7Y4, 12:23Z): of 30 highlights 11 have a translation, 10 of them recognised as English; no foreign review without one. No translation service needed.
 - The stored copy holds the translation next to the original: still one copy, at most 48 hours.
+
+### Host names in bold gold (Rik, 2026-12-23: "de genoemde hostnamen te highlighten met bold en in geel")
+- Names come from the L1nda roster: first names on the room layers of the last 45 days, read when the reviews are fetched. A name is marked inside the stored review text; no list of names is stored and nothing is counted per host.
+- Whole words only, accents ignored. A name in small letters counts from five letters. Names that are ordinary words (Will, Mark, Max) count only with a capital inside a sentence.
+- Limits: a nickname or a misspelled name is not marked; a guest with the same first name as a host is.
+- L1nda down: the reviews show without marked names until the next fetch.
+- Not proven: a 45-day roster request on the live L1nda API. The log then has `roster: true` and `withHostName`.
 
 ## 6. Open questions for Rik
 1. Does the card feel right (place, one review at a time, browse by hand)?
