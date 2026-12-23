@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { roomOf, ownWords, highlights, loadReviews, cachedReviews, forRooms, reviewNotice, withReviewNotice, reviewsEnabled, demoReviews, RV_TTL_SEC } from '../lib/reviews.js';
+import { roomOf, splitTranslation, isEnglish, translationCount, highlights, loadReviews, cachedReviews, forRooms, reviewNotice, withReviewNotice, reviewsEnabled, demoReviews, RV_TTL_SEC } from '../lib/reviews.js';
 import { fetchGoogleReviews, googleConfig } from '../lib/google-reviews.js';
 import { renderReviews } from '../lib/render.js';
 
@@ -24,10 +24,35 @@ test('room: only when exactly one room is named', () => {
   assert.equal(roomOf(''), null);
 });
 
-test('translated reviews: the guest\'s own words win', () => {
-  assert.equal(ownWords('(Translated by Google) Super\n\n(Original)\nGeweldig'), 'Geweldig');
-  assert.equal(ownWords('Geweldig\n\n(Translated by Google)\nGreat'), 'Geweldig');
-  assert.equal(ownWords('Plain'), 'Plain');
+test('translation from Google: own words lead, both shapes', () => {
+  assert.deepEqual(splitTranslation('(Translated by Google) Super\n\n(Original)\nGeweldig'), { text: 'Geweldig', translation: 'Super' });
+  assert.deepEqual(splitTranslation('Geweldig\n\n(Translated by Google)\nGreat'), { text: 'Geweldig', translation: 'Great' });
+  assert.deepEqual(splitTranslation('Plain'), { text: 'Plain', translation: null });
+  assert.deepEqual(splitTranslation('(Translated by Google) Only'), { text: 'Only', translation: null });
+});
+
+test('language guess and button label: English only when it is English; no button on an English review', () => {
+  assert.equal(isEnglish('The host was great and we had fun'), true);
+  assert.equal(isEnglish('Het was erg leuk met onze host'), false);
+  assert.equal(isEnglish('Wir hatten sehr viel Spaß mit dem Team, das war toll'), false);
+  assert.equal(isEnglish('Fantastico!'), null);
+  const mk = (text) => highlights({ reviews: [rev({ text })] }, NOW);
+  const card = (items, lang = 'en') => renderReviews({ at: NOW.toISOString(), items }, items, lang);
+  const en = mk('Het was erg leuk\n\n(Translated by Google)\nIt was very fun and we had a great time');
+  assert.ok(card(en).includes('>Translate to English<')); assert.ok(card(en, 'nl').includes('>Vertaal naar Engels<'));
+  assert.ok(card(en).indexOf('Het was erg leuk') < card(en).indexOf('It was very fun'));
+  const de = mk('C\'était très bien avec nous\n\n(Translated by Google)\nHet was heel goed met ons');
+  assert.ok(card(de).includes('>Show translation<')); assert.ok(!card(de).includes('Translate to English'));
+  const own = mk('The host was great and we had fun\n\n(Translated by Google)\nDe host was heel goed');
+  assert.ok(!card(own).includes('rv-tr')); assert.ok(!card(mk('Het was erg leuk')).includes('rv-tr'));
+  assert.deepEqual(translationCount([...en, ...de, ...own, ...mk('Het was erg leuk'), ...mk('Top!')]), { translated: 2, toEnglish: 1, foreignWithout: 1, unclearWithout: 1 });
+  assert.equal(reviewNotice({ items: [{ ...en[0], at: NOW.toISOString() }] }, NOW).detail.translateLabel, 'Translate to English');
+});
+
+test('a copy in the old shape is replaced at once', async () => {
+  const kv = memKv(); await kv.set('reviews:last', { at: NOW.toISOString(), items: [] });
+  const d = await loadReviews({ kv, now: NOW, fetcher: async () => ({ average: 5, total: 1, reviews: [rev({})] }) });
+  assert.equal(d.items.length, 1);
 });
 
 test('highlights: 5 stars with text, 30 days, by writing date, first name only', () => {

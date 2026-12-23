@@ -86,6 +86,16 @@ Based on the code on `stream/mvp` (cec37e1). Same patterns as the hotline card a
 - Not proven: the refresh token login against Google, the card with real reviews, a room computer.
 - Not in the OS integration status list yet (would need a change to the OS contract). Failures show in the Vercel log as `google-reviews`.
 
+### Permanent login: PASS (2026-12-23)
+Preview dpl_2rEgQWssMpcZEu5cp5RpeujVSKqF, log at 12:14:35Z after Rik opened it: `google-reviews ok:true, 518 ms, count 30`.
+
+### Translate button (Rik, 2026-12-23: "een klein knopje [translate to English] when other than English language")
+- Uses only the translation Google already puts in the review text. No translation service, no text sent anywhere new. The v4.9 call has no language parameter (checked in Google's reference), so we cannot ask for a language.
+- The guest's own words show first; the button switches to the translation and back, on the card and in the dialog. It says "Translate to English" only when the translation is English, else "Show translation". No button on English reviews or when Google sent no translation.
+- The language is guessed from common words in five languages, in our own code. Very short reviews can stay "cannot tell".
+- Not proven: whether Google sends translations for our reviews at all, and in which language. The next preview logs counts only: `translated`, `toEnglish`, `foreignWithout`, `unclearWithout`.
+- The stored copy holds the translation next to the original: still one copy, at most 48 hours.
+
 ## 6. Open questions for Rik
 1. Does the card feel right (place, one review at a time, browse by hand)?
 2. ~~Which Google account gets the permanent login?~~ Rik's own (2026-12-23). If Rik withdraws the access or loses the manager role on the profile, the card stops.
