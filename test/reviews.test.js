@@ -182,5 +182,8 @@ test('host names, misspelled: marked as written; ordinary words stay ordinary', 
   const plain = ['Like a movie. Very good, VERY good. Make time. Love it, Even better. We loved The Vault and The Architect.', 'Jullie waren top, wat hebben jullie gelachen',
     'Das Team war toll, die Rätsel im Raum und der Abend waren super', 'Amsterdam is great and so is Sherlocked'];
   for (const x of plain) assert.equal(show(x, ['Luke', 'Vera', 'Mike', 'Lova', 'Sven', 'Paul', 'Thea', 'Lena', 'Ada']), x);
+  for (const x of ['Guide was great', 'our host Guide', 'thanks to our guide', 'a great Guide', 'Thank you guide!', 'Daar was een Link']) assert.equal(show(x, ['Guido', 'Lina', 'Daan']), x);
+  assert.equal(show('Thanks to Gido', ['Guido']), 'Thanks to [Gido]');
+  assert.equal(show('thanks to jullie', J), 'thanks to jullie');
   assert.equal(show('Jullie waren top en jullie host ook', J), 'Jullie waren top en jullie host ook', 'the Dutch word for "you"');
 });
