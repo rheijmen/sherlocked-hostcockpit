@@ -1,6 +1,6 @@
 # Plan: Google reviews in the host cockpit (motivation, not pressure)
 
-Status: 2026-12-23. Google approved the API access (per Rik); integration design in section 3. Not built, waits for Rik's go. Scope: reviews only; the fun chest is out of scope (Rik, 2026-12-20).
+Status: 2026-12-23. **Built on `stream/reviews`, off by default** (Rik: "Bouwen met 48 uur"), on top of `stream/mvp` cec37e1. Waiting for a preview, Rik's look at it, and the permanent Google login. Scope: reviews only; the fun chest is out of scope (Rik, 2026-12-20).
 
 Goal: hosts feel good about their work and keep asking every group for a review, while staying inside Google's rules and Dutch consumer law.
 
@@ -56,8 +56,8 @@ Based on the code on `stream/mvp` (cec37e1). Same patterns as the hotline card a
 | Highlight rules | new `lib/reviews.js` | From the spike: 5 stars with text, last 30 days, newest first by `createTime`, first name only, max 5. |
 | Cache | existing `lib/kv.js` | Last good answer, refreshed at most every 30 minutes, gone after 48 hours. No other storage. |
 | Loading | `/api/view?part=reviews` | Loaded after the page, like the hotline names, so Google can never slow down the bookings. |
-| Card "Guests about us" | right column in `lib/render.js`, below hotline and contacts | One review at a time, this room's reviews first, then the rest. Rating line below. On error: last known with time; nothing cached: card hidden. |
-| New 5-star review | notices bar | One quiet line for the rest of that day, below faults and normal notices, derived like the handover note (not stored as a notice). No sound, no overlay. |
+| Card "Guests about us" | middle column in `lib/render.js`, under the small room cards (moved there so a busy hotline cannot push it off the screen); not on phones | One review at a time, this room's reviews first, then the rest. Rating line below. On error: last known with time; nothing cached: card hidden. |
+| New 5-star review | notices bar | One quiet line for 24 hours (a review written late in the evening is still seen the next day), last in the bar, below faults and normal notices, derived like the handover note (not stored as a notice). No sound, no overlay. |
 | Switch | `REVIEWS_ENABLED`, off by default; `?demo=reviews` on previews | Rik sees it with invented reviews before hosts do. |
 
 ### Which room
@@ -74,14 +74,21 @@ Based on the code on `stream/mvp` (cec37e1). Same patterns as the hotline card a
 5. Optional: booking match.
 
 ## 4. Rules to keep
-- Google content: at most 30 days, secure, not aggregated. We keep 48 hours. CLAUDE.md allows storing customer data only for notices and missed calls, so this cache (first name and review text) needs Rik's explicit yes.
+- Google content: at most 30 days, secure, not aggregated. We keep 48 hours. CLAUDE.md allows storing customer data only for notices and missed calls, so this cache (first name and review text) is an exception, approved by Rik on 2026-12-23 ("Bouwen met 48 uur"). CLAUDE.md still has to say so (orchestrator).
 - The Google permission also allows replying to reviews. The code only reads.
 - **No public statement or press release about our use of the API that suggests partnership with, sponsorship by or endorsement by Google, without its prior written approval** (Rik, 2026-12-23). Applies to the cockpit, videos and any other publication.
 - No review targets for staff, no points per star (section 1).
 
-## 5. Open questions for Rik
-1. Go for the card on a preview?
-2. OK with the 48-hour cache of first name and review text?
-3. What do guests call each room (aliases)?
+## 5. What was built (2026-12-23)
+- `lib/google-reviews.js` (GET only), `lib/reviews.js`, `/api/view?part=reviews`, the card, the notices line, `?demo=reviews`, English and Dutch texts, `test/reviews.test.js`. Full test run: 299 pass.
+- Env (all empty = off): `REVIEWS_ENABLED`, `GOOGLE_REVIEWS_CLIENT_ID`, `GOOGLE_REVIEWS_CLIENT_SECRET`, `GOOGLE_REVIEWS_REFRESH_TOKEN`, `GOOGLE_REVIEWS_LOCATION`. The demo needs none of them.
+- Seen in a browser with invented data at 1920, 1440, 1100 and 390 px wide: no script errors, no sideways scroll. At 1100 px the columns stack and the card is far down the page.
+- Not proven: the refresh token login against Google, the card with real reviews, a room computer.
+- Not in the OS integration status list yet (would need a change to the OS contract). Failures show in the Vercel log as `google-reviews`.
+
+## 6. Open questions for Rik
+1. Does the card feel right (place, one review at a time, browse by hand)?
+2. Which Google account gets the permanent login: Rik's own or a separate one?
+3. What do guests call each room (extra names)?
 4. Can Quinbook send a post-game e-mail with a review link to every booking?
 5. Does Victor agree with "celebrate, don't count per host"?
