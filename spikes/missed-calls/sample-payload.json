@@ -1,0 +1,10 @@
+{
+  "call_id": "00000000-fake-0000-0000-000000000000",
+  "timestamp": "2026-12-07T13:41:25.972110+00:00",
+  "version": "v2",
+  "status": "ended",
+  "reason": "no-answer",
+  "direction": "inbound",
+  "caller": { "account_number": null, "user_numbers": [], "number": "+31612345678", "name": "" },
+  "destination": { "account_number": null, "user_numbers": [], "number": "+31201234567", "name": "Host desk", "target": null }
+}
