@@ -1,6 +1,6 @@
 # Stream: Google review highlights (spike test 7)
 
-Branch: `stream/reviews`. Status: **PARKED by Rik on 2026-12-08.** Desk research is done; no access request has been submitted to Google. Element 10 is not in the current build. To resume: start at "Needs from Rik" step 1 and allow 2-4 weeks for Google approval.
+Branch: `stream/reviews`. Status: **Google approved the access request (Rik, 2026-12-23).** Approval seen by Rik, not checked by us: confirm that the project quota shows 300 QPM. First live reviews read passed on 2026-12-23 (see "First live calls"). Not proven yet: reading on a schedule with a refresh token, step 4F below, then the first live read. Integration design: `reviews-plan.md`, section 3. Fun chest / review jar out of scope.
 
 ## Goal
 Pass if we can fetch new Google reviews for the Sherlocked location(s) with rating, reviewer first name, text and date on a schedule, and know the access route and its lead time.
@@ -66,20 +66,45 @@ Do these in order. Nothing is submitted on your behalf. No keys in chat.
 
 - Submit. Expect an email; Google says check the quota: 0 QPM = waiting, 300 QPM = approved. Plan 2-4 weeks.
 
-**4. After approval (we guide you then, about 15 min)**
-- In the project: enable "Google My Business API", "My Business Account Management API" and "My Business Business Information API"; set up the OAuth consent screen (Internal if Workspace, otherwise External with yourself as test user) and an OAuth client.
-- You sign in once with the manager account; we keep the refresh token in Vercel environment variables only. Then we run the first live read (the actual pass/fail of this test).
-- Note: on an External consent screen left in "Testing", Google expires refresh tokens after 7 days (general Google OAuth rule, not re-checked here). We will publish the app (internal use) or use Internal on Workspace to avoid that.
+**4. After approval: connect Google (started by Rik, 2026-12-23)**
+Checked against Google's pages on 2026-12-23 (/my-business/content/basic-setup, support.google.com/cloud/answer/15549945).
+- A. In the approved project, enable: Google My Business API, My Business Account Management API, My Business Business Information API. The first one showing up in the library is itself a sign of approval.
+- B. OAuth audience: **Internal** if offered (project belongs to the Workspace organisation, sign in with an account of that organisation). Otherwise **Personal**: only the Google account that created it can sign in, no 7-day expiry, no verification, and it cannot be changed later. Not External/Testing (refresh token expires in 7 days).
+- C. OAuth client, type Web application, redirect URI `https://developers.google.com/oauthplayground`. The client secret is shown once: password manager only.
+- D. First call in the OAuth Playground, flow "Client-side" (needs the client ID only), scope `https://www.googleapis.com/auth/business.manage`: GET `https://mybusinessaccountmanagement.googleapis.com/v1/accounts`.
+- E. Then: locations (`mybusinessbusinessinformation.googleapis.com/v1/accounts/{id}/locations?readMask=name,title`), then one page of reviews (the pass/fail). No review text or names in chat.
+- F. Last: server-side flow for the refresh token; Rik enters client ID, secret and refresh token in Vercel himself.
 
 **Decision for you:** OK with the 5-stars-with-text rule and 30-minute polling? OK that the granted access technically allows replying to reviews (our code will never do it)?
 
+## Update 2026-12-23: Google's pages read directly
+`developers.google.com` is now allowed, so the pages were read in full instead of through Context7.
+
+| Point | What Google's page says | Consequence |
+|---|---|---|
+| New Reviews API | `businessprofilereviews.googleapis.com`, `v1alpha`, announced 2026-12-08. Same scope and approval, no account id in the path, `starRating` as a number, separate summary call (/content/reviews-api, /content/reviews-migration) | Newer, but alpha |
+| Is alpha usable? | "Don't use alpha features in production integrations"; can change or stop with 30 days' notice (/content/api-versions) | **Build on v4.9.** "No deprecation of these methods is announced at this time" (/content/reviews-migration) |
+| Separate allowlist for reviews? | Approval gives the default quota for all seven APIs, Google My Business API included (/content/faq, /content/basic-setup) | The forum claim looks wrong; the first call settles it |
+| Workspace accounts | 403 PERMISSION DENIED if Google Business Profile is turned off for the account in the Workspace admin (/content/support) | Check this first if the call fails |
+| Refresh token | Expires in 7 days while the consent screen is External and in "Testing" (/identity/protocols/oauth2) | Use Internal, or publish the app |
+| Push notifications | Work through Pub/Sub, ownership rule tightened per 2027-01-31 (/content/latest-updates) | Not needed; we poll |
+| Storage | At most 30 days, secure, "cannot be manipulated or aggregated in any way" (/content/policies) | Short cache only; no own statistics from stored reviews |
+
+## First live calls (Rik in the OAuth Playground, 2026-12-23)
+| Call | Result | Conclusion |
+|---|---|---|
+| Account Management, `GET /v1/accounts` | 200, one account of type PERSONAL (Rik's own login) | Login, scope and project work |
+| Business Information, `GET /v1/accounts/-/locations` | 200, `totalSize` 1: "Sherlocked \| Escape Room Amsterdam", `locations/12652808585838163393` | One profile for this login. No separate Brain Fog profile visible to it, so the room cannot come from the location |
+| Reviews v4, `GET .../reviews?pageSize=1`, first try | 403 `SERVICE_DISABLED` | Google My Business API was not enabled yet; Rik enabled it |
+| Same call, second try | **200.** One review of the evening before, `starRating` "FIVE", `comment`, `reviewer.displayName`, `createTime`, `updateTime`, `nextPageToken`; `totalReviewCount` 1548, `averageRating` 4.8 (sent as 4.800000190734863, so round it) | **Spike test 7: the read passes.** All needed fields are there. No separate reviews allowlist needed: the forum claim is refuted for our project |
+
+Seen in that one review (no guest data recorded here): the text names the room, and the guest names a host unprompted. So the room match on text works in at least one real case. `isAnonymous` was absent, so treat absent as not anonymous.
+
 ## Not proven yet
-- A real call. Blocked on step 3 (Google approval). Until then the field list is documented, not observed.
-- Whether v4 reviews need anything beyond Basic API Access (forum claim, unconfirmed). First call after approval settles it.
+- Reading on a schedule: needs the refresh token (step 4F).
 - Exact format of translated comments ("(Translated by Google)" / "(Original)"): from memory and forum reports, not in the docs we could read. Code handles both cases and falls back to the raw text.
 - Places API price per 1,000 calls and free cap: pricing page blocked here.
 - Widget services' terms and whether they really return more than 5 reviews.
-- Number of Sherlocked Business Profile locations.
 
 ## Blockers recorded
 - Network: `developers.google.com` and `discuss.google.dev` are not reachable from this session (DNS). Worked around with Context7 and live discovery docs. If you want the pages checked directly, allow those hosts in the environment's network settings.

@@ -16,3 +16,8 @@ Facts the call scripts need that are not in the Miss Adler KB (v71, 2026-12-09).
 Already answered by the KB (no decision needed): The Vault with 3 players (do not promise, hello@ decides) [ROOM-VAULT]; Alchemist entrance by day and evening and the Architect entrance [ROOM-ALCHEMIST] [ROOM-ARCHITECT].
 
 Correction to the spec: card 2 said "the price does not change". The KB says removing players gives a full, 50% or no refund depending on the time before the start [POLICY-ROOMS]. The script follows the KB.
+
+## Game messages (cockpit contact modal, 2026-12-14)
+
+- The Alchemist "Invite": when should the host send it? The modal shows "[to decide]" until Rik says.
+- The Vault "Start" ("Are you in position?"): built as start + 3 min on normal days and at the start on Turbo days (assumption: normal games start on the full hour). Confirm or correct.

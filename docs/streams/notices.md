@@ -43,19 +43,19 @@ Order of checks on every incoming update. Silent = ignored without a reply; othe
 | # | Rule | On fail |
 |---|---|---|
 | 1 | Only the "Hostdesk meldingen" group (`TELEGRAM_ALLOWED_CHAT_ID`) can put anything on screen. A private message to the bot is never stored and gets the redirect reply (anyone, at most once per hour). Other groups: silent. | Redirect / silent |
-| 2 | Sender must be on a list: captains with their rooms (`TELEGRAM_CAPTAIN_ROOMS`), customer service (`TELEGRAM_CS_IDS`) or management (`TELEGRAM_ADMIN_IDS`). No bots. `/help` gives the house rules to anyone on a list. | Silent |
-| 3 | Plain chat (no `/`) from a listed sender gets the redirect reply, at most once per sender per hour; nothing is stored. A mistyped command (`/valt`) always gets "Niet begrepen ... stuur /help". | Redirect / help |
-| 4 | Roles: captains post, clear faults and `/weg` only in their own room(s); customer service any room plus `/alle`; management everything, including `/opgelost alle`. | Reply |
+| 2 | The group is the access (2026-12-20): every human member of the group may post. No bots; a message without a sender is ignored. `/help` gives the house rules to anyone in the group. | Silent |
+| 3 | Plain chat (no `/`) from a group member that the AI says is not a notice gets the redirect reply, at most once per sender per hour; nothing is stored. A mistyped command (`/valt`) always gets "Niet begrepen ... stuur /help". | Redirect / help |
+| 4 | No roles any more (2026-12-20): every member posts in any room and for all rooms, clears faults and uses `/delete`. | Reply |
 | 5 | Forwarded messages are refused: type the notice yourself. | Reply |
 | 6 | Length 3 to 200 characters. | Reply |
 | 7 | Privacy filter: no phone numbers (9+ digits), no e-mail addresses. Keeps customer data off the screen. Times like 18:30 pass. | Reply |
 | 8 | No links (nobody clicks unknown links on room computers). | Reply |
 | 9 | No duplicate of the same text for the same room within 10 minutes. | Reply |
-| 10 | Max 5 notices per room at once; remove one with `/weg` first. | Reply |
+| 10 | Max 50 notices per room at once (`LIMITS.maxPerRoom`); remove one with `/delete` or `/live` first. | Reply |
 | 11 | Every accepted command gets a confirmation: "Op het scherm: The Vault, 48 uur." | - |
 | 12 | The endpoint always answers 200 to Telegram, also on a refusal, so Telegram does not resend refused messages. | - |
 
-All rule choices confirmed by Rik (see Decisions). Edits pass the same filter. `/help` is built; `/lijst` (what is on screen now) is not yet, it is small.
+All rule choices confirmed by Rik (see Decisions). Edits of room commands pass the same filter (plain words and drafts get their checks when the author taps Post). `/help` and `/live` (alias `/nu`: what is on screen now, with a Remove button per notice) are built.
 
 New env names for `.env.example` (orchestrator, not my file): `TELEGRAM_ALLOWED_CHAT_ID`, `TELEGRAM_CAPTAIN_ROOMS` (format `111:vault,alchemist;222:architect`), `TELEGRAM_CS_IDS`, `TELEGRAM_ADMIN_IDS` (comma-separated Telegram user ids). `TELEGRAM_CAPTAIN_ROOMS` replaces the earlier `TELEGRAM_CAPTAIN_IDS`. The bot replies through `sendMessage`, so the cockpit needs `TELEGRAM_BOT_TOKEN` at runtime as well.
 
@@ -63,6 +63,7 @@ New env names for `.env.example` (orchestrator, not my file): `TELEGRAM_ALLOWED_
 - **Now:** in the password manager only.
 - **Then:** in Vercel, project settings, Environment Variables, name `TELEGRAM_BOT_TOKEN`, marked Sensitive. Rik pastes it there himself, so it never passes through chat or git. The Vercel project now exists: `sherlocked-hostcockpit` (team Sherlocked). Do not deploy the notices route yet; when the live test is due, `/api/telegram` must be exempt from the IP check in the access middleware (`spikes/access/middleware.js`) and guarded by the secret header.
 - **setWebhook** is then run from the cockpit itself (a one-off admin-only route that reads the token from env), so the token is never typed into a browser address bar.
+- **Webhook updates (2026-12-20):** the webhook must ask Telegram for `message`, `edited_message` and `callback_query` (`WEBHOOK_ALLOWED_UPDATES` in `lib/telegram.js`). Taps on the draft and `/live` buttons arrive as `callback_query`; without it the buttons spin and do nothing. Telegram keeps the list from the last `setWebhook` call, so after every deploy that changes `allowed_updates`, an admin runs `POST /api/telegram-setup` once (open `/api/telegram-setup` with the admin cookie, click "Webhook instellen"). Until then the buttons do nothing.
 - Why not the Claude credential form: that form injects a key as an HTTP header for a host. Telegram puts the token in the URL path (`/bot<token>/method`), so the form cannot carry it, and `api.telegram.org` is blocked from this container anyway.
 - If the token is ever exposed: BotFather, `/revoke`, then update Vercel.
 
@@ -71,17 +72,17 @@ New env names for `.env.example` (orchestrator, not my file): `TELEGRAM_ALLOWED_
 Hosts and colleagues type plain words; the cockpit asks an AI (Claude, via a Make scenario) whether it is a notice, for which room(s), fault or message, and for one short line. Spike: `spikes/notices/ai-step.mjs`, tests in `ai-step.test.mjs` (11 tests, mocked Make reply). Make side, step by step with prompt and JSON schema: `spikes/notices/make-ai-scenario.md`.
 
 Order per message (the AI can never widen what the fixed rules allow):
-1. Gate: right group, listed sender, private chat gets the redirect. Control commands (`/opgelost`, `/weg`, `/help`) never go to the AI.
-2. Fixed rules on the raw text: not forwarded, 3 to 500 characters typed, no phone numbers, e-mail addresses or links. A captain whose text names another room is refused here, so the AI cannot quietly move it to the captain's own room.
-3. Cockpit POSTs `{text, sender_role, allowed_rooms}` to the Make webhook (header `x-make-apikey`), timeout 8 s. `allowed_rooms` = the captain's own rooms, or every room plus `all` for customer service and management.
+1. Gate: right group, a human group member, private chat gets the redirect. Control commands (`/opgelost`, `/weg`, `/help`) never go to the AI.
+2. Plain words under 3 characters ("ok", "ja", an emoji) or over 500 characters are ignored without a reply, and never go to the AI. A forwarded message never goes to the AI either; it gets "Forwarded messages do not go on the screen" at most once per sender per hour. The group is a real staff chat (2026-12-20): the bot stays quiet on ordinary chat.
+3. Cockpit POSTs `{text, sender_role, allowed_rooms}` to the Make webhook (header `x-make-apikey`), timeout 8 s. The text is masked first: phone numbers, e-mail addresses and links become `[number]`, `[e-mail]`, `[link]`, and at most 500 characters go out. `sender_role` is `management` (the Make prompt only knows captain, customer_service and management) and `allowed_rooms` is every room plus `all` (the group is the access, 2026-12-20).
 4. Validate the answer: JSON shape; `rooms` non-empty and all within `allowed_rooms` (`all` wins over a list); `kind` is `fault` or `message`; `line` 3 to 200 characters and passes the fixed rules again. Anything else counts as a failed AI call.
-5. Notice: per room the duplicate and max-5 checks, then store; the bot replies with the exact line and "Fout? Antwoord op je bericht met /weg." One message can land in several rooms; `/weg` removes all of them. An edit replaces the earlier version.
-6. Not a notice: nothing stored; redirect at most once per sender per hour.
-7. AI fails, times out, or answers badly: plain words get "Ik kon dit niet automatisch verwerken. Probeer het opnieuw, of gebruik een commando"; a room command (`/vault ...`) is posted with the original text. The notices bar never depends on the AI.
+5. Notice: only now the fixed rules on the raw text answer: no phone numbers, e-mail addresses or links, not only rooms that are off the cockpit. Then nothing is posted yet. The bot replies to the message with a draft (2026-12-20, `lib/notice-drafts.js`): the rewritten line and room buttons, the AI's room ticked. After Next: "Now, 48 hours" (or "Until solved" first when the AI says fault) or "Change times": a start (Now, In 1 hour, Today 18:00, Tomorrow 09:00) and an end (4 hours, End of day, 48 hours, Until solved), then Post. No "7 days": a normal notice lasts at most 48 hours, anything longer is Until solved (a typed end past 48 hours is refused). The author can also reply to the draft with a time, `18:00` or `21-12 18:00` (Amsterdam time). Only the author can tap; a draft expires 30 minutes after its last change. On Post: per room the duplicate and cap checks, then one notice for all chosen rooms; `/delete` as a reply to the original message removes it. An edited message does not touch a draft and is not posted again.
+6. Not a notice: nothing stored and no reply (2026-12-20; before, a redirect once per sender per hour).
+7. AI fails, times out, or answers badly: plain words get "I could not process this automatically. Try again, or use a command, e.g. /vault text." at most once per sender per hour; a room command (`/vault ...`) is posted with the original text. The notices bar never depends on the AI.
 
 Room commands still work. They keep their room and kind; the AI only rewrites the line, and the original text is the fallback.
 
-Privacy: team messages (not customer data) go to Anthropic through Make. Added to `/help` and should go in the pinned house rules: "Berichten hier worden door een AI-dienst gelezen om de schermregel te maken. Zet er geen klantgegevens in." The fixed rules strip phone numbers and e-mail before the AI is called. Model: Claude Haiku 5.5, effort Low (fast, cheap); not Fable 5, which Make's docs say Anthropic may keep for 30 days.
+Privacy: team messages (not customer data) go to Anthropic through Make. Added to `/help` and should go in the pinned house rules: "Berichten hier worden door een AI-dienst gelezen om de schermregel te maken. Zet er geen klantgegevens in." Phone numbers, e-mail addresses and links are masked before the AI is called. Model: Claude Haiku 5.5, effort Low (fast, cheap); not Fable 5, which Make's docs say Anthropic may keep for 30 days.
 
 Checked via the Make connector (2026-12-08): the Custom webhook, Anthropic Claude "Create a Prompt" (with System Prompt, Temperature and Output Format: JSON schema) and Webhook response modules exist in organisation Sherlocked International (eu2, Core plan, 20,000 operations a month). A notice costs 3 operations plus Anthropic tokens.
 
