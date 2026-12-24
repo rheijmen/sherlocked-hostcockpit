@@ -155,3 +155,18 @@ test('API: switched on in production without a source gives empty lists, not dem
   assert.deepEqual((await call('view=vault&q=door', env)).body.results, []);
   assert.deepEqual((await call('view=vault&demo=hudson&q=door', env)).body.results, [], 'the demo flag adds nothing in production');
 });
+
+test('the panel is a drawer over the page: a scrim, and no rule that resizes or moves the page', async () => {
+  const { HUDSON_CSS } = await import('../lib/hudson.js');
+  const page = renderPage(model(), 'room=vault', { hudson: true });
+  assert.ok(page.includes('id="hud-scrim" hidden'));
+  assert.ok(!/hud-open|(^|[},])\s*(body|main|#main)\b/m.test(HUDSON_CSS), 'opening the drawer must not change the page layout');
+  assert.match(HUDSON_CSS, /prefers-reduced-motion:reduce\)\{#hud-panel\{animation:none/);
+  const z = (id) => Number(HUDSON_CSS.match(new RegExp(`#${id}\\{[^}]*z-index:(\\d+)`))[1]);
+  assert.ok(z('hud-panel') > z('hud-scrim') && z('hud-scrim') >= 1000, 'far above everything on the page');
+  const { CSS, FLOATER_CSS } = await import('../lib/theme.js');
+  const pageMax = Math.max(...[...`${CSS}${FLOATER_CSS}`.matchAll(/z-index:(\d+)/g)].map((m) => Number(m[1])));
+  assert.ok(pageMax < z('hud-scrim'), `no page style may reach the scrim (page max ${pageMax})`);
+  assert.match(HUDSON_CSS, /#hud-scrim\{position:fixed;inset:0;[^}]*rgba\(0,0,0,\.6\)/, 'the scrim covers the whole viewport, bar included');
+  assert.match(HUDSON_CSS, /#hud-panel\{position:fixed;right:0;top:0;bottom:0;/, 'the drawer runs from the very top to the bottom');
+});
