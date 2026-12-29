@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>video shell</title>
+<!-- The cockpit's own fonts (Playfair Display and Lato, self-hosted in public/brand/fonts), served by the recording server. -->
+<link rel="stylesheet" href="/__fonts.css">
+<style>
+  :root { --gold:#daa520; --ivory:#f3efe6; --serif:"Playfair Display", ui-serif, Georgia, serif; --sans:"Lato", ui-sans-serif, system-ui, sans-serif; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; width:1536px; height:864px; overflow:hidden; background:#000; color:var(--ivory); font-family:var(--sans); }
+  /* The cockpit as the room computer shows it: full width, the top 778 CSS px (the recording is scaled 1.25x to 1920x1080). The band below carries the subtitles. */
+  #app { position:absolute; left:0; top:0; width:1536px; height:778px; border:0; background:#000; }
+  #band { position:absolute; left:0; right:0; top:778px; height:86px; background:#000; border-top:1px solid rgba(170,125,81,.45); }
+  #chapter { position:absolute; left:32px; top:0; height:86px; width:270px; display:flex; align-items:center; font:500 20px/1.2 var(--serif); letter-spacing:.02em; color:var(--gold); opacity:0; transition:opacity .35s; }
+  #chapter.on { opacity:1; }
+  #subs { position:absolute; left:300px; right:300px; top:0; height:86px; display:flex; align-items:center; justify-content:center; text-align:center; font:600 25px/1.25 var(--sans); color:#fff; opacity:0; transition:opacity .18s; }
+  #subs.on { opacity:1; }
+
+  /* pointer: a translucent gold circle that glides over the screen and presses in on a click */
+  #finger { position:absolute; left:1700px; top:560px; width:0; height:0; z-index:50; transition:left .5s cubic-bezier(.3,.7,.2,1), top .5s cubic-bezier(.3,.7,.2,1), opacity .3s; pointer-events:none; opacity:0; }
+  #finger.on { opacity:1; }
+  #dot { position:absolute; left:-22px; top:-22px; width:44px; height:44px; border-radius:50%;
+    background:radial-gradient(circle, rgba(255,214,110,.62) 0%, rgba(232,176,58,.42) 45%, rgba(216,165,58,.16) 72%, rgba(216,165,58,0) 100%);
+    box-shadow:0 0 26px 6px rgba(232,176,58,.28); transition:transform .13s ease-out, background .13s, box-shadow .13s; }
+  #finger.down #dot { transform:scale(.52); background:radial-gradient(circle, rgba(255,226,140,1) 0%, rgba(236,180,58,.96) 60%, rgba(216,165,58,.75) 100%); box-shadow:0 0 18px 4px rgba(236,180,58,.6); }
+  #ripple { position:absolute; left:-22px; top:-22px; width:44px; height:44px; border-radius:50%; border:2.5px solid rgba(240,190,80,.95); opacity:0; }
+  #finger.down #ripple { animation:rip .55s ease-out; }
+  @keyframes rip { from { opacity:.95; transform:scale(.5); } to { opacity:0; transform:scale(1.9); } }
+
+  /* highlight ring over a part of the page */
+  #hl { position:absolute; border:3px solid var(--gold); border-radius:12px; box-shadow:0 0 0 3px rgba(218,165,32,.22), 0 0 24px rgba(218,165,32,.6), 0 0 0 4000px rgba(0,0,0,.34); opacity:0; transition:opacity .25s, left .35s, top .35s, width .35s, height .35s; pointer-events:none; z-index:40; }
+  #hl.on { opacity:1; }
+  /* a short label next to the ring */
+  #tag { position:absolute; z-index:41; padding:.35em .8em; border-radius:999px; background:var(--gold); color:#000; font:700 18px/1.2 var(--sans); opacity:0; transition:opacity .25s; pointer-events:none; white-space:nowrap; box-shadow:0 2px 10px rgba(0,0,0,.6); }
+  #tag.on { opacity:1; }
+
+  /* full-stage cards and the fade between the two days */
+  .card { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:radial-gradient(1200px 700px at 50% 45%, #1c160f 0%, #0a0806 65%, #000 100%); opacity:0; pointer-events:none; transition:opacity .5s; z-index:60; text-align:center; }
+  .card.on { opacity:1; }
+  .card img { height:120px; width:auto; }
+  .card h1 { font:500 68px/1.1 var(--serif); margin:28px 0 8px; color:var(--gold); }
+  .card h2 { font:500 38px/1.2 var(--serif); margin:0 0 24px; color:#fff; }
+  .card p { font:600 19px/1.3 var(--sans); color:#b8ad9e; letter-spacing:.14em; text-transform:uppercase; margin:0; }
+  #fade h2 { color:var(--gold); font-size:48px; margin:0; }
+
+  /* the three questions next to the feedback panel */
+  #ask { position:absolute; left:120px; top:200px; width:860px; z-index:45; pointer-events:none; }
+  #ask div { font:500 47px/1.25 var(--serif); color:#fff; margin:0 0 28px; opacity:0; transform:translateY(14px); transition:all .45s; text-shadow:0 2px 14px #000; }
+  #ask div.on { opacity:1; transform:none; }
+  #ask div b { color:var(--gold); font-weight:500; }
+  /* cold open: short lines on black, one after the other */
+  #hook { position:absolute; inset:0; background:#000; z-index:62; display:flex; flex-direction:column; justify-content:center; padding:0 0 60px 250px; opacity:0; pointer-events:none; transition:opacity .45s; }
+  #hook.on { opacity:1; }
+  #hook div { font:500 54px/1.2 var(--serif); color:#fff; margin:0 0 22px; opacity:0; transform:translateX(-26px); transition:opacity .28s, transform .28s cubic-bezier(.2,.8,.2,1), color .4s; }
+  #hook div.on { opacity:1; transform:none; }
+  #hook div.past { opacity:.34; }
+  #hook div.gold { color:var(--gold); font-size:64px; margin-top:26px; }
+  #hook div.ring.on:not(.past) { animation:shake .5s linear 3; }
+  @keyframes shake { 0%,100% { transform:none; } 20% { transform:translateX(-5px) rotate(-.6deg); } 40% { transform:translateX(5px) rotate(.6deg); } 60% { transform:translateX(-4px); } 80% { transform:translateX(4px); } }
+  /* Sherlocked OS card: three lines that come in one by one */
+  #oscard h2 { margin:0 0 16px; opacity:0; transform:translateY(12px); transition:all .5s; }
+  #oscard h2.on { opacity:1; transform:none; }
+  #oscard h2.gold { color:var(--gold); }
+  /* a generic Android phone that scans the QR code and opens the text message */
+  #phone { position:absolute; left:150px; top:38px; width:340px; height:702px; border-radius:40px; background:#0c0c0e; border:3px solid #34343a; box-shadow:0 30px 80px rgba(0,0,0,.8), 0 0 0 1px #000, 0 0 60px rgba(218,165,32,.12); z-index:46; transform:translateY(980px) rotate(-5deg); visibility:hidden; transition:transform .65s cubic-bezier(.2,.8,.2,1), visibility 0s .65s; pointer-events:none; font-family:var(--sans); }
+  #phone.on { transform:none; visibility:visible; transition:transform .65s cubic-bezier(.2,.8,.2,1), visibility 0s; }
+  #phone .scr { position:absolute; inset:7px; border-radius:33px; overflow:hidden; background:#000; }
+  #phone .sb { position:absolute; left:0; right:0; top:0; height:40px; padding:0 22px; display:flex; align-items:center; justify-content:space-between; font:700 13px/1 var(--sans); color:#fff; z-index:4; }
+  #phone .sb i { display:inline-block; width:22px; height:10px; border:1.5px solid #fff; border-radius:3px; position:relative; }
+  #phone .sb i::before { content:""; position:absolute; left:1.5px; top:1.5px; bottom:1.5px; width:70%; background:#fff; border-radius:1px; }
+  #phone .nav { position:absolute; left:50%; bottom:9px; width:96px; height:4px; margin-left:-48px; border-radius:2px; background:rgba(255,255,255,.75); z-index:5; }
+  #phone .lay { position:absolute; inset:0; opacity:0; transition:opacity .35s; }
+  #phone .lay.on { opacity:1; }
+  #ph-cam { background:radial-gradient(260px 300px at 50% 42%, #2a2620 0%, #14120f 70%, #0a0908 100%); }
+  #ph-cam .view { position:absolute; left:50%; top:160px; width:200px; height:200px; margin-left:-100px; background:#fff; border-radius:6px; padding:8px; transform:scale(.7); opacity:.0; transition:all .5s; }
+  #phone.scan #ph-cam .view { transform:none; opacity:1; }
+  #ph-cam .view svg { width:100%; height:100%; display:block; }
+  #ph-cam .br { position:absolute; left:50%; top:140px; width:240px; height:240px; margin-left:-120px; }
+  #ph-cam .br b { position:absolute; width:30px; height:30px; border:4px solid var(--gold); }
+  #ph-cam .br b:nth-child(1) { left:0; top:0; border-right:0; border-bottom:0; border-radius:10px 0 0 0; }
+  #ph-cam .br b:nth-child(2) { right:0; top:0; border-left:0; border-bottom:0; border-radius:0 10px 0 0; }
+  #ph-cam .br b:nth-child(3) { left:0; bottom:0; border-right:0; border-top:0; border-radius:0 0 0 10px; }
+  #ph-cam .br b:nth-child(4) { right:0; bottom:0; border-left:0; border-top:0; border-radius:0 0 10px 0; }
+  #ph-cam .line { position:absolute; left:50%; top:150px; width:220px; height:3px; margin-left:-110px; background:linear-gradient(90deg, transparent, var(--gold), transparent); box-shadow:0 0 12px var(--gold); opacity:0; }
+  #phone.scan #ph-cam .line { opacity:1; animation:scan 1.5s ease-in-out infinite alternate; }
+  #phone.chip #ph-cam .line { animation:none; opacity:0; }
+  @keyframes scan { from { transform:translateY(0); } to { transform:translateY(218px); } }
+  #ph-cam .hint { position:absolute; left:0; right:0; top:74px; text-align:center; font:600 13px/1.3 var(--sans); color:rgba(255,255,255,.8); }
+  #ph-chip { position:absolute; left:50%; top:410px; transform:translateX(-50%) scale(.6); opacity:0; white-space:nowrap; padding:12px 18px 12px 14px; border-radius:999px; background:#fff; color:#111; font:700 15.5px/1 var(--sans); display:flex; align-items:center; gap:8px; box-shadow:0 6px 20px rgba(0,0,0,.5); transition:all .3s cubic-bezier(.2,1.4,.4,1); }
+  #phone.chip #ph-chip { opacity:1; transform:translateX(-50%); }
+  #ph-chip.down { background:#e9e2d0; transform:translateX(-50%) scale(.95) !important; }
+  #ph-chip svg { width:18px; height:18px; }
+  #ph-cam .shutter { position:absolute; left:50%; bottom:46px; width:62px; height:62px; margin-left:-31px; border-radius:50%; border:4px solid #fff; }
+  #ph-cam .shutter::after { content:""; position:absolute; inset:5px; border-radius:50%; background:#fff; }
+  #ph-sms { background:#111318; }
+  #ph-sms .bar { position:absolute; left:0; right:0; top:40px; height:54px; display:flex; align-items:center; gap:10px; padding:0 14px; border-bottom:1px solid rgba(255,255,255,.08); color:#fff; }
+  #ph-sms .bar .av { width:32px; height:32px; border-radius:50%; background:#3b4a63; display:flex; align-items:center; justify-content:center; }
+  #ph-sms .bar .av svg { width:18px; height:18px; }
+  #ph-num { font:700 17px/1.2 var(--sans); padding:3px 7px; margin-left:-7px; border-radius:7px; transition:all .35s; }
+  #ph-sms small { display:block; font:400 11px/1 var(--sans); color:#9aa0aa; margin:2px 0 0 0; }
+  #ph-sms .empty { position:absolute; left:0; right:0; top:150px; text-align:center; font:400 12px/1.4 var(--sans); color:#7d838d; }
+  #ph-sms .comp { position:absolute; left:10px; right:10px; bottom:26px; display:flex; align-items:flex-end; gap:8px; }
+  #ph-text { flex:1; background:#1e2128; border:1px solid rgba(255,255,255,.1); border-radius:20px; padding:12px 14px; font:400 15px/1.4 var(--sans); color:#f1f1f1; white-space:pre-wrap; transition:border-color .35s, box-shadow .35s; }
+  #ph-text b { font-weight:700; border-radius:5px; padding:1px 3px; margin:0 -3px; transition:all .35s; }
+  #ph-sms .send { width:40px; height:40px; flex:none; border-radius:50%; background:#8ab4f8; display:flex; align-items:center; justify-content:center; }
+  #ph-sms .send svg { width:19px; height:19px; }
+  #phone.hl-num #ph-num { background:var(--gold); color:#000; box-shadow:0 0 18px rgba(218,165,32,.7); }
+  #phone.hl-time #ph-text b { background:var(--gold); color:#000; box-shadow:0 0 18px rgba(218,165,32,.7); }
+  #dim { position:absolute; left:0; top:0; width:1536px; height:778px; background:rgba(0,0,0,.93); opacity:0; transition:opacity .4s; pointer-events:none; z-index:44; }
+  #dim.on { opacity:1; }
+</style>
+</head>
+<body>
+<iframe id="app" src="about:blank"></iframe>
+<div id="dim"></div>
+<div id="ask"></div>
+<div id="phone"><div class="scr">
+  <div class="sb"><span id="ph-clock">14:43</span><i></i></div>
+  <div id="ph-cam" class="lay on"><div class="hint">Camera</div><div class="view" id="ph-qr"></div><div class="br"><b></b><b></b><b></b><b></b></div><div class="line"></div>
+    <div id="ph-chip"><svg viewBox="0 0 24 24"><path fill="#1a73e8" d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2z"/></svg><span></span></div><div class="shutter"></div></div>
+  <div id="ph-sms" class="lay"><div class="bar"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M15 5l-7 7 7 7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="av"><svg viewBox="0 0 24 24"><path fill="#cfd8e6" d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm0 2c-3.3 0-8 1.7-8 5v1h16v-1c0-3.3-4.7-5-8-5z"/></svg></div><div><span id="ph-num"></span><small>Text message</small></div></div>
+    <div class="empty">New conversation</div>
+    <div class="comp"><div id="ph-text"></div><div class="send"><svg viewBox="0 0 24 24"><path fill="#0b1b33" d="M3 20l18-8L3 4v6l12 2-12 2z"/></svg></div></div></div>
+  <div class="nav"></div></div></div>
+<div id="hl"></div><div id="tag"></div>
+<div id="band"><div id="chapter"></div><div id="subs"></div></div>
+<div id="finger"><div id="ripple"></div><div id="dot"></div></div>
+<div id="fade" class="card"><h2></h2></div>
+<div id="hook"></div>
+<div id="oscard" class="card"><img src="/brand/sherlocked-os-logo.png" alt=""><h1>Sherlocked OS</h1><h2>Our operating system.</h2></div>
+<div id="titlecard" class="card"><img src="/brand/sherlocked-os-logo.png" alt=""><h1>Your shift, on one screen.</h1><p>Sherlocked OS Cockpit</p></div>
+<div id="endcard" class="card"><img src="/brand/sherlocked-os-logo.png" alt=""><h1>Sherlocked OS Cockpit</h1><h2>Your command center for magical moments.</h2><p>Tell us what you run into · the Feedback button at the side</p></div>
+<script>
+  const $ = (s) => document.querySelector(s);
+  const V = (window.V = {});
+  V.chapter = (t) => { const c = $('#chapter'); if (!t) return c.classList.remove('on'); c.textContent = t; c.classList.add('on'); };
+  V.sub = (id, text) => { const p = $('#' + id + ' p'); p.style.transition = 'opacity .3s'; p.style.opacity = 0; setTimeout(() => { p.textContent = text; p.style.opacity = 1; }, 300); };
+  V.hook = (lines) => { const h = $('#hook'); if (!lines) return h.classList.remove('on'); h.innerHTML = ''; for (const [text, cls] of lines) { const d = document.createElement('div'); d.textContent = text; if (cls) d.className = cls; h.appendChild(d); } h.classList.add('on'); };
+  V.hookShow = (n) => [...$('#hook').children].forEach((d, i) => { d.classList.toggle('on', i <= n); d.classList.toggle('past', i < n); });
+  V.osShow = (n) => [...document.querySelectorAll('#oscard h2')].forEach((d, i) => d.classList.toggle('on', i <= n));
+  // The phone: data = { qr: svg markup, number, text }. Steps: scan (camera sees the code), chip (the link appears), sms (the message opens).
+  V.phone = (d) => { const p = $('#phone'); if (!d) { p.className = ''; return; }
+    $('#ph-qr').innerHTML = d.qr; $('#ph-chip span').textContent = 'Send SMS to ' + d.number; $('#ph-num').textContent = d.number; $('#ph-clock').textContent = d.clock || '14:43';
+    const t = $('#ph-text'); t.textContent = d.text; t.innerHTML = t.innerHTML.replace(/\b(\d\d:\d\d)\b/g, '<b>$1</b>');
+    $('#ph-cam').classList.add('on'); $('#ph-sms').classList.remove('on'); p.className = 'on'; setTimeout(() => p.classList.add('scan'), 650); };
+  V.phoneStep = (s) => { const p = $('#phone');
+    if (s === 'chip') p.classList.add('chip');
+    if (s === 'press') { const c = $('#ph-chip'); c.classList.add('down'); setTimeout(() => c.classList.remove('down'), 260); }
+    if (s === 'sms') { $('#ph-cam').classList.remove('on'); $('#ph-sms').classList.add('on'); }
+    if (s === 'num') p.classList.add('hl-num');
+    if (s === 'time') p.classList.add('hl-time');
+    if (s === 'plain') p.classList.remove('hl-num', 'hl-time'); };
+  V.card = (id, on) => $('#' + id).classList.toggle('on', on);
+  V.fade = (text) => { const f = $('#fade'); if (text === null) return f.classList.remove('on'); f.querySelector('h2').textContent = text; f.classList.add('on'); };
+  V.finger = (x, y, ms) => { const f = $('#finger'); f.style.transitionDuration = (ms || 500) + 'ms'; f.classList.add('on'); f.style.left = x + 'px'; f.style.top = y + 'px'; };
+  V.fingerAway = () => $('#finger').classList.remove('on');
+  V.press = () => { const f = $('#finger'); f.classList.remove('down'); void f.offsetWidth; f.classList.add('down'); setTimeout(() => f.classList.remove('down'), 300); };
+  V.hl = (r, tag) => { const h = $('#hl'), t = $('#tag'); if (!r) { h.classList.remove('on'); t.classList.remove('on'); return; }
+    const pad = 6, x = Math.max(4, r.x - pad), y = Math.max(4, r.y - pad), w = Math.min(1532 - x, r.w + 2 * pad), hh = Math.min(774 - y, r.h + 2 * pad);
+    Object.assign(h.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: hh + 'px' }); h.classList.add('on');
+    if (tag) { t.textContent = tag; const below = y + hh + 46 < 774; Object.assign(t.style, { left: (x + 14) + 'px', top: (below ? y + hh + 10 : y + hh - 44) + 'px' }); t.classList.add('on'); } else t.classList.remove('on'); };
+  let subT = [];
+  V.subs = (chunks) => { subT.forEach(clearTimeout); subT = []; const s = $('#subs'); for (const c of chunks) subT.push(setTimeout(() => { s.textContent = c.text; s.classList.add('on'); }, c.at)); };
+  V.subsOff = () => { subT.forEach(clearTimeout); $('#subs').classList.remove('on'); };
+  V.ask = (lines) => { const a = $('#ask'); a.innerHTML = ''; $('#dim').classList.toggle('on', !!lines); for (const l of lines || []) { const d = document.createElement('div'); d.innerHTML = l; a.appendChild(d); } };
+  V.askShow = (n) => [...$('#ask').children].forEach((d, i) => d.classList.toggle('on', i <= n));
+</script>
+</body>
+</html>
