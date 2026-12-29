@@ -2,6 +2,8 @@
 
 Status: discovery done 2026-12-15. Step 1 (panel with Updates and Search, no AI) built on 2026-12-16 with demo data after decision 29, see "Step 1 build". Nothing deployed by this stream, no bot added anywhere, no real chat or board content read.
 
+**Parked by Rik, 2026-12-16:** "We do not want to deploy this because the content is not yet there. This is a project in its own right." No further deploys or promotions of Mrs. Hudson. The drawer work (PR #10) is not to be promoted. Mrs. Hudson continues as its own project, starting with the content (the Trello boards, who maintains them, how updates flow), not with more interface. State at parking: commit 117a180 is in production with the panel switched off (`HUDSON_ENABLED` not set); `HUDSON_CAPTURE=1` is set in production and stays on: asked by the orchestrator whether to switch it off while parked, Rik answered "Opslaan aan laten" (briefing decision 34). So `/update` posts in the notices group keep being stored for 8 weeks; nothing shows them to hosts. Later the same day Rik wrote in the hudson stream: "Switch capture off". That is his latest word; the orchestrator was asked to remove `HUDSON_CAPTURE` from production and redeploy. Done by the orchestrator: `HUDSON_CAPTURE` is set to `0` in production (the code captures only on `1`) and production was redeployed (dpl_7rUTQMKiUvPf9fZfj4H9QtEf1yvm, about 19:20Z). Capture is off; to switch it back on, set the variable to `1` and redeploy.
+
 Scope (decisions 16 and 26): a host chat over the "brain of the Beurs" that refers to Trello cards, shows the latest room updates, and now and then offers a prompt bubble.
 
 ## Short version
@@ -21,7 +23,7 @@ Built for a preview with demo data. Off in production unless switched on.
 |---|---|---|
 | Pill "Mrs. Hudson" with a count of unseen updates (last 14 days) | `lib/hudson.js` | Built, checked in a browser |
 | Shift-start bubble: once per host per day per computer, at page load or when "Host now" changes; folds after 20 s; hidden while the hotline rings; never on narrow screens | `lib/hudson.js` | Built, checked in a browser (host change simulated) |
-| Panel on the right, tabs Updates and Search, Ask shown as "coming later" and disabled; on wide screens the page shifts left so the bookings stay visible | `lib/hudson.js` | Built, checked at 1280 and 390 wide |
+| Panel as a drawer over the page (Rik, 2026-12-16: overlay, the page must not shrink). Slides in from the right, a scrim (black at 60%) over the whole page including the yellow notices bar, closes with Close, Esc, a click outside, and by itself when the desk phone rings. Tabs Updates and Search, Ask shown as "coming later" and disabled | `lib/hudson.js` | Built, checked at 1280 and 390 wide: booking cards keep the same position and width |
 | Search: keywords over a snapshot (title, first lines, board, list, link), own room first, max 8 | `lib/hudson.js`, `GET /api/hudson?view=&q=` | Built, tested |
 | Updates per room plus "all rooms", newest first, 8-week window, fixed notice rules applied | `lib/hudson.js`, `GET /api/hudson?view=` | Built, tested |
 | Snapshot builder from a Trello board export, five boards in scope only, phone numbers and e-mail addresses stripped | `snapshotFromBoard` in `lib/hudson.js` | Built and tested on invented boards; not connected to anything |
