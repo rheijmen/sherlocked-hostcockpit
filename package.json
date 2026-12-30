@@ -1,0 +1,12 @@
+{
+  "name": "sherlocked-hostcockpit",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "22.x" },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@vercel/functions": "3.12.2"
+  }
+}

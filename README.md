@@ -12,6 +12,8 @@ Status: pre-build. The next step is a 1-2 day spike (see `docs/spike-plan.md`) t
 | Working snapshot of the briefing | `docs/briefing.md` |
 | Spike plan (6 tests, pass/fail) | `docs/spike-plan.md` |
 | Rules for Claude Code in this repo | `CLAUDE.md` |
+| Cockpit URL (canonical) | `https://cockpit.sherlocked.nl/<room>` (rooms: `vault`, `architect`, `alchemist`, `brain-fog`; shared desk: `/desk/vault-architect`). The `*.vercel.app` address keeps working. |
+| Build status | `docs/streams/mvp.md` |
 | Env variable names (no values) | `.env.example` |
 
 ## Data sources
