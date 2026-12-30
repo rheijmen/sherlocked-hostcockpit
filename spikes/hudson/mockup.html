@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mrs. Hudson: sketch (fake data, not production code)</title>
+<style>
+:root{--bg:#14110f;--card:#1f1a16;--line:#3a3028;--ink:#efe6d8;--dim:#a8998a;--brass:#c9a35c;--yellow:#f2c94c}
+*{box-sizing:border-box}body{margin:0;background:#0c0a09;color:var(--ink);font:15px/1.45 system-ui,sans-serif;padding:20px}
+h1{font-size:16px;margin:0 0 4px}p.note{color:var(--dim);margin:0 0 16px;font-size:13px}
+.row{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.screen{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.wide{width:760px;height:470px}.narrow{width:300px;height:470px}
+.cap{font-size:12px;color:var(--dim);margin:6px 0 18px}
+.bar{background:var(--yellow);color:#1a1408;font-weight:600;padding:6px 12px;font-size:13px}
+.ghost{margin:12px;border:1px dashed var(--line);border-radius:8px;color:var(--dim);padding:10px;font-size:13px}
+.ghost.big{height:150px}.ghost.mid{height:70px}
+.bubble{position:absolute;right:14px;bottom:14px;max-width:290px;background:var(--card);border:1px solid var(--brass);border-radius:14px 14px 4px 14px;padding:10px 34px 10px 12px;box-shadow:0 6px 20px #0008}
+.bubble b{color:var(--brass);font-size:12px;display:block;margin-bottom:2px}
+.bubble .x{position:absolute;right:8px;top:6px;color:var(--dim);font-size:16px}
+.bubble .go{display:inline-block;margin-top:6px;border:1px solid var(--brass);color:var(--brass);border-radius:999px;padding:2px 10px;font-size:13px}
+.pill{position:absolute;right:14px;bottom:14px;background:var(--card);border:1px solid var(--brass);color:var(--brass);border-radius:999px;padding:6px 12px;font-size:13px}
+.pill i{display:inline-block;background:var(--brass);color:#1a1408;border-radius:999px;padding:0 6px;margin-left:6px;font-style:normal;font-weight:700}
+.panel{position:absolute;right:0;top:0;bottom:0;width:330px;background:var(--card);border-left:1px solid var(--brass);display:flex;flex-direction:column}
+.panel header{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+.panel header b{color:var(--brass)}.panel header span{color:var(--dim);font-size:12px}
+.tabs{display:flex;gap:6px;padding:8px 12px 0}.tab{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--dim)}.tab.on{border-color:var(--brass);color:var(--brass)}
+.feed{padding:8px 12px;overflow:hidden;flex:1}
+.u{border-bottom:1px solid var(--line);padding:7px 0}.u small{color:var(--dim);display:block}.u a,.a a{color:var(--brass);text-decoration:none;font-size:12px}
+.q{align-self:flex-end;background:#2c241d;border-radius:12px 12px 2px 12px;padding:6px 10px;margin:8px 0 6px auto;max-width:85%;width:fit-content}
+.a{background:#181411;border:1px solid var(--line);border-radius:12px 12px 12px 2px;padding:8px 10px}
+.a .img{height:54px;border:1px dashed var(--line);border-radius:6px;margin:6px 0;color:var(--dim);font-size:12px;display:flex;align-items:center;justify-content:center}
+.ask{margin:0 12px 12px;border:1px solid var(--line);border-radius:999px;padding:7px 12px;color:var(--dim);font-size:13px}
+</style></head><body>
+<h1>Mrs. Hudson (Beta): sketch of the proactive bubble and the panel</h1>
+<p class="note">Fake data. Static sketch for discussion, not production code. The dashed blocks stand for the cockpit as it is today.</p>
+<div class="row">
+<div><div class="screen wide">
+  <div class="bar">Vault: end door sticks, push firmly</div>
+  <div class="ghost big">Today's bookings (unchanged, never covered)</div>
+  <div class="ghost mid">Who is hosting / Host desk hotline / Who to contact</div>
+  <div class="bubble"><span class="x">&times;</span><b>Mrs. Hudson (Beta)</b>3 updates for The Vault in the past 2 weeks. Want to see them?<br><span class="go">Show updates</span></div>
+</div><div class="cap">1. Bubble, desk computer. Appears once when a new host starts (the name under "Who is hosting" changes) and there is something new. Folds to the pill after 20 seconds.</div></div>
+
+<div><div class="screen narrow">
+  <div class="bar">Vault: end door sticks</div>
+  <div class="ghost big">Bookings</div>
+  <div class="ghost mid">Hosting</div>
+  <div class="pill">Mrs. Hudson<i>3</i></div>
+</div><div class="cap">2. Narrow screen, or after the bubble folded or was closed: a pill with a count. No text, no movement.</div></div>
+
+<div><div class="screen wide" style="height:600px">
+  <div class="bar">Vault: end door sticks, push firmly</div>
+  <div class="ghost big" style="margin-right:342px">Today's bookings (still visible)</div>
+  <div class="ghost mid" style="margin-right:342px">Hosting / hotline</div>
+  <div class="panel">
+    <header><b>Mrs. Hudson (Beta)</b><span>Close</span></header>
+    <div class="tabs"><span class="tab on">Updates (3)</span><span class="tab">Ask</span><span class="tab">All rooms</span></div>
+    <div class="feed">
+      <div class="u">New lock on the second chest. Code card is in the desk drawer.<small>The Vault, 12 Dec, room captain</small><a href="#">Open the Trello card</a></div>
+      <div class="u">End door sticks: push firmly at the top corner.<small>The Vault, 10 Dec, room captain, fault</small><a href="#">Open the Trello card</a></div>
+      <div class="q">The end door will not open, what now?</div>
+      <div class="a">Push firmly at the top corner. If it stays shut, reset the magnet with the grey switch.
+        <div class="img">photo from the card</div>
+        <a href="#">More: Trello card "Vault: end door sticks"</a><br><span style="color:var(--dim);font-size:12px">Not solved? Room captain, see Who to contact.</span></div>
+    </div>
+    <div class="ask">Ask about the Beurs or this room...</div>
+  </div>
+</div><div class="cap">3. Panel open (right side, bookings stay visible). Updates first, then questions. Every answer ends with its Trello card; no answer without a source.</div></div>
+</div>
+</body></html>
