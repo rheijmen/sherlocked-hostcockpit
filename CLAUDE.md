@@ -39,9 +39,9 @@ A read-only start page on each Sherlocked Beurs room computer. Read `README.md` 
 
 ## Deploys
 
-- One deploy owner per project (Rik, 2026-12-11). Cockpit production deploys and promotions: only the hostcockpit orchestrator session. Streams build previews and hand over sha, preview id, tests, env steps and Rik's quoted OK. Sherlocked OS (`sherlocked-crm-portal`): only the OS orchestrator merges to main, runs migrations and deploys.
+- One deploy owner (Rik, 2026-12-30): the claude.ai project "Sherlocked OS". It took over from the hostcockpit orchestrator session. Only threads of that project merge, deploy and promote the cockpit, one thread at a time: first check that no other deploy is running. Work happens on a branch with a draft PR. Sherlocked OS (`sherlocked-crm-portal`) is deployed by the same project; its own CLAUDE.md holds the rules.
 - Promoting a stream build to production by redeploy also moves the git-branch alias (`...-git-stream-mvp-...vercel.app`) to the production deployment, where `?demo=` is switched off. For anything Rik tests on a preview, give the unique deployment URL of that preview, never the branch alias, and check the page footer (version and deployment suffix) to see which build answers. (Found 2026-12-15)
-- The orchestrator promotes every ready, tested build straight to production without asking first, and then tells Rik what changed and how to test it. Set as temporary on 2026-12-12 while no host used the cockpit; hosts use it now and Rik chose to keep it ("Keep promoting", 2026-12-18). Because hosts are on the page, keep a rollback deployment id with every promotion and say plainly what was not seen live. Ends when Rik says so.
+- Every merge and production deploy waits for Rik's OK, given in that project for that deploy. The earlier "Keep promoting" (2026-12-18: tested builds go straight to production) was given to the old session and does not carry over unless Rik says so. Hosts are on the page: keep a rollback deployment id with every promotion, tell Rik what changed and how to test it, and say plainly what was not seen live.
 
 ## Commits
 
