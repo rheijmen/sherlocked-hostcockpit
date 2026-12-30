@@ -33,7 +33,7 @@ test('script: skips without popover, reduced motion, animation off, ringing; end
   assert.match(js, /prefers-reduced-motion: reduce\)'\)\.matches\)return false/);
   assert.match(js, /localStorage\.getItem\('cockpit-snow'\)==='off'\)return false/);
   assert.match(js, /classList\.contains\('ringing'\)\)return false/);
-  assert.match(js, /setTimeout\(cfEnd,2200\)/);
+  assert.match(js, /setTimeout\(cfEnd,1200\)/);
   const html = page([]);
   assert.ok(html.includes("nd.addEventListener('close',()=>cfEnd())"));
   assert.ok(html.includes('cfStart(el,nd);nd.showModal();'), 'layer opens before the dialog, so it sits under it');
@@ -47,4 +47,15 @@ test('css: no pointer events, transform/opacity only, room colours, hidden on ri
   for (const r of ['vault', 'architect', 'alchemist', 'brain-fog']) assert.ok(CONFETTI_COLOURS.includes(ROOMS[r].accent), r);
   const kf = CONFETTI_CSS.match(/@keyframes cfburst\{.*\}\}/)[0];
   assert.doesNotMatch(kf.replace(/transform|opacity|translate|rotate|calc|var\(--[a-z]+\)/g, ''), /[a-z-]+:/, 'only transform and opacity animate');
+});
+
+test('burst and fade (Rik, 2026-12-30): one straight line outward, gone before it stops, under 1.2 s', () => {
+  const kf = CONFETTI_CSS.match(/@keyframes cfburst\{(.*)\}/)[1];
+  const tf = [...kf.matchAll(/(\d+)%\{[^}]*transform:([^;}]*)/g)].map((m) => [Number(m[1]), m[2]]);
+  assert.deepEqual(tf.map((x) => x[0]), [0, 100], 'transform only at start and end: one direction');
+  assert.equal(tf[1][1], 'translate(var(--dx),var(--dy)) rotate(var(--r))', 'no extra vertical offset');
+  assert.match(kf, /100%\{opacity:0;/);
+  const fadeEnd = Number(kf.match(/(\d+)%\{opacity:0\}/)[1]);
+  assert.ok(fadeEnd < 100, 'invisible before the end of the movement');
+  assert.match(confettiClient(), /--t:'\+\(0\.8\+Math\.random\(\)\*0\.3\)/, 'pieces last 0.8-1.1 s');
 });
