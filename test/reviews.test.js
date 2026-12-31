@@ -192,6 +192,16 @@ test('host names, misspelled: marked as written; ordinary words stay ordinary', 
   assert.equal(show('Jullie waren top en jullie host ook', J), 'Jullie waren top en jullie host ook', 'the Dutch word for "you"');
 });
 
+test('host names, short forms: only for a host on the roster, only as a name', () => {
+  const show = (x, n) => markHosts(x, n).replaceAll(HOST_ON, '[').replaceAll(HOST_OFF, ']');
+  const text = 'The features are incredible. Ally made sure our experience was exceptional!';
+  assert.equal(show(text, ['Alessandra']), text.replace('Ally', '[Ally]'));
+  assert.equal(show(text, ['Julie', 'Allard']), text, 'no host with that short form on the roster');
+  assert.equal(show('our host sam was great', ['Samuel']), 'our host [sam] was great');
+  assert.equal(show('the same sam, an ale and a really good rally', ['Samuel', 'Alessandra']), 'the same sam, an ale and a really good rally');
+  assert.equal(show('Alle puzzels waren top. All in all great. Also fun', ['Alessandra', 'Allard']), 'Alle puzzels waren top. All in all great. Also fun');
+});
+
 test('two hosts in one review: both marked, on the card, in the dialog and in the translation', () => {
   const d = { at: NOW.toISOString(), items: highlights({ reviews: [rev({ text: 'Het was erg leuk in The Vault. Met veel dank aan Felix en Julie voor de begeleiding\n\n(Translated by Google)\nIt was great fun. Many thanks to Felix and Julie for the guidance' })] }, NOW, ['Felix', 'Julie']) };
   const h = renderReviews(d, d.items, 'en');
