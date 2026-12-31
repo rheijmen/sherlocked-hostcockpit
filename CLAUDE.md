@@ -4,7 +4,7 @@ Owner: Rik Heijmen (not a coder; explain choices plainly, keep steps small, be d
 
 ## What this is
 
-A read-only start page on each Sherlocked Beurs room computer. Read `README.md` and `docs/briefing.md` first. `docs/spike-plan.md` is the current work.
+A read-only start page on each Sherlocked Beurs room computer. Read `README.md`, `docs/HANDOVER.md` (how releases work, pitfalls, open points) and `docs/briefing.md` (all decisions) first.
 
 ## Hard constraints
 
