@@ -92,6 +92,16 @@ Main source stays the orders route. Per refresh: one list call, then a detail ca
 ### Recommendation
 Roster source (decision 2): **L1nda API**, via the layer-metrics call, one call per room per refresh (or once every 15 to 30 minutes; rosters change less often than bookings). No calendar feed needed. Shift requests are not available by API.
 
+### Extra notes from a second run (2026-12-07)
+- A second check of the six room layers for 7 and 8 Dec found Alchemist 4, Architect 3 and Vault 4 shifts; Parlay, Brain Fog and Reset Shifts had none on those days. Six calls took about 3.9 s in total, sequentially.
+- **Shifts overlap within a room** (for example 13:15 to 16:00 then 15:45 to 22:00 in The Vault). "Host now" needs a rule for the handover overlap.
+- The `platform` query parameter defaults to l1nda, youngones and temper together. Confirm with Marcello whether Temper shifts should show; set `platform=l1nda` if not.
+- Not tested: a day with Reset Shifts, Parlay or Brain Fog shifts, and behaviour around midnight.
+
+### Design note: restricting the L1nda key ourselves
+L1nda keys have no scopes, so the restriction has to be ours. Plan for the build phase: one server-side module with a hard allowlist of GET calls (`/api/layers/` and the layer-metrics call for the room layers only); no POST, PUT or DELETE possible in code; the key lives only as a secret in the cockpit's own Vercel project; the page never talks to L1nda, only to our server (behind the IP whitelist and admin login); the server keeps only first name, room, start and end in memory and drops everything else, never logging raw responses. This protects against mistakes and misuse through the cockpit; it does not protect if the key itself leaks, so ask L1nda for a GET-only or narrower key as well.
+
+
 ## Test 5: Access by IP whitelist
 
 **Result: PARTIAL (outside block proven; Beurs networks identified; inside test and fixed-IP check pending).** Run 2026-12-08 about 00:30 UTC, whitelist extended 10:30 UTC.
