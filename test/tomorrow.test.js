@@ -34,7 +34,7 @@ test('tomorrow panel: free slots merged when fetched, empty state, handover enve
   m.handover = true;
   const page = renderPage(m, 'room=vault');
   assert.match(page, /<div class="tm-row"><div class="label">Tomorrow · <span class="tm-date">Mon 21 Dec<\/span> <span class="ho-who">· Host: <b>Sanne<\/b> 10:00<\/span><button type="button" class="ho-btn"/);
-  assert.match(page, /m\.innerHTML=j\.html;tmReapply\(\);/, 'open state re-applied after the 5-min refresh');
+  assert.match(page, /m\.replaceChildren\(tp\.content\);tmReapply\(\);/, 'open state re-applied after the 5-min refresh');
   assert.match(page, /part=tomorrow&tmroom=/);
   assert.doesNotMatch(page, /localStorage\.setItem\('tm/);
 });

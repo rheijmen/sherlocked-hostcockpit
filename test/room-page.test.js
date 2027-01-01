@@ -234,7 +234,7 @@ test('tooltips: phone chip says contact, only Quinbook links say Open in Quinboo
   assert.match(html('nl'), /class="phone" title="Neem contact op met deze persoon"/);
 });
 
-test('wide desktop layout: rooms rail and hotline rail, host line in the header, calendar next to the title', async () => {
+test('wide desktop layout: rooms rail and hotline rail, host line under the room name, calendar on the title line', async () => {
   const { renderPage } = await import('../lib/render.js');
   const { buildModel } = await import('../lib/view.js');
   const { resolveView } = await import('../lib/rooms.js');
@@ -242,7 +242,24 @@ test('wide desktop layout: rooms rail and hotline rail, host line in the header,
   const page = renderPage(buildModel({ view: resolveView({ room: 'vault' }), now: `${D}T18:00:00`, today: D, tomorrowDate: '2026-12-13', hour: 18, bookings: [], tomorrow: [], notices: [], settings: null, missed: [], hotline: '+31200000000',
     shifts: [{ room: 'vault', firstName: 'Hosta', employeeId: 1, date: D, start: `${D}T17:00:00`, end: `${D}T22:00:00` }] }), 'room=vault');
   assert.match(page, /<div class="rail"><aside class="side">[\s\S]*?<\/aside>\s*<aside class="side2"><div class="panel card missed"/, 'other rooms, then the hotline in its own column');
-  assert.match(page, /id="top-host"><div class="hostline">[\s\S]{0,80}Hosta/, 'host line of the shown room in the header');
+  assert.match(page, /<h2>The Vault[^]*?<\/h2><a [^>]*head-cal[^>]*>[^<]*<\/a><div class="head-right"><div class="hostline">[\s\S]{0,80}Hosta/, 'host line in the card head');
+  assert.doesNotMatch(page.match(/<header[\s\S]*?<\/header>/)[0], /hostline/, 'not in the page header');
   assert.match(page, /<h2>The Vault[^]*?<\/h2><a class="btn-quiet cal-link head-cal"/);
   assert.match(page, /@media \(min-width:1400px\)\{\s*\.layout\{grid-template-columns:minmax\(0,2fr\) minmax\(0,1fr\) minmax\(0,1fr\)/);
+});
+
+test('header above the notices bar, main below it; the refresh html still carries both (Rik, 2027-01-01)', async () => {
+  const { renderPage, renderMain } = await import('../lib/render.js');
+  const { buildModel } = await import('../lib/view.js');
+  const { resolveView } = await import('../lib/rooms.js');
+  const { festiveFor } = await import('../lib/festive.js');
+  const D = '2027-01-01';
+  const m = buildModel({ view: resolveView({ room: 'vault' }), now: `${D}T18:00:00`, today: D, tomorrowDate: '2027-01-02', hour: 18, bookings: [], tomorrow: [], shifts: [], settings: null, notices: [{ id: 'n', text: 'Demo notice', priority: 'normal', rooms: [] }] });
+  m.festive = festiveFor(new Date(`${D}T17:00:00Z`));
+  const page = renderPage(m, 'room=vault');
+  const at = ['<header class="top">', 'class="greet"', 'class="fest-msg"', '</header>', '<div id="notices">', '<main id="main"', 'class="layout"'].map((s) => page.indexOf(s));
+  assert.ok(at.every((x, i) => x > (i ? at[i - 1] : -1)), at.join());
+  assert.equal(page.split('<header class="top">').length, 2, 'one header');
+  const html = renderMain(m);
+  assert.ok(html.startsWith('<header class="top">') && html.includes('class="layout"'), 'older open pages keep their header');
 });
