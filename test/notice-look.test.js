@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderNotices } from '../lib/render.js';
 import { CSS } from '../lib/theme.js';
+import { readFileSync } from 'node:fs';
 
 const n = (priority) => [{ id: 'x', text: 'Deur <2>', priority, rooms: [] }];
 
@@ -21,4 +22,9 @@ test('the flicker runs once, never in a loop, and not with reduced motion', () =
 test('the slow wave runs in the bar and stops with reduced motion', () => {
   assert.match(CSS, /#notices::before\{[^}]*animation:ntc-wave 9s linear infinite/);
   assert.match(CSS, /prefers-reduced-motion:reduce\)\{#notices::before\{display:none\}/);
+});
+
+test('each notice stays 8 seconds (Rik, 2027-01-01)', () => {
+  const src = readFileSync(new URL('../lib/render.js', import.meta.url), 'utf8');
+  assert.deepEqual([...src.matchAll(/setInterval\(\(\)=>step\(1\),(\d+)\)/g)].map((m) => m[1]), ['8000', '8000']);
 });
