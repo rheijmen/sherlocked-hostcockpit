@@ -57,8 +57,8 @@ test('update: partial change keeps the rest; priority change re-checks the span'
 test('render: one line at a time with arrows, faults first, text escaped', () => {
   const html = renderNotices([
     { text: 'Storing <x>', priority: 'fault' }, { text: 'Een', priority: 'high' }, { text: 'Twee', priority: 'normal' }, { text: 'Drie', priority: 'normal' }]);
-  assert.ok(html.includes('<b>Fault:</b> Storing &lt;x&gt;'));
-  assert.ok(renderNotices([{ text: 'x', priority: 'fault' }], 'nl').includes('<b>Storing:</b>'));
+  assert.ok(html.includes('<span class="ntc-tag">Fault</span> Storing &lt;x&gt;'));
+  assert.ok(renderNotices([{ text: 'x', priority: 'fault' }], 'nl').includes('<span class="ntc-tag">Storing</span>'));
   assert.equal((html.match(/class="notice /g) || []).length, 4); assert.equal((html.match(/ on"/g) || []).length, 1);
   assert.ok(html.includes('1/4') && html.includes('tk-next'));
 });
@@ -79,8 +79,8 @@ test('notice detail (decision 23): body + optional https link, PATCH null remove
   assert.equal(cleared.detail, null);
   const { renderNotices } = await import('../lib/render.js');
   const html = renderNotices([{ ...n, priority: 'normal' }, { ...plain, priority: 'normal' }], 'en');
-  assert.match(html, /class="notice normal on has-detail" role="button" tabindex="0" data-detail-body="Use the spare key.\nIt is in the red box." data-detail-url="https:\/\/www.example.com\/manual" data-detail-title="Vault: lock 3 sticks">Vault: lock 3 sticks <span class="notice-more">More &#8250;<\/span>/);
-  assert.match(html, /<div class="notice normal">No detail here<\/div>/);
+  assert.match(html, /class="notice normal on has-detail" role="button" tabindex="0" data-detail-body="Use the spare key.\nIt is in the red box." data-detail-url="https:\/\/www.example.com\/manual" data-detail-title="Vault: lock 3 sticks"><span class="ntc-tag">Info<\/span> Vault: lock 3 sticks <span class="notice-more">More &#8250;<\/span>/);
+  assert.match(html, /<div class="notice normal"><span class="ntc-tag">Info<\/span> No detail here<\/div>/);
   const esc = renderNotices([{ ...n, priority: 'normal', detail: { body: '"><script>x</script>', url: null } }], 'en');
   assert.doesNotMatch(esc, /<script>/);
 });

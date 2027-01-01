@@ -192,7 +192,7 @@ test('a Telegram fault renders with the Fault label, like an OS fault', async ()
   const kv = createMemoryKv();
   await processUpdate(msg(CAPTAIN, '/fault vault Deur 2 klemt'), { config, store: createKvNoticeStore({ kv }), ai: down });
   const html = renderNotices(await noticesForRooms(['vault'], { kv }), 'en');
-  assert.match(html, /<div class="notice fault on"><b>Fault:<\/b> Deur 2 klemt<\/div>/);
+  assert.match(html, /<div class="notice fault on"><span class="ntc-tag">Fault<\/span> Deur 2 klemt<\/div>/);
 });
 
 // ---- Draft flow end to end (2026-12-20): plain words, room buttons, times, typed reply, /delete ----
